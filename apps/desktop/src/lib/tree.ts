@@ -1,0 +1,137 @@
+import type {
+  MergedConnection,
+  MergedFolder,
+  Protocol,
+  VaultKind,
+} from "../types/models";
+
+export type QuickScopeFilter = "all" | "favorites" | "personal" | "shared";
+
+export interface TreeFilter {
+  query: string;
+  scope: QuickScopeFilter;
+  protocol: Protocol | "all";
+}
+
+export interface FolderTreeNode {
+  folder: MergedFolder;
+  children: FolderTreeNode[];
+  connections: MergedConnection[];
+  totalConnections: number;
+}
+
+export function connectionMatchesFilter(
+  item: MergedConnection,
+  filter: TreeFilter,
+): boolean {
+  if (filter.scope === "favorites" && !item.is_favorite) return false;
+  if (filter.scope === "personal" && item.source_vault_kind !== "personal") return false;
+  if (filter.scope === "shared" && item.source_vault_kind !== "shared") return false;
+  if (filter.protocol !== "all" && item.connection.protocol !== filter.protocol) return false;
+
+  const q = filter.query.trim().toLowerCase();
+  if (!q) return true;
+
+  return (
+    item.connection.name.toLowerCase().includes(q) ||
+    item.connection.host.toLowerCase().includes(q) ||
+    (item.connection.username?.toLowerCase().includes(q) ?? false) ||
+    item.connection.notes_markdown.toLowerCase().includes(q) ||
+    (item.personal_notes_markdown?.toLowerCase().includes(q) ?? false) ||
+    (item.credential_name?.toLowerCase().includes(q) ?? false) ||
+    item.tag_names.some((t) => t.toLowerCase().includes(q))
+  );
+}
+
+export function buildWorkspaceTree(
+  folders: MergedFolder[],
+  connections: MergedConnection[],
+  filter: TreeFilter,
+): {
+  roots: FolderTreeNode[];
+  rootConnections: MergedConnection[];
+} {
+  const hasFilter =
+    filter.query.trim().length > 0 ||
+    filter.scope !== "all" ||
+    filter.protocol !== "all";
+
+  const filteredConns = connections.filter((c) => connectionMatchesFilter(c, filter));
+  const connsByFolder = new Map<string | null, MergedConnection[]>();
+  for (const conn of filteredConns) {
+    const key = conn.connection.folder_id;
+    const list = connsByFolder.get(key) ?? [];
+    list.push(conn);
+    connsByFolder.set(key, list);
+  }
+
+  const childrenByParent = new Map<string | null, MergedFolder[]>();
+  const knownFolderIds = new Set(folders.map((f) => f.folder.id));
+  for (const folder of folders) {
+    const parentId =
+      folder.folder.parent_id && knownFolderIds.has(folder.folder.parent_id)
+        ? folder.folder.parent_id
+        : null;
+    const list = childrenByParent.get(parentId) ?? [];
+    list.push(folder);
+    childrenByParent.set(parentId, list);
+  }
+
+  const sortFolders = (arr: MergedFolder[]) =>
+    arr.slice().sort((a, b) => {
+      if (a.folder.sort_order !== b.folder.sort_order) {
+        return a.folder.sort_order - b.folder.sort_order;
+      }
+      return a.folder.name.localeCompare(b.folder.name);
+    });
+
+  function assemble(parentId: string | null): FolderTreeNode[] {
+    const raw = sortFolders(childrenByParent.get(parentId) ?? []);
+    const nodes: FolderTreeNode[] = [];
+    for (const folder of raw) {
+      const childNodes = assemble(folder.folder.id);
+      const directConns = connsByFolder.get(folder.folder.id) ?? [];
+      const total =
+        directConns.length + childNodes.reduce((acc, n) => acc + n.totalConnections, 0);
+      const nameMatches =
+        filter.query.trim().length > 0 &&
+        folder.folder.name.toLowerCase().includes(filter.query.trim().toLowerCase());
+      const scopeMatches =
+        filter.scope === "all" ||
+        (filter.scope === "favorites" && folder.is_favorite) ||
+        (filter.scope === "personal" && folder.source_vault_kind === "personal") ||
+        (filter.scope === "shared" && folder.source_vault_kind === "shared");
+
+      if (!hasFilter || total > 0 || (nameMatches && scopeMatches)) {
+        nodes.push({
+          folder,
+          children: childNodes,
+          connections: directConns,
+          totalConnections: total,
+        });
+      }
+    }
+    return nodes;
+  }
+
+  return {
+    roots: assemble(null),
+    rootConnections: connsByFolder.get(null) ?? [],
+  };
+}
+
+export function formatRelativeTime(iso: string | null): string {
+  if (!iso) return "Jamais";
+  const diffMs = Date.now() - new Date(iso).getTime();
+  const mins = Math.floor(diffMs / 60_000);
+  if (mins < 1) return "À l'instant";
+  if (mins < 60) return `Il y a ${mins} min`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `Il y a ${hours} h`;
+  const days = Math.floor(hours / 24);
+  return `Il y a ${days} j`;
+}
+
+export function vaultKindLabel(kind: VaultKind): string {
+  return kind === "shared" ? "Partagé" : "Perso";
+}

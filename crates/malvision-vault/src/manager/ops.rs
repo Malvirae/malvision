@@ -1,9 +1,11 @@
+use std::path::Path;
+
 use chrono::{DateTime, Utc};
 use malvision_core::{
-    Connection, ConnectionId, Credential, CredentialId, Folder, OverrideTarget, PersonalOverride,
-    VaultId, VaultKind,
+    Connection, ConnectionId, Credential, CredentialId, Folder, FolderId, OverrideTarget,
+    PersonalOverride, SnippetId, TagId, VaultId, VaultKind,
 };
-use malvision_crypto::SecretString;
+use malvision_crypto::{KdfParams, LocalKeySealer, SecretString};
 
 use crate::error::{VaultError, VaultResult};
 use crate::manager::{EffectiveSecret, SecretSource, VaultManager};
@@ -11,8 +13,21 @@ use crate::merger::{
     MergedConnection, MergedWorkspace, SearchFilter, build_merged_workspace,
     filter_merged_workspace,
 };
+use crate::v1_importer::{V1ImportReport, import_v1_database};
+
+/// Password/protection transition requested for a vault.
+#[derive(Debug)]
+pub enum VaultSecurityChange {
+    Enable(SecretString),
+    Change(SecretString),
+    Remove,
+}
 
 impl VaultManager {
+    pub fn set_onboarding_completed(&mut self, completed: bool) -> VaultResult<()> {
+        self.registry.set_onboarding_completed(completed)
+    }
+
     pub fn create_folder(
         &mut self,
         target_vault_id: VaultId,
@@ -39,6 +54,76 @@ impl VaultManager {
     ) -> VaultResult<Credential> {
         self.store_mut(target_vault_id)?
             .create_credential(cred, secret)
+    }
+
+    /// Updates master password protection, persists registry flags, and manages DPAPI KEK sealing.
+    pub fn update_vault_security(
+        &mut self,
+        id: VaultId,
+        change: VaultSecurityChange,
+        kdf_params: KdfParams,
+        remember_on_this_pc: bool,
+        sealer: &dyn LocalKeySealer,
+    ) -> VaultResult<()> {
+        let store = self
+            .stores
+            .get_mut(&id)
+            .ok_or(VaultError::VaultNotFound(id))?;
+        let new_kek = match &change {
+            VaultSecurityChange::Enable(pw) => Some(store.enable_password(pw, kdf_params)?),
+            VaultSecurityChange::Change(pw) => Some(store.change_password(pw, kdf_params)?),
+            VaultSecurityChange::Remove => {
+                store.remove_password()?;
+                None
+            }
+        };
+        let next_protection = store.protection();
+        let effective_remember = new_kek.is_some() && remember_on_this_pc;
+
+        let mut desc = self
+            .registry
+            .find_vault(id)
+            .cloned()
+            .ok_or(VaultError::VaultNotFound(id))?;
+        desc.protection = next_protection;
+        desc.remember_on_this_pc = effective_remember;
+        self.registry.upsert_vault(desc)?;
+
+        if let Some(kek) = new_kek.as_ref().filter(|_| effective_remember) {
+            self.registry.store_sealed_kek(id, kek, sealer)?;
+        } else {
+            self.registry.delete_sealed_kek(id)?;
+        }
+        Ok(())
+    }
+
+    /// Imports a read-only Malvision v1 database into `target_vault_id`, routing overlays to Personal.
+    pub fn import_v1_into(
+        &mut self,
+        v1_db_path: &Path,
+        target_vault_id: VaultId,
+    ) -> VaultResult<V1ImportReport> {
+        if target_vault_id == self.personal_vault_id {
+            let personal = self.store_mut(self.personal_vault_id)?;
+            return import_v1_database(v1_db_path, personal, None);
+        }
+
+        let mut target = self
+            .stores
+            .remove(&target_vault_id)
+            .ok_or(VaultError::VaultNotFound(target_vault_id))?;
+        let mut personal = match self.stores.remove(&self.personal_vault_id) {
+            Some(p) => p,
+            None => {
+                self.stores.insert(target_vault_id, target);
+                return Err(VaultError::VaultNotFound(self.personal_vault_id));
+            }
+        };
+
+        let result = import_v1_database(v1_db_path, &mut target, Some(&mut personal));
+        self.stores.insert(target_vault_id, target);
+        self.stores.insert(self.personal_vault_id, personal);
+        result
     }
 
     /// Writes a `PersonalOverride` strictly into the local Personal vault (never touches Shared vaults).
@@ -120,6 +205,54 @@ impl VaultManager {
         }
 
         Ok(None)
+    }
+
+    /// Decrypts a credential secret across all currently unlocked vaults.
+    pub fn decrypt_credential_secret(
+        &self,
+        cred_id: CredentialId,
+    ) -> VaultResult<Option<(VaultId, SecretString)>> {
+        self.decrypt_credential_anywhere(cred_id)
+    }
+
+    pub fn find_folder_vault(&self, folder_id: FolderId) -> VaultResult<VaultId> {
+        for (&vault_id, store) in &self.stores {
+            if store.is_unlocked() && store.get_folder(folder_id)?.is_some() {
+                return Ok(vault_id);
+            }
+        }
+        Err(VaultError::EntityNotFound(format!("folder {folder_id}")))
+    }
+
+    pub fn find_connection_vault(&self, conn_id: ConnectionId) -> VaultResult<VaultId> {
+        Ok(self.find_connection_across_unlocked(conn_id)?.0)
+    }
+
+    pub fn find_credential_vault(&self, cred_id: CredentialId) -> VaultResult<VaultId> {
+        for (&vault_id, store) in &self.stores {
+            if store.is_unlocked() && store.get_credential(cred_id)?.is_some() {
+                return Ok(vault_id);
+            }
+        }
+        Err(VaultError::EntityNotFound(format!("credential {cred_id}")))
+    }
+
+    pub fn find_tag_vault(&self, tag_id: TagId) -> VaultResult<VaultId> {
+        for (&vault_id, store) in &self.stores {
+            if store.is_unlocked() && store.list_tags()?.iter().any(|t| t.id == tag_id) {
+                return Ok(vault_id);
+            }
+        }
+        Err(VaultError::EntityNotFound(format!("tag {tag_id}")))
+    }
+
+    pub fn find_snippet_vault(&self, snippet_id: SnippetId) -> VaultResult<VaultId> {
+        for (&vault_id, store) in &self.stores {
+            if store.is_unlocked() && store.get_snippet(snippet_id)?.is_some() {
+                return Ok(vault_id);
+            }
+        }
+        Err(VaultError::EntityNotFound(format!("snippet {snippet_id}")))
     }
 
     /// Builds the unified multi-vault workspace snapshot across all unlocked vaults.

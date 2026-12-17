@@ -1,0 +1,131 @@
+import { invoke } from "@tauri-apps/api/core";
+import { open, save } from "@tauri-apps/plugin-dialog";
+import type {
+  BootstrapState,
+  UiSettings,
+  V1ImportReport,
+  VaultSummary,
+  WorkspaceSnapshot,
+} from "../types/models";
+import type {
+  ChangeVaultSecurityRequest,
+  ClipboardTargetRequest,
+  CreateConnectionRequest,
+  CreateCredentialRequest,
+  CreateFolderRequest,
+  CreateSnippetRequest,
+  CreateVaultRequest,
+  DeleteFolderRequest,
+  ImportV1Request,
+  MoveFolderRequest,
+  OpenVaultRequest,
+  PersonalOverrideRequest,
+  UnlockVaultRequest,
+  UpdateConnectionRequest,
+  UpdateCredentialRequest,
+  UpdateFolderRequest,
+  UpdateSnippetRequest,
+  UpsertTagRequest,
+} from "../types/requests";
+import type { WolConfig } from "../types/models";
+
+export const api = {
+  getBootstrapState: () => invoke<BootstrapState>("get_bootstrap_state"),
+  setOnboardingCompleted: (completed: boolean) =>
+    invoke<BootstrapState>("set_onboarding_completed", { completed }),
+  getWorkspace: () => invoke<WorkspaceSnapshot>("get_workspace"),
+  refreshVaults: () => invoke<WorkspaceSnapshot>("refresh_vaults"),
+
+  createVault: (req: CreateVaultRequest) => invoke<VaultSummary[]>("create_vault", { req }),
+  openExistingVault: (req: OpenVaultRequest) =>
+    invoke<VaultSummary[]>("open_existing_vault", { req }),
+  unlockVault: (req: UnlockVaultRequest) => invoke<WorkspaceSnapshot>("unlock_vault", { req }),
+  lockVault: (vaultId: string) => invoke<WorkspaceSnapshot>("lock_vault", { vaultId }),
+  lockAllVaults: () => invoke<WorkspaceSnapshot>("lock_all_vaults"),
+  removeVault: (vaultId: string) => invoke<WorkspaceSnapshot>("remove_vault", { vaultId }),
+  changeVaultSecurity: (req: ChangeVaultSecurityRequest) =>
+    invoke<VaultSummary[]>("change_vault_security", { req }),
+  importV1Database: (req: ImportV1Request) =>
+    invoke<V1ImportReport>("import_v1_database", { req }),
+
+  createFolder: (req: CreateFolderRequest) =>
+    invoke<WorkspaceSnapshot>("create_folder", { req }),
+  updateFolder: (req: UpdateFolderRequest) =>
+    invoke<WorkspaceSnapshot>("update_folder", { req }),
+  moveFolder: (req: MoveFolderRequest) => invoke<WorkspaceSnapshot>("move_folder", { req }),
+  deleteFolder: (req: DeleteFolderRequest) =>
+    invoke<WorkspaceSnapshot>("delete_folder", { req }),
+
+  createConnection: (req: CreateConnectionRequest) =>
+    invoke<WorkspaceSnapshot>("create_connection", { req }),
+  updateConnection: (req: UpdateConnectionRequest) =>
+    invoke<WorkspaceSnapshot>("update_connection", { req }),
+  moveConnection: (id: string, folderId: string | null) =>
+    invoke<WorkspaceSnapshot>("move_connection", { req: { id, folder_id: folderId } }),
+  duplicateConnection: (id: string, newName: string | null = null) =>
+    invoke<WorkspaceSnapshot>("duplicate_connection", { req: { id, new_name: newName } }),
+  deleteConnection: (id: string) => invoke<WorkspaceSnapshot>("delete_connection", { id }),
+  upsertPersonalOverride: (req: PersonalOverrideRequest) =>
+    invoke<WorkspaceSnapshot>("upsert_personal_override", { req }),
+  recordConnectionLaunch: (id: string) =>
+    invoke<WorkspaceSnapshot>("record_connection_launch", { id }),
+
+  createCredential: (req: CreateCredentialRequest) =>
+    invoke<WorkspaceSnapshot>("create_credential", { req }),
+  updateCredential: (req: UpdateCredentialRequest) =>
+    invoke<WorkspaceSnapshot>("update_credential", { req }),
+  deleteCredential: (id: string) => invoke<WorkspaceSnapshot>("delete_credential", { id }),
+
+  upsertTag: (req: UpsertTagRequest) => invoke<WorkspaceSnapshot>("upsert_tag", { req }),
+  deleteTag: (id: string) => invoke<WorkspaceSnapshot>("delete_tag", { id }),
+
+  createSnippet: (req: CreateSnippetRequest) =>
+    invoke<WorkspaceSnapshot>("create_snippet", { req }),
+  updateSnippet: (req: UpdateSnippetRequest) =>
+    invoke<WorkspaceSnapshot>("update_snippet", { req }),
+  deleteSnippet: (id: string) => invoke<WorkspaceSnapshot>("delete_snippet", { id }),
+
+  copySecretToClipboard: (req: ClipboardTargetRequest) =>
+    invoke<{ clear_after_secs: number }>("copy_secret_to_clipboard", { req }),
+  sendWakeOnLan: (config: WolConfig) =>
+    invoke<{ targets: string[] }>("send_wake_on_lan", { config }),
+
+  getUiSettings: () => invoke<UiSettings>("get_ui_settings"),
+  updateUiSettings: (settings: UiSettings) =>
+    invoke<UiSettings>("update_ui_settings", { settings }),
+};
+
+export async function pickVaultToOpen(): Promise<string | null> {
+  const res = await open({
+    title: "Ouvrir un coffre Malvision",
+    multiple: false,
+    filters: [{ name: "Coffre Malvision", extensions: ["mvault"] }],
+  });
+  return typeof res === "string" ? res : null;
+}
+
+export async function pickVaultSavePath(defaultName = "equipe.mvault"): Promise<string | null> {
+  const res = await save({
+    title: "Emplacement du nouveau coffre",
+    defaultPath: defaultName,
+    filters: [{ name: "Coffre Malvision", extensions: ["mvault"] }],
+  });
+  return res ?? null;
+}
+
+export async function pickV1DbFile(): Promise<string | null> {
+  const res = await open({
+    title: "Sélectionner une base Malvision v1",
+    multiple: false,
+    filters: [{ name: "Base SQLite Malvision v1", extensions: ["db", "sqlite"] }],
+  });
+  return typeof res === "string" ? res : null;
+}
+
+export async function pickPrivateKeyFile(): Promise<string | null> {
+  const res = await open({
+    title: "Sélectionner une clé privée SSH",
+    multiple: false,
+  });
+  return typeof res === "string" ? res : null;
+}

@@ -10,6 +10,8 @@ use crate::storage::VaultStore;
 
 mod ops;
 
+pub use ops::VaultSecurityChange;
+
 /// Runtime open/lock status of a registered vault.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum VaultStatus {

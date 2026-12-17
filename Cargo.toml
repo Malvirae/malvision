@@ -4,6 +4,7 @@ members = [
     "crates/malvision-core",
     "crates/malvision-crypto",
     "crates/malvision-vault",
+    "apps/desktop/src-tauri",
 ]
 
 [workspace.package]
@@ -15,6 +16,7 @@ license = "Proprietary"
 [workspace.dependencies]
 malvision-core = { path = "crates/malvision-core" }
 malvision-crypto = { path = "crates/malvision-crypto" }
+malvision-vault = { path = "crates/malvision-vault" }
 rusqlite = { version = "0.32", features = ["bundled", "backup"] }
 tempfile = "3"
 serde = { version = "1", features = ["derive"] }

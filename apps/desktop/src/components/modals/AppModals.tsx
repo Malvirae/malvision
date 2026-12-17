@@ -1,0 +1,258 @@
+import { api } from "../../lib/api";
+import type { ToastTone } from "../../hooks/useToasts";
+import type {
+  BootstrapState,
+  MergedConnection,
+  MergedFolder,
+  Snippet,
+  UiSettings,
+  VaultSummary,
+  WorkspaceSnapshot,
+} from "../../types/models";
+import { UnlockVaultModal } from "../onboarding/UnlockVaultModal";
+import { CommandPalette } from "../palette/CommandPalette";
+import { ConnectionModal } from "./ConnectionModal";
+import { CredentialsModal } from "./CredentialsModal";
+import { FolderModal } from "./FolderModal";
+import { SettingsModal } from "./SettingsModal";
+import { SnippetsModal } from "./SnippetsModal";
+import { VaultsModal } from "./VaultsModal";
+
+interface AppModalsProps {
+  bootstrap: BootstrapState;
+  workspace: WorkspaceSnapshot;
+  settings: UiSettings;
+  paletteOpen: boolean;
+  vaultsOpen: boolean;
+  credentialsOpen: boolean;
+  snippetsOpen: boolean;
+  settingsOpen: boolean;
+  unlockTarget: VaultSummary | null;
+  connModalState: {
+    open: boolean;
+    editing: MergedConnection | null;
+    folderId: string | null;
+    vaultId: string | null;
+  };
+  folderModalState: {
+    open: boolean;
+    editing: MergedFolder | null;
+    parentId: string | null;
+    vaultId: string | null;
+  };
+  onClosePalette: () => void;
+  onCloseVaults: () => void;
+  onCloseCredentials: () => void;
+  onCloseSnippets: () => void;
+  onCloseSettings: () => void;
+  onCloseUnlock: () => void;
+  onCloseConnModal: () => void;
+  onCloseFolderModal: () => void;
+  onOpenVaults: () => void;
+  onOpenUnlock: (v: VaultSummary) => void;
+  onOpenSettings: () => void;
+  onNewConnection: () => void;
+  onToggleTheme: () => void;
+  onToggleDensity: () => void;
+  onSelectFolder: (folderId: string) => void;
+  onLaunchConnection: (item: MergedConnection) => void;
+  onImportV1: () => void;
+  onSaveSettings: (next: UiSettings) => Promise<void>;
+  applyWorkspace: (ws: WorkspaceSnapshot) => void;
+  reloadAll: () => Promise<void>;
+  setBootstrap: React.Dispatch<React.SetStateAction<BootstrapState | null>>;
+  pushToast: (title: string, tone?: ToastTone, detail?: string) => void;
+}
+
+export function AppModals({
+  bootstrap,
+  workspace,
+  settings,
+  paletteOpen,
+  vaultsOpen,
+  credentialsOpen,
+  snippetsOpen,
+  settingsOpen,
+  unlockTarget,
+  connModalState,
+  folderModalState,
+  onClosePalette,
+  onCloseVaults,
+  onCloseCredentials,
+  onCloseSnippets,
+  onCloseSettings,
+  onCloseUnlock,
+  onCloseConnModal,
+  onCloseFolderModal,
+  onOpenVaults,
+  onOpenUnlock,
+  onOpenSettings,
+  onNewConnection,
+  onToggleTheme,
+  onToggleDensity,
+  onSelectFolder,
+  onLaunchConnection,
+  onImportV1,
+  onSaveSettings,
+  applyWorkspace,
+  reloadAll,
+  setBootstrap,
+  pushToast,
+}: AppModalsProps) {
+  return (
+    <>
+      <ConnectionModal
+        open={connModalState.open}
+        editing={connModalState.editing}
+        initialFolderId={connModalState.folderId}
+        initialVaultId={connModalState.vaultId}
+        personalVaultId={bootstrap.personal_vault_id}
+        vaults={workspace.vaults}
+        folders={workspace.folders}
+        credentials={workspace.credentials}
+        tags={workspace.tags}
+        onClose={onCloseConnModal}
+        onCreate={async (req) => {
+          applyWorkspace(await api.createConnection(req));
+          pushToast("Connexion créée", "success", req.name);
+        }}
+        onUpdate={async (req) => {
+          applyWorkspace(await api.updateConnection(req));
+          pushToast("Connexion mise à jour", "success", req.name);
+        }}
+        onQuickCreateTag={async (vaultId, name) => {
+          applyWorkspace(await api.upsertTag({ id: null, vault_id: vaultId, name, color: "#6366F1" }));
+        }}
+      />
+
+      <FolderModal
+        open={folderModalState.open}
+        editing={folderModalState.editing}
+        initialParentId={folderModalState.parentId}
+        initialVaultId={folderModalState.vaultId}
+        personalVaultId={bootstrap.personal_vault_id}
+        vaults={workspace.vaults}
+        folders={workspace.folders}
+        onClose={onCloseFolderModal}
+        onCreate={async (req) => {
+          applyWorkspace(await api.createFolder(req));
+          pushToast("Dossier créé", "success", req.name);
+        }}
+        onUpdate={async (req) => {
+          applyWorkspace(await api.updateFolder(req));
+          pushToast("Dossier mis à jour", "success", req.name);
+        }}
+      />
+
+      <CredentialsModal
+        open={credentialsOpen}
+        credentials={workspace.credentials}
+        vaults={workspace.vaults}
+        personalVaultId={bootstrap.personal_vault_id}
+        onClose={onCloseCredentials}
+        onCreate={async (req) => {
+          applyWorkspace(await api.createCredential(req));
+          pushToast("Identifiant créé", "success", req.name);
+        }}
+        onUpdate={async (req) => {
+          applyWorkspace(await api.updateCredential(req));
+          pushToast("Identifiant mis à jour", "success", req.name);
+        }}
+        onDelete={async (id) => {
+          applyWorkspace(await api.deleteCredential(id));
+          pushToast("Identifiant supprimé", "info");
+        }}
+        onCopySecret={(id) =>
+          void api
+            .copySecretToClipboard({ kind: "credential_secret", credential_id: id })
+            .then((r) => pushToast("Secret copié", "success", `Effacé dans ${r.clear_after_secs} s.`))
+            .catch((e) => pushToast("Erreur copie", "error", String(e)))
+        }
+      />
+
+      <VaultsModal
+        open={vaultsOpen}
+        vaults={workspace.vaults}
+        onClose={onCloseVaults}
+        onRefresh={reloadAll}
+        onOpenUnlock={onOpenUnlock}
+        onReopenOnboarding={() =>
+          void api.setOnboardingCompleted(false).then((b) => setBootstrap(b))
+        }
+        onToast={pushToast}
+      />
+
+      <SnippetsModal
+        open={snippetsOpen}
+        snippets={workspace.snippets}
+        vaults={workspace.vaults}
+        personalVaultId={bootstrap.personal_vault_id}
+        onClose={onCloseSnippets}
+        onCreate={async (req) => {
+          applyWorkspace(await api.createSnippet(req));
+          pushToast("Snippet créé", "success", req.name);
+        }}
+        onUpdate={async (req) => {
+          applyWorkspace(await api.updateSnippet(req));
+          pushToast("Snippet mis à jour", "success", req.name);
+        }}
+        onDelete={async (id) => {
+          applyWorkspace(await api.deleteSnippet(id));
+          pushToast("Snippet supprimé", "info");
+        }}
+        onCopyCommand={(cmd) => {
+          void navigator.clipboard.writeText(cmd);
+          pushToast("Commande copiée", "success");
+        }}
+      />
+
+      <SettingsModal
+        open={settingsOpen}
+        settings={settings}
+        dataDir={bootstrap.data_dir}
+        onClose={onCloseSettings}
+        onSave={onSaveSettings}
+      />
+
+      <UnlockVaultModal
+        vault={unlockTarget}
+        onClose={onCloseUnlock}
+        onUnlock={async (vaultId, password, remember) => {
+          const ws = await api.unlockVault({
+            vault_id: vaultId,
+            password,
+            remember_on_this_pc: remember,
+          });
+          applyWorkspace(ws);
+          pushToast("Coffre déverrouillé", "success");
+        }}
+      />
+
+      <CommandPalette
+        open={paletteOpen}
+        connections={workspace.connections}
+        folders={workspace.folders}
+        snippets={workspace.snippets}
+        onClose={onClosePalette}
+        onLaunchConnection={onLaunchConnection}
+        onSelectFolder={onSelectFolder}
+        onCopySnippet={(s: Snippet) => {
+          void navigator.clipboard.writeText(s.command);
+          pushToast("Snippet copié", "success", s.name);
+        }}
+        onNewConnection={onNewConnection}
+        onToggleTheme={onToggleTheme}
+        onToggleDensity={onToggleDensity}
+        onOpenVaults={onOpenVaults}
+        onLockAllVaults={() =>
+          void api
+            .lockAllVaults()
+            .then(applyWorkspace)
+            .catch((e) => pushToast("Erreur", "error", String(e)))
+        }
+        onImportV1={onImportV1}
+        onOpenSettings={onOpenSettings}
+      />
+    </>
+  );
+}

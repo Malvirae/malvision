@@ -12,7 +12,7 @@ pub mod storage;
 pub mod v1_importer;
 
 pub use error::{SecretUpdate, VaultError, VaultResult};
-pub use manager::{EffectiveSecret, SecretSource, VaultManager, VaultStatus};
+pub use manager::{EffectiveSecret, SecretSource, VaultManager, VaultSecurityChange, VaultStatus};
 pub use merger::{
     MergedConnection, MergedFolder, MergedWorkspace, SearchFilter, build_merged_workspace,
     filter_merged_workspace,

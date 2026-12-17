@@ -1,0 +1,274 @@
+import { useEffect, useRef } from "react";
+import {
+  Copy,
+  CopyPlus,
+  Edit3,
+  FolderPlus,
+  KeyRound,
+  Pin,
+  PinOff,
+  Play,
+  Plus,
+  Power,
+  Star,
+  Trash2,
+} from "lucide-react";
+import type { MergedConnection, MergedFolder } from "../../types/models";
+
+export type ContextMenuState =
+  | { kind: "connection"; item: MergedConnection; x: number; y: number }
+  | { kind: "folder"; item: MergedFolder; x: number; y: number }
+  | null;
+
+interface ContextMenuProps {
+  menu: ContextMenuState;
+  clipboardClearSecs: number;
+  onClose: () => void;
+  onConnect: (item: MergedConnection) => void;
+  onTogglePin: (kind: "connection" | "folder", id: string, current: boolean) => void;
+  onToggleFavorite: (kind: "connection" | "folder", id: string, current: boolean) => void;
+  onSendWol: (item: MergedConnection) => void;
+  onCopyHost: (host: string) => void;
+  onCopyPassword: (connId: string) => void;
+  onDuplicateConnection: (connId: string) => void;
+  onEditConnection: (item: MergedConnection) => void;
+  onDeleteConnection: (item: MergedConnection) => void;
+  onNewConnectionInFolder: (folderId: string, vaultId: string) => void;
+  onNewSubfolder: (parentId: string, vaultId: string) => void;
+  onEditFolder: (item: MergedFolder) => void;
+  onDeleteFolder: (item: MergedFolder) => void;
+}
+
+export function ContextMenu({
+  menu,
+  clipboardClearSecs,
+  onClose,
+  onConnect,
+  onTogglePin,
+  onToggleFavorite,
+  onSendWol,
+  onCopyHost,
+  onCopyPassword,
+  onDuplicateConnection,
+  onEditConnection,
+  onDeleteConnection,
+  onNewConnectionInFolder,
+  onNewSubfolder,
+  onEditFolder,
+  onDeleteFolder,
+}: ContextMenuProps) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menu) return;
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+    };
+    window.addEventListener("mousedown", onDown);
+    return () => window.removeEventListener("mousedown", onDown);
+  }, [menu, onClose]);
+
+  if (!menu) return null;
+
+  const left = Math.min(menu.x, window.innerWidth - 230);
+  const top = Math.min(menu.y, window.innerHeight - 330);
+
+  return (
+    <div
+      ref={ref}
+      className="animate-modal-in fixed z-[80] w-56 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-strong)] py-1 text-xs"
+      style={{ left, top, boxShadow: "var(--shadow-popover)" }}
+    >
+      {menu.kind === "connection" ? (
+        <>
+          <MenuRow
+            icon={<Play className="w-3.5 h-3.5 text-emerald-400" />}
+            label="Connecter"
+            onClick={() => {
+              onConnect(menu.item);
+              onClose();
+            }}
+          />
+          <MenuRow
+            icon={
+              menu.item.is_pinned ? (
+                <PinOff className="w-3.5 h-3.5" />
+              ) : (
+                <Pin className="w-3.5 h-3.5" />
+              )
+            }
+            label={menu.item.is_pinned ? "Retirer des épinglés" : "Épingler"}
+            onClick={() => {
+              onTogglePin("connection", menu.item.connection.id, menu.item.is_pinned);
+              onClose();
+            }}
+          />
+          <MenuRow
+            icon={
+              <Star
+                className={`w-3.5 h-3.5 ${
+                  menu.item.is_favorite ? "text-amber-400 fill-amber-400" : ""
+                }`}
+              />
+            }
+            label={menu.item.is_favorite ? "Retirer des favoris" : "Favori"}
+            onClick={() => {
+              onToggleFavorite("connection", menu.item.connection.id, menu.item.is_favorite);
+              onClose();
+            }}
+          />
+          {menu.item.connection.wol && (
+            <MenuRow
+              icon={<Power className="w-3.5 h-3.5 text-sky-400" />}
+              label="Wake-on-LAN"
+              onClick={() => {
+                onSendWol(menu.item);
+                onClose();
+              }}
+            />
+          )}
+          <MenuSep />
+          <MenuRow
+            icon={<Copy className="w-3.5 h-3.5" />}
+            label="Copier l'hôte"
+            onClick={() => {
+              onCopyHost(menu.item.connection.host);
+              onClose();
+            }}
+          />
+          <MenuRow
+            icon={<KeyRound className="w-3.5 h-3.5" />}
+            label={`Copier le mot de passe (${clipboardClearSecs}s)`}
+            onClick={() => {
+              onCopyPassword(menu.item.connection.id);
+              onClose();
+            }}
+          />
+          <MenuSep />
+          <MenuRow
+            icon={<CopyPlus className="w-3.5 h-3.5" />}
+            label="Dupliquer"
+            onClick={() => {
+              onDuplicateConnection(menu.item.connection.id);
+              onClose();
+            }}
+          />
+          <MenuRow
+            icon={<Edit3 className="w-3.5 h-3.5" />}
+            label="Modifier"
+            onClick={() => {
+              onEditConnection(menu.item);
+              onClose();
+            }}
+          />
+          <MenuRow
+            icon={<Trash2 className="w-3.5 h-3.5 text-rose-400" />}
+            label="Supprimer"
+            danger
+            onClick={() => {
+              onDeleteConnection(menu.item);
+              onClose();
+            }}
+          />
+        </>
+      ) : (
+        <>
+          <MenuRow
+            icon={<Plus className="w-3.5 h-3.5 text-[var(--accent-hover)]" />}
+            label="Nouvelle connexion ici"
+            onClick={() => {
+              onNewConnectionInFolder(menu.item.folder.id, menu.item.source_vault_id);
+              onClose();
+            }}
+          />
+          <MenuRow
+            icon={<FolderPlus className="w-3.5 h-3.5" />}
+            label="Nouveau sous-dossier"
+            onClick={() => {
+              onNewSubfolder(menu.item.folder.id, menu.item.source_vault_id);
+              onClose();
+            }}
+          />
+          <MenuSep />
+          <MenuRow
+            icon={
+              menu.item.is_pinned ? (
+                <PinOff className="w-3.5 h-3.5" />
+              ) : (
+                <Pin className="w-3.5 h-3.5" />
+              )
+            }
+            label={menu.item.is_pinned ? "Retirer des épinglés" : "Épingler"}
+            onClick={() => {
+              onTogglePin("folder", menu.item.folder.id, menu.item.is_pinned);
+              onClose();
+            }}
+          />
+          <MenuRow
+            icon={
+              <Star
+                className={`w-3.5 h-3.5 ${
+                  menu.item.is_favorite ? "text-amber-400 fill-amber-400" : ""
+                }`}
+              />
+            }
+            label={menu.item.is_favorite ? "Retirer des favoris" : "Favori"}
+            onClick={() => {
+              onToggleFavorite("folder", menu.item.folder.id, menu.item.is_favorite);
+              onClose();
+            }}
+          />
+          <MenuSep />
+          <MenuRow
+            icon={<Edit3 className="w-3.5 h-3.5" />}
+            label="Modifier"
+            onClick={() => {
+              onEditFolder(menu.item);
+              onClose();
+            }}
+          />
+          <MenuRow
+            icon={<Trash2 className="w-3.5 h-3.5 text-rose-400" />}
+            label="Supprimer"
+            danger
+            onClick={() => {
+              onDeleteFolder(menu.item);
+              onClose();
+            }}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+function MenuRow({
+  icon,
+  label,
+  danger = false,
+  onClick,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  danger?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`motion-fast w-full flex items-center gap-2 px-3 py-1.5 text-left cursor-pointer ${
+        danger
+          ? "text-rose-400 hover:bg-rose-500/15"
+          : "text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]"
+      }`}
+    >
+      {icon}
+      <span className="truncate">{label}</span>
+    </button>
+  );
+}
+
+function MenuSep() {
+  return <div className="my-1 border-t border-[var(--border-subtle)]" />;
+}
