@@ -8,6 +8,7 @@ use malvision_vault::VaultManager;
 use malvision_vault::fs_util::{atomic_write_file, default_v2_data_dir};
 use serde::{Deserialize, Serialize};
 
+use crate::file_manager::FileSessionManager;
 use crate::sessions::SessionRegistry;
 use crate::ssh_manager::SshSessionManager;
 
@@ -90,6 +91,7 @@ pub struct AppState {
     pub settings: Mutex<UiSettings>,
     pub sessions: Mutex<SessionRegistry>,
     pub ssh: Arc<Mutex<SshSessionManager>>,
+    pub files: Arc<Mutex<FileSessionManager>>,
     pub quitting_confirmed: AtomicBool,
     pub data_dir: PathBuf,
     pub clipboard_gen: Arc<AtomicU64>,
@@ -107,6 +109,7 @@ impl AppState {
             settings: Mutex::new(settings),
             sessions: Mutex::new(SessionRegistry::default()),
             ssh: Arc::new(Mutex::new(SshSessionManager::default())),
+            files: Arc::new(Mutex::new(FileSessionManager::default())),
             quitting_confirmed: AtomicBool::new(false),
             data_dir,
             clipboard_gen: Arc::new(AtomicU64::new(0)),
@@ -146,6 +149,24 @@ impl AppState {
     pub fn disconnect_all_ssh_sessions(&self) {
         if let Ok(mut ssh) = self.ssh.lock() {
             ssh.disconnect_all();
+        }
+    }
+
+    pub fn lock_files(&self) -> Result<MutexGuard<'_, FileSessionManager>, String> {
+        self.files
+            .lock()
+            .map_err(|_| "verrou interne FileSessionManager corrompu".to_string())
+    }
+
+    pub fn disconnect_file_session(&self, session_id: uuid::Uuid) {
+        if let Ok(mut files) = self.files.lock() {
+            files.disconnect_session(session_id);
+        }
+    }
+
+    pub fn disconnect_all_file_sessions(&self) {
+        if let Ok(mut files) = self.files.lock() {
+            files.disconnect_all();
         }
     }
 

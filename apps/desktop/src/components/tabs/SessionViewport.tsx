@@ -1,17 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  Code2,
-  Columns2,
-  Copy,
-  Eraser,
-  ExternalLink,
-  KeyRound,
-  Power,
-  RefreshCw,
-  Search,
-  StickyNote,
-  X,
-} from "lucide-react";
 import { formatHostPort } from "../../lib/protocols";
 import type {
   MergedConnection,
@@ -21,12 +8,11 @@ import type {
   VaultSummary,
   ViewportBounds,
 } from "../../types/models";
+import { FileExplorerView, type FileExplorerHandle } from "../files/FileExplorerView";
 import { SshSnippetsDrawer } from "../ssh/SshSnippetsDrawer";
 import { SshTerminalView, type SshTerminalHandle } from "../ssh/SshTerminalView";
-import { SshTunnelsPopover } from "../ssh/SshTunnelsPopover";
-import { PillBadge, ProtocolBadge } from "../ui/Badge";
-import { Button } from "../ui/Button";
 import { SessionNotesDrawer } from "./SessionNotesDrawer";
+import { SessionToolbar } from "./SessionToolbar";
 import { SessionWorkbenchBody } from "./SessionWorkbenchBody";
 
 interface SessionViewportProps {
@@ -49,6 +35,7 @@ interface SessionViewportProps {
   onSavePersonalNotes: (item: MergedConnection, notes: string) => Promise<void>;
   onSaveSharedNotes: (item: MergedConnection, notes: string) => Promise<void>;
   onCreateSshSnippet?: (name: string, command: string) => Promise<void>;
+  onNotify?: (title: string, tone: "info" | "success" | "error", detail?: string) => void;
 }
 
 export function SessionViewport({
@@ -71,9 +58,11 @@ export function SessionViewport({
   onSavePersonalNotes,
   onSaveSharedNotes,
   onCreateSshSnippet,
+  onNotify,
 }: SessionViewportProps) {
   const surfaceRef = useRef<HTMLDivElement>(null);
   const sshRef = useRef<SshTerminalHandle>(null);
+  const filesRef = useRef<FileExplorerHandle>(null);
 
   const [bounds, setBounds] = useState<ViewportBounds>({
     x: 0,
@@ -90,6 +79,10 @@ export function SessionViewport({
   const [tunnels, setTunnels] = useState<TunnelStatusInfo[]>([]);
 
   const isSsh = session.protocol === "ssh";
+  const isFiles =
+    session.protocol === "sftp" ||
+    session.protocol === "ftps" ||
+    session.protocol === "ftp";
 
   useEffect(() => {
     if (!connection) return;
@@ -98,7 +91,7 @@ export function SessionViewport({
   }, [connection]);
 
   useEffect(() => {
-    if (isSsh) return;
+    if (isSsh || isFiles) return;
     const el = surfaceRef.current;
     if (!el) return;
 
@@ -123,7 +116,7 @@ export function SessionViewport({
       ro.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, [isObscured, isSsh, onBoundsChange, session.session_id]);
+  }, [isFiles, isObscured, isSsh, onBoundsChange, session.session_id]);
 
   const endpoint = formatHostPort(session.host, session.protocol, session.port);
   const isReadOnlyShared = Boolean(vault?.is_read_only);
@@ -142,144 +135,40 @@ export function SessionViewport({
     }
   };
 
-  const statusTone =
-    session.status === "connected"
-      ? "emerald"
-      : session.status === "error"
-        ? "neutral"
-        : "amber";
-  const statusLabel =
-    session.status === "connected"
-      ? isSsh
-        ? "Connecté"
-        : "Prête"
-      : session.status === "connecting"
-        ? "Connexion…"
-        : session.status === "error"
-          ? "Erreur"
-          : "Déconnecté";
-
   return (
     <div className="flex-1 min-w-0 min-h-0 flex flex-col bg-[var(--bg-app)]">
-      <div className="h-9 shrink-0 px-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-sidebar)] flex items-center justify-between gap-2 overflow-x-auto">
-        <div className="flex items-center gap-2 min-w-0">
-          <ProtocolBadge protocol={session.protocol} compact />
-          <span className="text-xs font-semibold text-[var(--text-primary)] truncate">
-            {session.title}
-          </span>
-          <span className="font-mono-code text-[11px] text-[var(--text-muted)] truncate allow-select">
-            {endpoint}
-          </span>
-          <PillBadge tone={statusTone}>{statusLabel}</PillBadge>
-        </div>
-
-        <div className="flex items-center gap-1 shrink-0">
-          {isSsh && (
-            <>
-              <Button
-                size="xs"
-                variant={drawer === "snippets" ? "secondary" : "ghost"}
-                icon={<Code2 className="w-3 h-3 text-emerald-400 shrink-0" />}
-                onClick={() => setDrawer((d) => (d === "snippets" ? "none" : "snippets"))}
-                title="Barre de Snippets SSH"
-              >
-                Snippets
-              </Button>
-              <SshTunnelsPopover tunnels={tunnels} />
-              <Button
-                size="xs"
-                variant="ghost"
-                icon={<Search className="w-3 h-3 shrink-0" />}
-                onClick={() => sshRef.current?.toggleSearch()}
-                title="Rechercher dans le terminal (Ctrl+Shift+F)"
-              />
-              <Button
-                size="xs"
-                variant="ghost"
-                icon={<Eraser className="w-3 h-3 shrink-0" />}
-                onClick={() => sshRef.current?.clear()}
-                title="Effacer le terminal"
-              />
-            </>
-          )}
-          <Button
-            size="xs"
-            variant="ghost"
-            icon={<Copy className="w-3 h-3 shrink-0" />}
-            onClick={() => onCopyHost(session.host)}
-            title="Copier l'hôte"
-          >
-            Hôte
-          </Button>
-          <Button
-            size="xs"
-            variant="ghost"
-            icon={<KeyRound className="w-3 h-3 shrink-0" />}
-            onClick={() => onCopyPassword(session.connection_id)}
-            title={`Copier le secret (${clipboardClearSecs}s)`}
-          >
-            Secret
-          </Button>
-          {connection?.connection.wol && (
-            <Button
-              size="xs"
-              variant="ghost"
-              icon={<Power className="w-3 h-3 text-sky-400 shrink-0" />}
-              onClick={() => onSendWol(connection)}
-              title={`Wake-on-LAN (${connection.connection.wol.mac})`}
-            >
-              WoL
-            </Button>
-          )}
-          <Button
-            size="xs"
-            variant={drawer === "notes" ? "secondary" : "ghost"}
-            icon={<StickyNote className="w-3 h-3 shrink-0" />}
-            onClick={() => setDrawer((d) => (d === "notes" ? "none" : "notes"))}
-            title="Notes rapides"
-          >
-            Notes
-          </Button>
-          <Button
-            size="xs"
-            variant="ghost"
-            icon={<RefreshCw className="w-3 h-3 shrink-0" />}
-            onClick={() => {
-              if (isSsh) {
-                sshRef.current?.reconnect(null);
-              } else {
-                onReconnect(session.session_id);
-              }
-            }}
-            title={isSsh ? "Reconnecter SSH" : "Réinitialiser la session"}
-          />
-          {!isDetached && onSplitHorizontal && (
-            <Button
-              size="xs"
-              variant="ghost"
-              icon={<Columns2 className="w-3 h-3 shrink-0" />}
-              onClick={() => onSplitHorizontal(session.session_id)}
-              title="Split côte à côte"
-            />
-          )}
-          {!isDetached && onDetach && (
-            <Button
-              size="xs"
-              variant="ghost"
-              icon={<ExternalLink className="w-3 h-3 shrink-0" />}
-              onClick={() => onDetach(session.session_id)}
-              title="Détacher dans une fenêtre dédiée"
-            />
-          )}
-          <Button
-            size="xs"
-            variant="ghost"
-            icon={<X className="w-3 h-3 text-rose-400 shrink-0" />}
-            onClick={() => onClose(session.session_id)}
-            title="Fermer la session"
-          />
-        </div>
-      </div>
+      <SessionToolbar
+        session={session}
+        connection={connection}
+        endpoint={endpoint}
+        isSsh={isSsh}
+        isFiles={isFiles}
+        drawer={drawer}
+        tunnels={tunnels}
+        clipboardClearSecs={clipboardClearSecs}
+        isDetached={isDetached}
+        onToggleSnippets={() => setDrawer((d) => (d === "snippets" ? "none" : "snippets"))}
+        onToggleSearch={() => sshRef.current?.toggleSearch()}
+        onClearTerminal={() => sshRef.current?.clear()}
+        onRefreshFiles={() => filesRef.current?.refresh()}
+        onToggleTransfers={() => filesRef.current?.toggleDrawer()}
+        onCopyHost={onCopyHost}
+        onCopyPassword={onCopyPassword}
+        onSendWol={onSendWol}
+        onToggleNotes={() => setDrawer((d) => (d === "notes" ? "none" : "notes"))}
+        onReconnect={() => {
+          if (isSsh) {
+            sshRef.current?.reconnect(null);
+          } else if (isFiles) {
+            filesRef.current?.reconnect();
+          } else {
+            onReconnect(session.session_id);
+          }
+        }}
+        onSplitHorizontal={onSplitHorizontal}
+        onDetach={onDetach}
+        onClose={onClose}
+      />
 
       <div className="flex-1 min-h-0 flex">
         {isSsh ? (
@@ -287,6 +176,13 @@ export function SessionViewport({
             ref={sshRef}
             sessionId={session.session_id}
             onTunnelsChange={setTunnels}
+          />
+        ) : isFiles ? (
+          <FileExplorerView
+            ref={filesRef}
+            sessionId={session.session_id}
+            isObscured={isObscured}
+            onNotify={onNotify}
           />
         ) : (
           <SessionWorkbenchBody

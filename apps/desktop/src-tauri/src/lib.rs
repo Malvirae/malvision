@@ -3,6 +3,7 @@
 mod commands;
 mod dto;
 mod dto_requests;
+mod file_manager;
 mod sessions;
 mod ssh_manager;
 mod state;
@@ -80,6 +81,7 @@ pub fn run() {
                     if let Some((removed, all_sessions)) = removed_and_list {
                         for s in &removed {
                             state.disconnect_ssh_session(s.session_id);
+                            state.disconnect_file_session(s.session_id);
                         }
                         if !removed.is_empty() {
                             let _ = app.emit("sessions:changed", all_sessions);
@@ -121,6 +123,7 @@ pub fn run() {
                 }
 
                 state.disconnect_all_ssh_sessions();
+                state.disconnect_all_file_sessions();
                 app.exit(0);
             }
         })
@@ -176,6 +179,26 @@ pub fn run() {
             commands::ssh::ssh_respond_host_key,
             commands::ssh::ssh_disconnect,
             commands::ssh::ssh_get_tunnels,
+            commands::files::files_connect,
+            commands::files::files_get_snapshot,
+            commands::files::files_respond_host_key,
+            commands::files::files_disconnect,
+            commands::files::files_get_logs,
+            commands::files::files_list_local_drives,
+            commands::files::files_list_local,
+            commands::files::files_local_mkdir,
+            commands::files::files_local_rename,
+            commands::files::files_local_delete,
+            commands::files::files_list_remote,
+            commands::files::files_remote_mkdir,
+            commands::files::files_remote_rename,
+            commands::files::files_remote_delete,
+            commands::files_transfer::files_upload,
+            commands::files_transfer::files_download,
+            commands::files_transfer::files_cancel_transfer,
+            commands::files_edit::files_read_remote_text,
+            commands::files_edit::files_write_remote_text,
+            commands::files_edit::files_open_external_editor,
         ]);
 
     #[allow(clippy::expect_used)]

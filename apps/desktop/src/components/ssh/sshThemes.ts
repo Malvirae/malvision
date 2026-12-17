@@ -1,4 +1,5 @@
 import type { ITheme } from "@xterm/xterm";
+import type { ISearchOptions } from "@xterm/addon-search";
 
 const FONT_SIZE_KEY = "malvision.ssh.fontSize";
 const DEFAULT_FONT_SIZE = 13;
@@ -59,6 +60,28 @@ export const LIGHT_XTERM_THEME: ITheme = {
 export function getXtermTheme(): ITheme {
   const attr = document.documentElement.getAttribute("data-theme");
   return attr === "light" ? LIGHT_XTERM_THEME : OBSIDIAN_XTERM_THEME;
+}
+
+export function getSearchDecorations(): NonNullable<ISearchOptions["decorations"]> {
+  const isLight = document.documentElement.getAttribute("data-theme") === "light";
+  if (isLight) {
+    return {
+      matchBackground: "#C7D2FE",
+      matchBorder: "#6366F1",
+      matchOverviewRuler: "#6366F1",
+      activeMatchBackground: "#FBBF24",
+      activeMatchBorder: "#B45309",
+      activeMatchColorOverviewRuler: "#D97706",
+    };
+  }
+  return {
+    matchBackground: "#3730A3",
+    matchBorder: "#818CF8",
+    matchOverviewRuler: "#818CF8",
+    activeMatchBackground: "#D97706",
+    activeMatchBorder: "#FDE68A",
+    activeMatchColorOverviewRuler: "#F59E0B",
+  };
 }
 
 export function loadSavedFontSize(): number {

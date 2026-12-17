@@ -31,6 +31,9 @@ pub enum ProtocolError {
     #[error("erreur tunnel SSH : {0}")]
     TunnelError(String),
 
+    #[error("erreur transfert de fichiers : {0}")]
+    FileTransfer(String),
+
     #[error("erreur E/S réseau : {0}")]
     Io(#[from] std::io::Error),
 

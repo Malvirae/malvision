@@ -6,6 +6,7 @@ import { Button } from "../ui/Button";
 interface SshSearchBarProps {
   inputRef: RefObject<HTMLInputElement | null>;
   query: string;
+  result: { index: number; count: number } | null;
   onQueryChange: (q: string) => void;
   onFindNext: () => void;
   onFindPrev: () => void;
@@ -15,32 +16,48 @@ interface SshSearchBarProps {
 export function SshSearchBar({
   inputRef,
   query,
+  result,
   onQueryChange,
   onFindNext,
   onFindPrev,
   onClose,
 }: SshSearchBarProps) {
+  const hasQuery = query.length > 0;
+  const count = result?.count ?? 0;
+  const displayIndex = count > 0 && result && result.index >= 0 ? result.index + 1 : 0;
+
   return (
     <div
-      className="animate-modal-in absolute top-3 right-4 z-20 flex items-center gap-1 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-strong)] px-2 py-1 text-xs"
+      className="animate-modal-in absolute top-3 right-4 z-20 flex items-center gap-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-strong)] px-2.5 py-1 text-xs"
       style={{ boxShadow: "var(--shadow-popover)" }}
     >
-      <Search className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+      <Search className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
       <input
         ref={inputRef}
         value={query}
         onChange={(e) => onQueryChange(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
+            e.preventDefault();
             if (e.shiftKey) onFindPrev();
             else onFindNext();
           } else if (e.key === "Escape") {
+            e.preventDefault();
             onClose();
           }
         }}
         placeholder="Rechercher dans le terminal…"
-        className="w-48 bg-transparent text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+        className="w-44 bg-transparent text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
       />
+      {hasQuery && (
+        <span
+          className={`font-mono-code text-[11px] px-1 shrink-0 ${
+            count === 0 ? "text-rose-400" : "text-[var(--text-muted)]"
+          }`}
+        >
+          {displayIndex} / {count}
+        </span>
+      )}
       <button
         type="button"
         onClick={onFindPrev}
@@ -61,6 +78,7 @@ export function SshSearchBar({
         type="button"
         onClick={onClose}
         className="p-1 rounded hover:bg-[var(--bg-surface-hover)] text-[var(--text-muted)] cursor-pointer"
+        title="Fermer (Échap)"
       >
         <X className="w-3 h-3" />
       </button>

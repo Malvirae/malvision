@@ -44,12 +44,16 @@ impl SessionRegistry {
             Some(p) => format!("{}:{p}", connection.host),
             None => connection.host.clone(),
         };
-        let initial_status = if connection.protocol == Protocol::Ssh {
+        let live_connect = matches!(
+            connection.protocol,
+            Protocol::Ssh | Protocol::Sftp | Protocol::Ftps | Protocol::Ftp
+        );
+        let initial_status = if live_connect {
             SessionStatus::Connecting
         } else {
             SessionStatus::Connected
         };
-        let detail = if connection.protocol == Protocol::Ssh {
+        let detail = if live_connect {
             format!("Connexion à {endpoint}…")
         } else {
             format!(

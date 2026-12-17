@@ -73,6 +73,7 @@ pub async fn close_session(
     state: State<'_, AppState>,
 ) -> Result<Vec<SessionTabDto>, String> {
     state.disconnect_ssh_session(session_id);
+    state.disconnect_file_session(session_id);
 
     let (removed, all_sessions) = {
         let mut reg = state.lock_sessions()?;
@@ -119,7 +120,10 @@ pub fn reconnect_session(
             .get(session_id)
             .cloned()
             .ok_or_else(|| "Session introuvable".to_string())?;
-        let st = if existing.protocol == Protocol::Ssh {
+        let st = if matches!(
+            existing.protocol,
+            Protocol::Ssh | Protocol::Sftp | Protocol::Ftps | Protocol::Ftp
+        ) {
             SessionStatus::Connecting
         } else {
             SessionStatus::Connected
@@ -128,6 +132,11 @@ pub fn reconnect_session(
     };
     if existing.protocol == Protocol::Ssh {
         state.disconnect_ssh_session(session_id);
+    } else if matches!(
+        existing.protocol,
+        Protocol::Sftp | Protocol::Ftps | Protocol::Ftp
+    ) {
+        state.disconnect_file_session(session_id);
     }
 
     let (updated, all_sessions) = {
@@ -252,6 +261,7 @@ pub async fn reattach_session_to_main(
 #[tauri::command]
 pub fn confirm_quit_app(app: AppHandle, state: State<'_, AppState>) {
     state.disconnect_all_ssh_sessions();
+    state.disconnect_all_file_sessions();
     state.quitting_confirmed.store(true, Ordering::SeqCst);
     app.exit(0);
 }

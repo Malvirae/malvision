@@ -26,6 +26,7 @@ import {
   SSH_FONT_FAMILY,
   decodeBase64ToUint8Array,
   encodeBase64Utf8,
+  getSearchDecorations,
   getXtermTheme,
   loadSavedFontSize,
   saveFontSize,
@@ -59,6 +60,29 @@ export const SshTerminalView = forwardRef<SshTerminalHandle, SshTerminalViewProp
     const [passphraseInput, setPassphraseInput] = useState("");
     const [searchOpen, setSearchOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
+    const [searchResult, setSearchResult] = useState<{ index: number; count: number } | null>(null);
+
+    const runSearch = useCallback(
+      (query: string, dir: "next" | "prev", incremental: boolean) => {
+        const addon = searchRef.current;
+        if (!addon) return;
+        if (!query) {
+          addon.clearDecorations();
+          setSearchResult(null);
+          return;
+        }
+        const opts = {
+          decorations: getSearchDecorations(),
+          incremental,
+        };
+        if (dir === "prev") {
+          addon.findPrevious(query, opts);
+        } else {
+          addon.findNext(query, opts);
+        }
+      },
+      [],
+    );
 
     const sendRawText = useCallback(
       (text: string) => {
@@ -160,6 +184,9 @@ export const SshTerminalView = forwardRef<SshTerminalHandle, SshTerminalViewProp
       searchRef.current = searchAddon;
 
       const dataDisp = term.onData((data) => sendRawText(data));
+      const searchDisp = searchAddon.onDidChangeResults(({ resultIndex, resultCount }) => {
+        setSearchResult({ index: resultIndex, count: resultCount });
+      });
 
       term.attachCustomKeyEventHandler((ev) => {
         if (ev.type !== "keydown") return true;
@@ -266,6 +293,7 @@ export const SshTerminalView = forwardRef<SshTerminalHandle, SshTerminalViewProp
         ro.disconnect();
         themeObserver.disconnect();
         dataDisp.dispose();
+        searchDisp.dispose();
         for (const fn of unlistenRefs) fn();
         term.dispose();
         termRef.current = null;
@@ -306,13 +334,16 @@ export const SshTerminalView = forwardRef<SshTerminalHandle, SshTerminalViewProp
           <SshSearchBar
             inputRef={searchInputRef}
             query={searchQuery}
+            result={searchResult}
             onQueryChange={(q) => {
               setSearchQuery(q);
-              if (q) searchRef.current?.findNext(q);
+              runSearch(q, "next", true);
             }}
-            onFindNext={() => searchRef.current?.findNext(searchQuery)}
-            onFindPrev={() => searchRef.current?.findPrevious(searchQuery)}
+            onFindNext={() => runSearch(searchQuery, "next", false)}
+            onFindPrev={() => runSearch(searchQuery, "prev", false)}
             onClose={() => {
+              searchRef.current?.clearDecorations();
+              setSearchResult(null);
               setSearchOpen(false);
               termRef.current?.focus();
             }}

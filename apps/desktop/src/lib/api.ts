@@ -2,7 +2,12 @@ import { invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import type {
   BootstrapState,
+  FileConnectResult,
+  FileEntry,
+  FileLogEntry,
+  FileSessionSnapshot,
   OpenSessionResult,
+  RemoteDownloadEntry,
   SessionTab,
   SshSessionSnapshot,
   TunnelStatusInfo,
@@ -151,6 +156,55 @@ export const api = {
     invoke<void>("ssh_disconnect", { sessionId }),
   sshGetTunnels: (sessionId: string) =>
     invoke<TunnelStatusInfo[]>("ssh_get_tunnels", { sessionId }),
+
+  filesConnect: (
+    sessionId: string,
+    passphraseOverride: string | null = null,
+    passwordOverride: string | null = null,
+  ) =>
+    invoke<FileConnectResult>("files_connect", {
+      sessionId,
+      passphraseOverride,
+      passwordOverride,
+    }),
+  filesGetSnapshot: (sessionId: string) =>
+    invoke<FileSessionSnapshot | null>("files_get_snapshot", { sessionId }),
+  filesRespondHostKey: (sessionId: string, accept: boolean, remember: boolean) =>
+    invoke<boolean>("files_respond_host_key", { sessionId, accept, remember }),
+  filesDisconnect: (sessionId: string) =>
+    invoke<void>("files_disconnect", { sessionId }),
+  filesGetLogs: (sessionId: string) =>
+    invoke<FileLogEntry[]>("files_get_logs", { sessionId }),
+  filesListLocalDrives: () => invoke<string[]>("files_list_local_drives"),
+  filesListLocal: (path: string) => invoke<FileEntry[]>("files_list_local", { path }),
+  filesLocalMkdir: (parent: string, name: string) =>
+    invoke<void>("files_local_mkdir", { parent, name }),
+  filesLocalRename: (from: string, newName: string) =>
+    invoke<void>("files_local_rename", { from, newName }),
+  filesLocalDelete: (paths: string[]) => invoke<void>("files_local_delete", { paths }),
+  filesListRemote: (sessionId: string, path: string) =>
+    invoke<FileEntry[]>("files_list_remote", { sessionId, path }),
+  filesRemoteMkdir: (sessionId: string, path: string) =>
+    invoke<void>("files_remote_mkdir", { sessionId, path }),
+  filesRemoteRename: (sessionId: string, from: string, to: string) =>
+    invoke<void>("files_remote_rename", { sessionId, from, to }),
+  filesRemoteDelete: (sessionId: string, path: string, isDir: boolean) =>
+    invoke<void>("files_remote_delete", { sessionId, path, isDir }),
+  filesUpload: (sessionId: string, localPaths: string[], remoteDir: string) =>
+    invoke<void>("files_upload", { sessionId, localPaths, remoteDir }),
+  filesDownload: (
+    sessionId: string,
+    remoteEntries: RemoteDownloadEntry[],
+    localDir: string,
+  ) => invoke<void>("files_download", { sessionId, remoteEntries, localDir }),
+  filesCancelTransfer: (sessionId: string, transferId: string) =>
+    invoke<boolean>("files_cancel_transfer", { sessionId, transferId }),
+  filesReadRemoteText: (sessionId: string, remotePath: string) =>
+    invoke<string>("files_read_remote_text", { sessionId, remotePath }),
+  filesWriteRemoteText: (sessionId: string, remotePath: string, content: string) =>
+    invoke<void>("files_write_remote_text", { sessionId, remotePath, content }),
+  filesOpenExternalEditor: (sessionId: string, remotePath: string) =>
+    invoke<string>("files_open_external_editor", { sessionId, remotePath }),
 };
 
 export async function pickVaultToOpen(): Promise<string | null> {

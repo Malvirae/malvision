@@ -254,7 +254,7 @@ fn flush_output(buf: &mut Vec<u8>, event_tx: &mpsc::UnboundedSender<SshEvent>) {
     }
 }
 
-async fn establish_authenticated_session(
+pub(crate) async fn establish_authenticated_session(
     req: &SshConnectRequest,
     handler: MalvisionSshHandler,
     known_hosts: KnownHostsStore,

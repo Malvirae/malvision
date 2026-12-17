@@ -1,3 +1,7 @@
+pub mod cred_resolver;
+pub mod files;
+pub mod files_edit;
+pub mod files_transfer;
 pub mod secrets_and_tools;
 pub mod sessions;
 pub mod settings;
