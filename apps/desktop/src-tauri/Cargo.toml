@@ -25,7 +25,11 @@ serde_json.workspace = true
 chrono.workspace = true
 tokio.workspace = true
 thiserror.workspace = true
+uuid.workspace = true
 tauri = { version = "2", features = ["tray-icon", "image-png"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"
 arboard = "3"
+
+[dev-dependencies]
+tempfile.workspace = true

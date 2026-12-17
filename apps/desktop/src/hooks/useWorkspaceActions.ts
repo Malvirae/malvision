@@ -62,11 +62,13 @@ export function useWorkspaceActions({
       if (!item) return;
 
       try {
+        const nextVal = !current;
         const ws = await api.upsertPersonalOverride({
           target_kind: kind,
           target_id: id,
-          is_favorite: field === "is_favorite" ? !current : item.is_favorite,
-          is_pinned: field === "is_pinned" ? !current : item.is_pinned,
+          is_favorite:
+            kind === "connection" || field === "is_favorite" ? nextVal : item.is_favorite,
+          is_pinned: kind === "connection" || field === "is_pinned" ? nextVal : item.is_pinned,
           override_credential_id: existingConn?.override_credential_id ?? null,
           personal_notes_markdown: item.personal_notes_markdown,
           custom_color: item.custom_color,

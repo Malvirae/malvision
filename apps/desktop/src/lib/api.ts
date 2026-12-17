@@ -2,6 +2,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import type {
   BootstrapState,
+  OpenSessionResult,
+  SessionTab,
   UiSettings,
   V1ImportReport,
   VaultSummary,
@@ -109,6 +111,21 @@ export const api = {
   getUiSettings: () => invoke<UiSettings>("get_ui_settings"),
   updateUiSettings: (settings: UiSettings) =>
     invoke<UiSettings>("update_ui_settings", { settings }),
+
+  openSession: (connectionId: string) =>
+    invoke<OpenSessionResult>("open_session", { connectionId }),
+  listSessions: () => invoke<SessionTab[]>("list_sessions"),
+  closeSession: (sessionId: string) =>
+    invoke<SessionTab[]>("close_session", { sessionId }),
+  duplicateSession: (sessionId: string) =>
+    invoke<OpenSessionResult>("duplicate_session", { sessionId }),
+  reconnectSession: (sessionId: string) =>
+    invoke<SessionTab>("reconnect_session", { sessionId }),
+  detachSessionToWindow: (sessionId: string) =>
+    invoke<SessionTab>("detach_session_to_window", { sessionId }),
+  reattachSessionToMain: (sessionId: string) =>
+    invoke<SessionTab>("reattach_session_to_main", { sessionId }),
+  confirmQuitApp: () => invoke<void>("confirm_quit_app"),
 };
 
 export async function pickVaultToOpen(): Promise<string | null> {

@@ -3,9 +3,11 @@
 mod commands;
 mod dto;
 mod dto_requests;
+mod sessions;
 mod state;
 mod tray;
 
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use tauri::{Emitter, Manager, WindowEvent};
@@ -64,18 +66,57 @@ pub fn run() {
         })
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
+                let label = window.label().to_string();
+                let app = window.app_handle();
                 let state = window.state::<AppState>();
-                let (hide_to_tray, lock_on_min) = state
+
+                if label.starts_with("detached-") {
+                    let removed_and_list = state.lock_sessions().ok().map(|mut reg| {
+                        let removed = reg.close_by_window_label(&label);
+                        let list = reg.list_sessions();
+                        (removed, list)
+                    });
+                    if let Some((removed, all_sessions)) = removed_and_list
+                        && !removed.is_empty()
+                    {
+                        let _ = app.emit("sessions:changed", all_sessions);
+                    }
+                    return;
+                }
+
+                let (hide_to_tray, lock_on_min, confirm_exit) = state
                     .lock_settings()
-                    .map(|s| (s.close_to_tray, s.lock_on_tray_minimize))
-                    .unwrap_or((false, false));
+                    .map(|s| {
+                        (
+                            s.close_to_tray,
+                            s.lock_on_tray_minimize,
+                            s.confirm_exit_active_sessions,
+                        )
+                    })
+                    .unwrap_or((false, false, true));
+
                 if hide_to_tray {
                     api.prevent_close();
                     let _ = window.hide();
                     if lock_on_min {
-                        lock_protected_vaults(window.app_handle());
+                        lock_protected_vaults(app);
+                    }
+                    return;
+                }
+
+                if confirm_exit && !state.quitting_confirmed.load(Ordering::SeqCst) {
+                    let active_count = state
+                        .lock_sessions()
+                        .map(|reg| reg.active_session_count())
+                        .unwrap_or(0);
+                    if active_count > 0 {
+                        api.prevent_close();
+                        let _ = app.emit_to("main", "app:confirm-exit", active_count);
+                        return;
                     }
                 }
+
+                app.exit(0);
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -116,6 +157,14 @@ pub fn run() {
             commands::secrets_and_tools::send_wake_on_lan,
             commands::settings::get_ui_settings,
             commands::settings::update_ui_settings,
+            commands::sessions::open_session,
+            commands::sessions::list_sessions,
+            commands::sessions::close_session,
+            commands::sessions::duplicate_session,
+            commands::sessions::reconnect_session,
+            commands::sessions::detach_session_to_window,
+            commands::sessions::reattach_session_to_main,
+            commands::sessions::confirm_quit_app,
         ]);
 
     #[allow(clippy::expect_used)]

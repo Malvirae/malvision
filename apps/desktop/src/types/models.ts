@@ -154,6 +154,7 @@ export interface UiSettings {
   lock_on_tray_minimize: boolean;
   start_minimized: boolean;
   clipboard_clear_secs: number;
+  confirm_exit_active_sessions: boolean;
 }
 
 export interface VaultSummary {
@@ -229,4 +230,34 @@ export interface V1ImportReport {
   personal_overrides_created: number;
   passwords_migrated: number;
   passwords_skipped: string[];
+}
+
+export type SessionStatus = "connecting" | "connected" | "disconnected" | "error";
+
+export interface SessionTab {
+  session_id: string;
+  connection_id: string;
+  vault_id: string;
+  title: string;
+  protocol: Protocol;
+  host: string;
+  port: number | null;
+  username: string | null;
+  status: SessionStatus;
+  status_detail: string | null;
+  window_label: string;
+  opened_at: string;
+}
+
+export interface OpenSessionResult {
+  session: SessionTab;
+  snapshot: WorkspaceSnapshot;
+}
+
+export interface ViewportBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  visible: boolean;
 }

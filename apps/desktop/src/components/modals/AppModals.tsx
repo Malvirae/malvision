@@ -4,6 +4,7 @@ import type {
   BootstrapState,
   MergedConnection,
   MergedFolder,
+  SessionTab,
   Snippet,
   UiSettings,
   VaultSummary,
@@ -21,6 +22,7 @@ import { VaultsModal } from "./VaultsModal";
 interface AppModalsProps {
   bootstrap: BootstrapState;
   workspace: WorkspaceSnapshot;
+  sessions: SessionTab[];
   settings: UiSettings;
   paletteOpen: boolean;
   vaultsOpen: boolean;
@@ -55,6 +57,7 @@ interface AppModalsProps {
   onToggleTheme: () => void;
   onToggleDensity: () => void;
   onSelectFolder: (folderId: string) => void;
+  onFocusSession: (sessionId: string) => void;
   onLaunchConnection: (item: MergedConnection) => void;
   onImportV1: () => void;
   onSaveSettings: (next: UiSettings) => Promise<void>;
@@ -67,6 +70,7 @@ interface AppModalsProps {
 export function AppModals({
   bootstrap,
   workspace,
+  sessions,
   settings,
   paletteOpen,
   vaultsOpen,
@@ -91,6 +95,7 @@ export function AppModals({
   onToggleTheme,
   onToggleDensity,
   onSelectFolder,
+  onFocusSession,
   onLaunchConnection,
   onImportV1,
   onSaveSettings,
@@ -238,10 +243,12 @@ export function AppModals({
 
       <CommandPalette
         open={paletteOpen}
+        sessions={sessions}
         connections={workspace.connections}
         folders={workspace.folders}
         snippets={workspace.snippets}
         onClose={onClosePalette}
+        onFocusSession={onFocusSession}
         onLaunchConnection={onLaunchConnection}
         onSelectFolder={onSelectFolder}
         onCopySnippet={(s: Snippet) => {

@@ -21,9 +21,9 @@ export function SegmentedControl<T extends string>({
             key={opt.value}
             type="button"
             onClick={() => onChange(opt.value)}
-            className={`motion-fast px-2.5 py-1 rounded text-[11px] font-medium cursor-pointer ${
+            className={`motion-fast px-2.5 py-1 rounded text-[11px] font-medium cursor-pointer whitespace-nowrap ${
               active
-                ? "bg-[var(--bg-surface-hover)] text-[var(--text-primary)] shadow-xs border border-[var(--border-strong)]"
+                ? "bg-[var(--accent)] text-white shadow-xs border border-transparent"
                 : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent"
             }`}
           >

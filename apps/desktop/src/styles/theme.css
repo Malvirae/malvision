@@ -7,6 +7,7 @@
   --bg-surface-hover: #1A1E28;
   --bg-elevated: #171B24;
   --bg-input: #0B0D12;
+  --bg-tabbar: #0B0D12;
   --border-subtle: rgba(255, 255, 255, 0.07);
   --border-strong: rgba(255, 255, 255, 0.14);
   --text-primary: #F3F4F6;
@@ -28,6 +29,7 @@
   --bg-surface-hover: #F1F3F7;
   --bg-elevated: #FFFFFF;
   --bg-input: #F8FAFC;
+  --bg-tabbar: #ECEFF4;
   --border-subtle: rgba(15, 23, 42, 0.08);
   --border-strong: rgba(15, 23, 42, 0.16);
   --text-primary: #0F172A;

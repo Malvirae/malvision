@@ -161,13 +161,14 @@ pub fn build_merged_workspace(stores: &[&VaultStore]) -> VaultResult<MergedWorks
                 .filter_map(|id| tag_names.get(id).cloned())
                 .collect();
 
+            let is_fav = ov.is_some_and(|o| o.is_favorite || o.is_pinned);
             MergedConnection {
                 source_vault_id: connection.vault_id,
                 source_vault_kind: kind,
                 is_personal_in_shared,
                 is_orphaned_parent,
-                is_favorite: ov.is_some_and(|o| o.is_favorite),
-                is_pinned: ov.is_some_and(|o| o.is_pinned),
+                is_favorite: is_fav,
+                is_pinned: is_fav,
                 override_credential_id,
                 personal_notes_markdown: ov.and_then(|o| o.personal_notes_markdown.clone()),
                 custom_color: ov.and_then(|o| o.custom_color.clone()),

@@ -13,7 +13,13 @@ import {
   Settings,
 } from "lucide-react";
 import { PROTOCOLS } from "../../lib/protocols";
-import { buildWorkspaceTree, type QuickScopeFilter, type TreeFilter } from "../../lib/tree";
+import {
+  buildWorkspaceTree,
+  connectionMatchesFilter,
+  folderMatchesFilter,
+  type QuickScopeFilter,
+  type TreeFilter,
+} from "../../lib/tree";
 import type { MergedConnection, MergedFolder, Protocol, UiDensity } from "../../types/models";
 import { ProtocolBadge } from "../ui/Badge";
 import { SidebarTree } from "../tree/SidebarTree";
@@ -87,8 +93,12 @@ export function Sidebar({
 }: SidebarProps) {
   const resizing = useRef(false);
   const { roots, rootConnections } = buildWorkspaceTree(folders, connections, filter);
-  const pinnedFolders = folders.filter((f) => f.is_pinned);
-  const pinnedConnections = connections.filter((c) => c.is_pinned);
+  const pinnedFolders = folders.filter(
+    (f) => f.is_pinned && folderMatchesFilter(f, filter, roots),
+  );
+  const pinnedConnections = connections.filter(
+    (c) => (c.is_favorite || c.is_pinned) && connectionMatchesFilter(c, filter),
+  );
 
   const startResize = () => {
     resizing.current = true;
@@ -213,7 +223,7 @@ export function Sidebar({
           <div>
             <div className="px-2 pb-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
               <Pin className="w-3 h-3" />
-              Épinglés
+              Favoris & Épinglés
             </div>
             <div className="flex flex-col gap-0.5">
               {pinnedFolders.map((f) => (

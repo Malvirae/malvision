@@ -43,6 +43,46 @@ export function connectionMatchesFilter(
   );
 }
 
+export function folderHasMatchingDescendant(
+  folderId: string,
+  nodes: FolderTreeNode[],
+): boolean {
+  for (const node of nodes) {
+    if (node.folder.folder.id === folderId) {
+      return node.totalConnections > 0;
+    }
+    if (folderHasMatchingDescendant(folderId, node.children)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function folderMatchesFilter(
+  folder: MergedFolder,
+  filter: TreeFilter,
+  treeRoots: FolderTreeNode[],
+): boolean {
+  if (filter.scope === "favorites" && !folder.is_favorite) return false;
+  if (filter.scope === "personal" && folder.source_vault_kind !== "personal") return false;
+  if (filter.scope === "shared" && folder.source_vault_kind !== "shared") return false;
+
+  const hasSubFilter = filter.protocol !== "all" || filter.query.trim().length > 0;
+  if (!hasSubFilter) return true;
+
+  if (folderHasMatchingDescendant(folder.folder.id, treeRoots)) return true;
+
+  const q = filter.query.trim().toLowerCase();
+  if (q && filter.protocol === "all") {
+    return (
+      folder.folder.name.toLowerCase().includes(q) ||
+      folder.folder.notes_markdown.toLowerCase().includes(q) ||
+      (folder.personal_notes_markdown?.toLowerCase().includes(q) ?? false)
+    );
+  }
+  return false;
+}
+
 export function buildWorkspaceTree(
   folders: MergedFolder[],
   connections: MergedConnection[],

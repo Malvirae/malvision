@@ -1,4 +1,4 @@
-import { Lock, Pin, Play, Power, Star } from "lucide-react";
+import { Lock, Play, Power, Star } from "lucide-react";
 import { formatHostPort } from "../../lib/protocols";
 import { formatRelativeTime } from "../../lib/tree";
 import type { MergedConnection } from "../../types/models";
@@ -79,7 +79,7 @@ export function ConnectionCard({
           >
             <Star
               className={`w-3.5 h-3.5 ${
-                item.is_favorite
+                item.is_favorite || item.is_pinned
                   ? "text-amber-400 fill-amber-400"
                   : "text-[var(--text-muted)]"
               }`}
@@ -124,7 +124,6 @@ export function ConnectionCard({
           </span>
         </div>
         <div className="flex items-center gap-1 shrink-0">
-          {item.is_pinned && <Pin className="w-3 h-3 text-[var(--accent-hover)]" />}
           <button
             type="button"
             onClick={(e) => {
@@ -135,7 +134,7 @@ export function ConnectionCard({
           >
             <Star
               className={`w-3.5 h-3.5 ${
-                item.is_favorite
+                item.is_favorite || item.is_pinned
                   ? "text-amber-400 fill-amber-400"
                   : "text-[var(--text-muted)]"
               }`}

@@ -1,15 +1,12 @@
 import { useEffect, useState } from "react";
 import {
-  ArrowRightLeft,
   Copy,
   CopyPlus,
   Edit3,
   KeyRound,
   Lock,
-  Pin,
   Play,
   Power,
-  Save,
   Star,
   Trash2,
   X,
@@ -19,6 +16,7 @@ import { formatRelativeTime } from "../../lib/tree";
 import type { MergedConnection, UiDensity, VaultSummary } from "../../types/models";
 import { PillBadge, ProtocolBadge } from "../ui/Badge";
 import { Button } from "../ui/Button";
+import { InspectorTransferAndNotes } from "./InspectorTransferAndNotes";
 
 interface ConnectionInspectorProps {
   item: MergedConnection | null;
@@ -32,7 +30,6 @@ interface ConnectionInspectorProps {
   onCopyHost: (host: string) => void;
   onCopyPassword: (connId: string) => void;
   onToggleFavorite: (id: string, current: boolean) => void;
-  onTogglePin: (id: string, current: boolean) => void;
   onSavePersonalNotes: (item: MergedConnection, notes: string) => Promise<void>;
   onSaveSharedNotes: (item: MergedConnection, notes: string) => Promise<void>;
   onEdit: (item: MergedConnection) => void;
@@ -54,7 +51,6 @@ export function ConnectionInspector({
   onCopyHost,
   onCopyPassword,
   onToggleFavorite,
-  onTogglePin,
   onSavePersonalNotes,
   onSaveSharedNotes,
   onEdit,
@@ -102,6 +98,7 @@ export function ConnectionInspector({
   };
 
   const compact = density === "compact";
+  const isStarred = item.is_favorite || item.is_pinned;
 
   return (
     <aside
@@ -128,25 +125,13 @@ export function ConnectionInspector({
         <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
-            onClick={() => onTogglePin(item.connection.id, item.is_pinned)}
-            title={item.is_pinned ? "Désépingler" : "Épingler"}
-            className="p-1 rounded hover:bg-[var(--bg-surface-hover)] cursor-pointer"
-          >
-            <Pin
-              className={`w-3.5 h-3.5 ${
-                item.is_pinned ? "text-[var(--accent-hover)]" : "text-[var(--text-muted)]"
-              }`}
-            />
-          </button>
-          <button
-            type="button"
-            onClick={() => onToggleFavorite(item.connection.id, item.is_favorite)}
-            title={item.is_favorite ? "Retirer des favoris" : "Favori"}
+            onClick={() => onToggleFavorite(item.connection.id, isStarred)}
+            title={isStarred ? "Retirer des favoris / épinglés" : "Marquer favori & épingler"}
             className="p-1 rounded hover:bg-[var(--bg-surface-hover)] cursor-pointer"
           >
             <Star
               className={`w-3.5 h-3.5 ${
-                item.is_favorite ? "text-amber-400 fill-amber-400" : "text-[var(--text-muted)]"
+                isStarred ? "text-amber-400 fill-amber-400" : "text-[var(--text-muted)]"
               }`}
             />
           </button>
@@ -160,7 +145,9 @@ export function ConnectionInspector({
         </div>
       </div>
 
-      <div className={`flex-1 overflow-y-auto ${compact ? "p-3 gap-2.5" : "p-4 gap-4"} flex flex-col`}>
+      <div
+        className={`flex-1 overflow-y-auto ${compact ? "p-3 gap-2.5" : "p-4 gap-4"} flex flex-col`}
+      >
         <div className="flex flex-wrap gap-1.5">
           <PillBadge tone={item.source_vault_kind === "shared" ? "neutral" : "indigo"}>
             {vault?.name ?? (item.source_vault_kind === "shared" ? "Partagé" : "Perso")}
@@ -177,34 +164,37 @@ export function ConnectionInspector({
         <div className="grid grid-cols-2 gap-2">
           <Button
             variant="primary"
-            icon={<Play className="w-3.5 h-3.5" />}
+            icon={<Play className="w-3.5 h-3.5 shrink-0" />}
             onClick={() => onConnect(item)}
-            className="col-span-2 h-8"
+            className="col-span-2"
           >
             Connecter
           </Button>
           <Button
             variant="secondary"
-            icon={<Copy className="w-3.5 h-3.5" />}
+            icon={<Copy className="w-3.5 h-3.5 shrink-0" />}
             onClick={() => onCopyHost(item.connection.host)}
+            className="min-w-0"
           >
-            Copier l'hôte
+            <span className="truncate">Copier l'hôte</span>
           </Button>
           <Button
             variant="secondary"
-            icon={<KeyRound className="w-3.5 h-3.5" />}
+            icon={<KeyRound className="w-3.5 h-3.5 shrink-0" />}
             onClick={() => onCopyPassword(item.connection.id)}
+            className="min-w-0"
           >
-            Secret ({clipboardClearSecs}s)
+            <span className="truncate">Secret ({clipboardClearSecs}s)</span>
           </Button>
           {item.connection.wol && (
             <Button
               variant="secondary"
-              icon={<Power className="w-3.5 h-3.5 text-sky-400" />}
+              icon={<Power className="w-3.5 h-3.5 text-sky-400 shrink-0" />}
               onClick={() => onSendWol(item)}
-              className="col-span-2"
+              title={`Envoyer Wake-on-LAN (${item.connection.wol.mac})`}
+              className="col-span-2 min-w-0"
             >
-              Envoyer Wake-on-LAN ({item.connection.wol.mac})
+              <span className="truncate">Wake-on-LAN ({item.connection.wol.mac})</span>
             </Button>
           )}
         </div>
@@ -223,33 +213,21 @@ export function ConnectionInspector({
           <ProtocolDetails item={item} />
         </div>
 
-        {otherVaults.length > 0 && (
-          <div className="rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-2.5 flex flex-col gap-1.5">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              Transfert multi-coffres
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              {otherVaults.map((v) => (
-                <div key={v.id} className="flex items-center gap-1">
-                  <Button
-                    size="xs"
-                    icon={<CopyPlus className="w-3 h-3 text-indigo-400" />}
-                    onClick={() => onDuplicateToVault(item.connection.id, v.id)}
-                  >
-                    Dupliquer → {v.name}
-                  </Button>
-                  <Button
-                    size="xs"
-                    icon={<ArrowRightLeft className="w-3 h-3 text-sky-400" />}
-                    onClick={() => onMoveToVault(item.connection.id, v.id)}
-                  >
-                    Déplacer → {v.name}
-                  </Button>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+        <InspectorTransferAndNotes
+          connectionId={item.connection.id}
+          otherVaults={otherVaults}
+          noteTab={noteTab}
+          sharedDraft={sharedDraft}
+          personalDraft={personalDraft}
+          isReadOnlyShared={isReadOnlyShared}
+          savingNotes={savingNotes}
+          onChangeNoteTab={setNoteTab}
+          onChangeSharedDraft={setSharedDraft}
+          onChangePersonalDraft={setPersonalDraft}
+          onSaveNotes={() => void handleSaveNotes()}
+          onDuplicateToVault={onDuplicateToVault}
+          onMoveToVault={onMoveToVault}
+        />
 
         {item.tag_names.length > 0 && (
           <div className="flex flex-wrap gap-1">
@@ -258,66 +236,10 @@ export function ConnectionInspector({
             ))}
           </div>
         )}
-
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between">
-            <div className="inline-flex rounded-md bg-[var(--bg-input)] border border-[var(--border-subtle)] p-0.5 text-[11px]">
-              <button
-                type="button"
-                onClick={() => setNoteTab("shared")}
-                className={`px-2 py-0.5 rounded cursor-pointer ${
-                  noteTab === "shared"
-                    ? "bg-[var(--bg-surface-hover)] text-[var(--text-primary)] font-medium"
-                    : "text-[var(--text-secondary)]"
-                }`}
-              >
-                Notes partagées
-              </button>
-              <button
-                type="button"
-                onClick={() => setNoteTab("personal")}
-                className={`px-2 py-0.5 rounded cursor-pointer ${
-                  noteTab === "personal"
-                    ? "bg-[var(--bg-surface-hover)] text-[var(--text-primary)] font-medium"
-                    : "text-[var(--text-secondary)]"
-                }`}
-              >
-                Mes notes perso 🔒
-              </button>
-            </div>
-
-            <Button
-              size="xs"
-              variant="ghost"
-              disabled={savingNotes || (noteTab === "shared" && isReadOnlyShared)}
-              icon={<Save className="w-3 h-3" />}
-              onClick={() => void handleSaveNotes()}
-            >
-              Enregistrer
-            </Button>
-          </div>
-
-          <textarea
-            rows={5}
-            readOnly={noteTab === "shared" && isReadOnlyShared}
-            value={noteTab === "personal" ? personalDraft : sharedDraft}
-            onChange={(e) =>
-              noteTab === "personal"
-                ? setPersonalDraft(e.target.value)
-                : setSharedDraft(e.target.value)
-            }
-            placeholder={
-              noteTab === "personal"
-                ? "Notes privées (stockées uniquement dans votre coffre personnel)…"
-                : "Notes techniques partagées…"
-            }
-            className="w-full p-2.5 rounded-md bg-[var(--bg-input)] border border-[var(--border-subtle)] focus:border-[var(--accent)] focus:outline-none text-xs text-[var(--text-primary)] resize-y"
-          />
-        </div>
       </div>
 
       <div className="px-4 py-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 min-w-0">
           <Button size="xs" icon={<Edit3 className="w-3 h-3" />} onClick={() => onEdit(item)}>
             Modifier
           </Button>
@@ -345,7 +267,7 @@ export function ConnectionInspector({
 function DetailRow({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
   return (
     <div className="flex items-center justify-between gap-2">
-      <span className="text-[var(--text-muted)]">{label}</span>
+      <span className="text-[var(--text-muted)] shrink-0">{label}</span>
       <span className={`text-[var(--text-primary)] truncate allow-select ${mono ? "font-mono-code" : ""}`}>
         {value}
       </span>

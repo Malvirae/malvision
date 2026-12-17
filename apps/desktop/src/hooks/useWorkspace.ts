@@ -67,9 +67,25 @@ export function useWorkspace(
       }
     });
 
+    const unlistenWorkspace = listen("workspace:changed", async () => {
+      try {
+        const ws = await api.getWorkspace();
+        setWorkspace(ws);
+        setLastSyncAt(new Date());
+      } catch {
+        // ignore
+      }
+    });
+
+    const unlistenSettings = listen<UiSettings>("settings:changed", (ev) => {
+      setBootstrap((prev) => (prev ? { ...prev, ui_settings: ev.payload } : prev));
+    });
+
     return () => {
       void unlistenExternal.then((fn) => fn());
       void unlistenLocked.then((fn) => fn());
+      void unlistenWorkspace.then((fn) => fn());
+      void unlistenSettings.then((fn) => fn());
     };
   }, [pushToast, reloadAll]);
 

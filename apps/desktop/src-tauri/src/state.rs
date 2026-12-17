@@ -1,12 +1,14 @@
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::AtomicU64;
+use std::sync::atomic::{AtomicBool, AtomicU64};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use malvision_crypto::WindowsDpapiSealer;
 use malvision_vault::VaultManager;
 use malvision_vault::fs_util::{atomic_write_file, default_v2_data_dir};
 use serde::{Deserialize, Serialize};
+
+use crate::sessions::SessionRegistry;
 
 const UI_SETTINGS_FILE: &str = "ui_settings.json";
 
@@ -43,6 +45,8 @@ pub struct UiSettings {
     pub start_minimized: bool,
     #[serde(default = "default_clipboard_clear_secs")]
     pub clipboard_clear_secs: u64,
+    #[serde(default = "default_confirm_exit_active_sessions")]
+    pub confirm_exit_active_sessions: bool,
 }
 
 const fn default_sidebar_width() -> u16 {
@@ -51,6 +55,10 @@ const fn default_sidebar_width() -> u16 {
 
 const fn default_clipboard_clear_secs() -> u64 {
     20
+}
+
+const fn default_confirm_exit_active_sessions() -> bool {
+    true
 }
 
 impl Default for UiSettings {
@@ -63,6 +71,7 @@ impl Default for UiSettings {
             lock_on_tray_minimize: false,
             start_minimized: false,
             clipboard_clear_secs: default_clipboard_clear_secs(),
+            confirm_exit_active_sessions: default_confirm_exit_active_sessions(),
         }
     }
 }
@@ -78,6 +87,8 @@ impl UiSettings {
 pub struct AppState {
     pub manager: Mutex<VaultManager>,
     pub settings: Mutex<UiSettings>,
+    pub sessions: Mutex<SessionRegistry>,
+    pub quitting_confirmed: AtomicBool,
     pub data_dir: PathBuf,
     pub clipboard_gen: Arc<AtomicU64>,
 }
@@ -92,6 +103,8 @@ impl AppState {
         Ok(Self {
             manager: Mutex::new(manager),
             settings: Mutex::new(settings),
+            sessions: Mutex::new(SessionRegistry::default()),
+            quitting_confirmed: AtomicBool::new(false),
             data_dir,
             clipboard_gen: Arc::new(AtomicU64::new(0)),
         })
@@ -109,6 +122,12 @@ impl AppState {
             .map_err(|_| "verrou interne UiSettings corrompu".to_string())
     }
 
+    pub fn lock_sessions(&self) -> Result<MutexGuard<'_, SessionRegistry>, String> {
+        self.sessions
+            .lock()
+            .map_err(|_| "verrou interne SessionRegistry corrompu".to_string())
+    }
+
     pub fn save_settings(&self, settings: &UiSettings) -> Result<(), String> {
         let bytes = serde_json::to_vec_pretty(settings).map_err(|e| e.to_string())?;
         atomic_write_file(&self.data_dir.join(UI_SETTINGS_FILE), &bytes).map_err(|e| e.to_string())
@@ -122,4 +141,32 @@ fn load_ui_settings(data_dir: &Path) -> Result<UiSettings, String> {
     }
     let raw = fs::read(&path).map_err(|e| e.to_string())?;
     serde_json::from_slice::<UiSettings>(&raw).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tempfile::tempdir;
+
+    #[test]
+    fn theme_mode_and_settings_persist_across_reloads() {
+        let dir = tempdir().expect("tempdir");
+        let path = dir.path().join(UI_SETTINGS_FILE);
+
+        for mode in [UiThemeMode::Dark, UiThemeMode::Light, UiThemeMode::System] {
+            let settings = UiSettings {
+                theme_mode: mode,
+                density: UiDensity::Compact,
+                confirm_exit_active_sessions: false,
+                ..UiSettings::default()
+            };
+            let bytes = serde_json::to_vec_pretty(&settings).expect("serialize");
+            atomic_write_file(&path, &bytes).expect("write");
+
+            let loaded = load_ui_settings(dir.path()).expect("reload").clamped();
+            assert_eq!(loaded.theme_mode, mode);
+            assert_eq!(loaded.density, UiDensity::Compact);
+            assert!(!loaded.confirm_exit_active_sessions);
+        }
+    }
 }

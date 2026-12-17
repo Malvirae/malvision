@@ -5,6 +5,11 @@ interface ShortcutHandlers {
   onFocusSearch: () => void;
   onNewConnection: () => void;
   onOpenSettings: () => void;
+  onToggleSidebar: () => void;
+  onToggleSplit: () => void;
+  onCloseActiveTab: () => void;
+  onCycleTab: (delta: 1 | -1) => void;
+  onSelectTabNumber: (oneBasedIndex: number) => void;
   onEscape: () => void;
 }
 
@@ -27,6 +32,31 @@ export function useKeyboardShortcuts(handlers: ShortcutHandlers) {
       if (ctrl && key === "n") {
         e.preventDefault();
         handlers.onNewConnection();
+        return;
+      }
+      if (ctrl && key === "b") {
+        e.preventDefault();
+        handlers.onToggleSidebar();
+        return;
+      }
+      if (ctrl && (e.key === "\\" || e.code === "Backslash")) {
+        e.preventDefault();
+        handlers.onToggleSplit();
+        return;
+      }
+      if (ctrl && key === "w") {
+        e.preventDefault();
+        handlers.onCloseActiveTab();
+        return;
+      }
+      if (ctrl && e.key === "Tab") {
+        e.preventDefault();
+        handlers.onCycleTab(e.shiftKey ? -1 : 1);
+        return;
+      }
+      if (ctrl && /^[1-9]$/.test(e.key)) {
+        e.preventDefault();
+        handlers.onSelectTabNumber(Number(e.key));
         return;
       }
       if (ctrl && e.key === ",") {

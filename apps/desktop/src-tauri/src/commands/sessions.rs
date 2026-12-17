@@ -1,0 +1,222 @@
+use std::sync::atomic::Ordering;
+
+use chrono::Utc;
+use malvision_core::ConnectionId;
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
+use uuid::Uuid;
+
+use crate::dto::{WorkspaceSnapshotDto, build_workspace_snapshot};
+use crate::sessions::{SessionStatus, SessionTabDto};
+use crate::state::AppState;
+use crate::tray::show_main_window;
+
+#[derive(Debug, Clone, Serialize)]
+pub struct OpenSessionResultDto {
+    pub session: SessionTabDto,
+    pub snapshot: WorkspaceSnapshotDto,
+}
+
+fn emit_sessions_changed(app: &AppHandle, sessions: &[SessionTabDto]) {
+    let _ = app.emit("sessions:changed", sessions);
+}
+
+fn emit_workspace_changed(app: &AppHandle) {
+    let _ = app.emit("workspace:changed", ());
+}
+
+#[tauri::command]
+pub fn open_session(
+    connection_id: ConnectionId,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<OpenSessionResultDto, String> {
+    let (connection, snapshot) = {
+        let mut mgr = state.lock_manager()?;
+        let vault_id = mgr
+            .find_connection_vault(connection_id)
+            .map_err(|e| e.to_string())?;
+        let conn = mgr
+            .store(vault_id)
+            .map_err(|e| e.to_string())?
+            .get_connection(connection_id)
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| "Connexion introuvable".to_string())?;
+        mgr.record_connection_used(connection_id, Utc::now())
+            .map_err(|e| e.to_string())?;
+        let snapshot = build_workspace_snapshot(&mgr)?;
+        (conn, snapshot)
+    };
+
+    let (session, all_sessions) = {
+        let mut reg = state.lock_sessions()?;
+        let session = reg.open_session(&connection, "main");
+        let list = reg.list_sessions();
+        (session, list)
+    };
+
+    emit_sessions_changed(&app, &all_sessions);
+    Ok(OpenSessionResultDto { session, snapshot })
+}
+
+#[tauri::command]
+pub fn list_sessions(state: State<'_, AppState>) -> Result<Vec<SessionTabDto>, String> {
+    let reg = state.lock_sessions()?;
+    Ok(reg.list_sessions())
+}
+
+#[tauri::command]
+pub fn close_session(
+    session_id: Uuid,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Vec<SessionTabDto>, String> {
+    let (removed, all_sessions) = {
+        let mut reg = state.lock_sessions()?;
+        let removed = reg.close_session(session_id);
+        let list = reg.list_sessions();
+        (removed, list)
+    };
+
+    if let Some(session) = removed
+        && session.window_label.starts_with("detached-")
+        && let Some(win) = app.get_webview_window(&session.window_label)
+    {
+        let _ = win.destroy();
+    }
+
+    emit_sessions_changed(&app, &all_sessions);
+    Ok(all_sessions)
+}
+
+#[tauri::command]
+pub fn duplicate_session(
+    session_id: Uuid,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<OpenSessionResultDto, String> {
+    let connection_id = {
+        let reg = state.lock_sessions()?;
+        reg.get(session_id)
+            .map(|s| s.connection_id)
+            .ok_or_else(|| "Session introuvable".to_string())?
+    };
+    open_session(connection_id, app, state)
+}
+
+#[tauri::command]
+pub fn reconnect_session(
+    session_id: Uuid,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<SessionTabDto, String> {
+    let (updated, all_sessions) = {
+        let mut reg = state.lock_sessions()?;
+        let existing = reg
+            .get(session_id)
+            .cloned()
+            .ok_or_else(|| "Session introuvable".to_string())?;
+        let endpoint = match existing.port {
+            Some(p) => format!("{}:{p}", existing.host),
+            None => existing.host.clone(),
+        };
+        let detail = format!(
+            "Session prête ({} · {})",
+            existing.protocol.display_name(),
+            endpoint
+        );
+        let updated = reg
+            .update_status(session_id, SessionStatus::Connected, Some(detail))
+            .ok_or_else(|| "Session introuvable".to_string())?;
+        let list = reg.list_sessions();
+        (updated, list)
+    };
+
+    emit_sessions_changed(&app, &all_sessions);
+    Ok(updated)
+}
+
+#[tauri::command]
+pub fn detach_session_to_window(
+    session_id: Uuid,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<SessionTabDto, String> {
+    let existing = {
+        let reg = state.lock_sessions()?;
+        reg.get(session_id)
+            .cloned()
+            .ok_or_else(|| "Session introuvable".to_string())?
+    };
+
+    if existing.window_label.starts_with("detached-") {
+        if let Some(win) = app.get_webview_window(&existing.window_label) {
+            let _ = win.show();
+            let _ = win.set_focus();
+        }
+        return Ok(existing);
+    }
+
+    let label = format!("detached-{session_id}");
+    let url = WebviewUrl::App(format!("index.html?detachedSession={session_id}").into());
+    WebviewWindowBuilder::new(&app, &label, url)
+        .title(format!("Malvision — {}", existing.title))
+        .inner_size(1180.0, 760.0)
+        .min_inner_size(720.0, 480.0)
+        .decorations(false)
+        .resizable(true)
+        .center()
+        .build()
+        .map_err(|e| format!("Impossible d'ouvrir la fenêtre détachée : {e}"))?;
+
+    let (updated, all_sessions) = {
+        let mut reg = state.lock_sessions()?;
+        let updated = reg
+            .set_window_label(session_id, &label)
+            .ok_or_else(|| "Session introuvable".to_string())?;
+        let list = reg.list_sessions();
+        (updated, list)
+    };
+
+    emit_sessions_changed(&app, &all_sessions);
+    Ok(updated)
+}
+
+#[tauri::command]
+pub fn reattach_session_to_main(
+    session_id: Uuid,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<SessionTabDto, String> {
+    let (old_label, updated, all_sessions) = {
+        let mut reg = state.lock_sessions()?;
+        let old_label = reg
+            .get(session_id)
+            .map(|s| s.window_label.clone())
+            .ok_or_else(|| "Session introuvable".to_string())?;
+        let updated = reg
+            .set_window_label(session_id, "main")
+            .ok_or_else(|| "Session introuvable".to_string())?;
+        let list = reg.list_sessions();
+        (old_label, updated, list)
+    };
+
+    show_main_window(&app);
+    emit_sessions_changed(&app, &all_sessions);
+    let _ = app.emit_to("main", "session:focus", session_id);
+    emit_workspace_changed(&app);
+
+    if old_label.starts_with("detached-")
+        && let Some(win) = app.get_webview_window(&old_label)
+    {
+        let _ = win.destroy();
+    }
+
+    Ok(updated)
+}
+
+#[tauri::command]
+pub fn confirm_quit_app(app: AppHandle, state: State<'_, AppState>) {
+    state.quitting_confirmed.store(true, Ordering::SeqCst);
+    app.exit(0);
+}

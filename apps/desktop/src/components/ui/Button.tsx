@@ -21,9 +21,9 @@ const VARIANT_CLASSES: Record<Variant, string> = {
 };
 
 const SIZE_CLASSES: Record<Size, string> = {
-  xs: "h-6 px-2 text-[11px] gap-1 rounded",
-  sm: "h-7 px-2.5 text-xs gap-1.5 rounded-md",
-  md: "h-8 px-3 text-[13px] gap-2 rounded-md",
+  xs: "min-h-6 px-2 py-0.5 text-[11px] gap-1 rounded whitespace-nowrap",
+  sm: "min-h-7 px-2.5 py-1 text-xs gap-1.5 rounded-md whitespace-nowrap",
+  md: "min-h-8 px-3 py-1 text-[13px] gap-2 rounded-md whitespace-nowrap",
 };
 
 export function Button({

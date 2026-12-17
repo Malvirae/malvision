@@ -15,6 +15,8 @@ import {
   X,
   Copy,
   Monitor,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 import malvisionLogo from "../../assets/malvision-logo.png";
 import type { UiDensity, UiThemeMode, VaultSummary } from "../../types/models";
@@ -23,6 +25,8 @@ interface TitlebarProps {
   vaults: VaultSummary[];
   themeMode: UiThemeMode;
   density: UiDensity;
+  sidebarCollapsed: boolean;
+  onToggleSidebar: () => void;
   onOpenPalette: () => void;
   onClickVault: (vault: VaultSummary) => void;
   onToggleDensity: () => void;
@@ -34,6 +38,8 @@ export function Titlebar({
   vaults,
   themeMode,
   density,
+  sidebarCollapsed,
+  onToggleSidebar,
   onOpenPalette,
   onClickVault,
   onToggleDensity,
@@ -56,13 +62,27 @@ export function Titlebar({
   const appWindow = getCurrentWindow();
 
   const ThemeIcon = themeMode === "dark" ? Moon : themeMode === "light" ? Sun : Monitor;
+  const themeLabel =
+    themeMode === "dark" ? "Obsidian" : themeMode === "light" ? "Clair" : "Système";
 
   return (
     <header
       data-tauri-drag-region
       className="h-10 shrink-0 flex items-center justify-between px-3 border-b border-[var(--border-subtle)] bg-[var(--bg-sidebar)] select-none"
     >
-      <div className="flex items-center gap-2.5 min-w-0" data-tauri-drag-region>
+      <div className="flex items-center gap-2 min-w-0" data-tauri-drag-region>
+        <button
+          type="button"
+          onClick={onToggleSidebar}
+          title={sidebarCollapsed ? "Afficher l'arborescence (Ctrl+B)" : "Masquer l'arborescence (Ctrl+B)"}
+          className="motion-fast h-7 w-7 rounded-md inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer shrink-0"
+        >
+          {sidebarCollapsed ? (
+            <PanelLeftOpen className="w-4 h-4" />
+          ) : (
+            <PanelLeftClose className="w-4 h-4" />
+          )}
+        </button>
         <div className="flex items-center gap-2 pointer-events-none">
           <img
             src={malvisionLogo}
@@ -141,7 +161,7 @@ export function Titlebar({
         <button
           type="button"
           onClick={onCycleTheme}
-          title={`Thème : ${themeMode}`}
+          title={`Thème : ${themeLabel}`}
           className="motion-fast h-7 w-7 rounded-md inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
         >
           <ThemeIcon className="w-3.5 h-3.5" />

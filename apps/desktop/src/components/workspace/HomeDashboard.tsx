@@ -66,8 +66,8 @@ export function HomeDashboard({
     ? connections.filter((c) => c.connection.folder_id === selectedFolderId)
     : connections;
 
-  const pinned = connections.filter((c) => c.is_pinned);
-  const favoritesCount = connections.filter((c) => c.is_favorite).length;
+  const pinned = connections.filter((c) => c.is_favorite || c.is_pinned);
+  const favoritesCount = pinned.length;
   const activeVaultsCount = vaults.filter((v) => v.status === "unlocked").length;
 
   const recentItems = recentEntries
@@ -290,7 +290,10 @@ export function HomeDashboard({
         ))}
 
       {!activeFolder && pinned.length > 0 && (
-        <Section title="Épinglés" icon={<Pin className="w-3.5 h-3.5 text-[var(--accent-hover)]" />}>
+        <Section
+          title="Favoris & Épinglés"
+          icon={<Pin className="w-3.5 h-3.5 text-[var(--accent-hover)]" />}
+        >
           {renderCollection(pinned, "pin-")}
         </Section>
       )}

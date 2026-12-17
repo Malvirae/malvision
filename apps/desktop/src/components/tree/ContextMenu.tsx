@@ -96,34 +96,25 @@ export function ContextMenu({
               onClose();
             }}
           />
-          <MenuRow
-            icon={
-              menu.item.is_pinned ? (
-                <PinOff className="w-3.5 h-3.5" />
-              ) : (
-                <Pin className="w-3.5 h-3.5" />
-              )
-            }
-            label={menu.item.is_pinned ? "Retirer des épinglés" : "Épingler"}
-            onClick={() => {
-              onTogglePin("connection", menu.item.connection.id, menu.item.is_pinned);
-              onClose();
-            }}
-          />
-          <MenuRow
-            icon={
-              <Star
-                className={`w-3.5 h-3.5 ${
-                  menu.item.is_favorite ? "text-amber-400 fill-amber-400" : ""
-                }`}
+          {(() => {
+            const isStarred = menu.item.is_favorite || menu.item.is_pinned;
+            return (
+              <MenuRow
+                icon={
+                  <Star
+                    className={`w-3.5 h-3.5 ${
+                      isStarred ? "text-amber-400 fill-amber-400" : ""
+                    }`}
+                  />
+                }
+                label={isStarred ? "Retirer des favoris / épinglés" : "Favori & Épingler"}
+                onClick={() => {
+                  onToggleFavorite("connection", menu.item.connection.id, isStarred);
+                  onClose();
+                }}
               />
-            }
-            label={menu.item.is_favorite ? "Retirer des favoris" : "Favori"}
-            onClick={() => {
-              onToggleFavorite("connection", menu.item.connection.id, menu.item.is_favorite);
-              onClose();
-            }}
-          />
+            );
+          })()}
           {menu.item.connection.wol && (
             <MenuRow
               icon={<Power className="w-3.5 h-3.5 text-sky-400" />}
@@ -227,7 +218,7 @@ export function ContextMenu({
                 <Pin className="w-3.5 h-3.5" />
               )
             }
-            label={menu.item.is_pinned ? "Retirer des épinglés" : "Épingler"}
+            label={menu.item.is_pinned ? "Désépingler le dossier" : "Épingler le dossier"}
             onClick={() => {
               onTogglePin("folder", menu.item.folder.id, menu.item.is_pinned);
               onClose();

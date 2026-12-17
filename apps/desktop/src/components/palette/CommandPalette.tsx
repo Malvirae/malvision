@@ -5,6 +5,7 @@ import {
   Folder,
   Lock,
   Monitor,
+  MonitorCheck,
   Plus,
   Rows3,
   Search,
@@ -12,12 +13,12 @@ import {
   Upload,
 } from "lucide-react";
 import { formatHostPort } from "../../lib/protocols";
-import type { MergedConnection, MergedFolder, Snippet } from "../../types/models";
+import type { MergedConnection, MergedFolder, SessionTab, Snippet } from "../../types/models";
 import { ProtocolBadge } from "../ui/Badge";
 
 interface PaletteItem {
   id: string;
-  group: "Connexions" | "Dossiers" | "Snippets" | "Actions";
+  group: "Sessions ouvertes" | "Connexions" | "Dossiers" | "Snippets" | "Actions";
   title: string;
   subtitle?: string;
   icon?: React.ReactNode;
@@ -27,10 +28,12 @@ interface PaletteItem {
 
 interface CommandPaletteProps {
   open: boolean;
+  sessions: SessionTab[];
   connections: MergedConnection[];
   folders: MergedFolder[];
   snippets: Snippet[];
   onClose: () => void;
+  onFocusSession: (sessionId: string) => void;
   onLaunchConnection: (item: MergedConnection) => void;
   onSelectFolder: (folderId: string) => void;
   onCopySnippet: (snippet: Snippet) => void;
@@ -45,10 +48,12 @@ interface CommandPaletteProps {
 
 export function CommandPalette({
   open,
+  sessions,
   connections,
   folders,
   snippets,
   onClose,
+  onFocusSession,
   onLaunchConnection,
   onSelectFolder,
   onCopySnippet,
@@ -73,6 +78,17 @@ export function CommandPalette({
   }, [open]);
 
   const allItems = useMemo<PaletteItem[]>(() => {
+    const sessionItems: PaletteItem[] = sessions
+      .filter((s) => s.window_label === "main")
+      .map((s) => ({
+        id: `sess-${s.session_id}`,
+        group: "Sessions ouvertes",
+        title: s.title,
+        subtitle: formatHostPort(s.host, s.protocol, s.port),
+        icon: <MonitorCheck className="w-3.5 h-3.5 text-emerald-400" />,
+        onExecute: () => onFocusSession(s.session_id),
+      }));
+
     const connItems: PaletteItem[] = connections.map((c) => ({
       id: `conn-${c.connection.id}`,
       group: "Connexions",
@@ -154,11 +170,13 @@ export function CommandPalette({
       },
     ];
 
-    return [...connItems, ...folderItems, ...snippetItems, ...actions];
+    return [...sessionItems, ...connItems, ...folderItems, ...snippetItems, ...actions];
   }, [
+    sessions,
     connections,
     folders,
     snippets,
+    onFocusSession,
     onLaunchConnection,
     onSelectFolder,
     onCopySnippet,
