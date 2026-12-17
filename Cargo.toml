@@ -3,6 +3,7 @@ resolver = "3"
 members = [
     "crates/malvision-core",
     "crates/malvision-crypto",
+    "crates/malvision-vault",
 ]
 
 [workspace.package]
@@ -13,6 +14,9 @@ license = "Proprietary"
 
 [workspace.dependencies]
 malvision-core = { path = "crates/malvision-core" }
+malvision-crypto = { path = "crates/malvision-crypto" }
+rusqlite = { version = "0.32", features = ["bundled", "backup"] }
+tempfile = "3"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
@@ -31,5 +35,6 @@ hex = "0.4"
 windows = { version = "0.61", features = [
     "Win32_Foundation",
     "Win32_Security_Cryptography",
+    "Win32_Storage_FileSystem",
     "Win32_System_Memory",
 ] }
