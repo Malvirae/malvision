@@ -57,16 +57,13 @@ pub fn show_main_window(app: &AppHandle) {
     }
 }
 
-fn lock_protected_vaults(app: &AppHandle) {
+pub(crate) fn lock_protected_vaults(app: &AppHandle) {
     let state = app.state::<AppState>();
     if let Ok(mut mgr) = state.lock_manager() {
         let ids: Vec<_> = mgr
             .registry()
             .vaults()
             .iter()
-            .filter(|v| {
-                v.protection == malvision_core::VaultProtection::MasterPassword || !v.is_read_only
-            })
             .filter(|v| v.protection == malvision_core::VaultProtection::MasterPassword)
             .map(|v| v.id)
             .collect();

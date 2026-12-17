@@ -35,8 +35,10 @@ pub struct UiSettings {
     pub density: UiDensity,
     #[serde(default = "default_sidebar_width")]
     pub sidebar_width: u16,
-    #[serde(default = "default_true")]
+    #[serde(default)]
     pub close_to_tray: bool,
+    #[serde(default)]
+    pub lock_on_tray_minimize: bool,
     #[serde(default)]
     pub start_minimized: bool,
     #[serde(default = "default_clipboard_clear_secs")]
@@ -45,10 +47,6 @@ pub struct UiSettings {
 
 const fn default_sidebar_width() -> u16 {
     296
-}
-
-const fn default_true() -> bool {
-    true
 }
 
 const fn default_clipboard_clear_secs() -> u64 {
@@ -61,7 +59,8 @@ impl Default for UiSettings {
             theme_mode: UiThemeMode::Dark,
             density: UiDensity::Comfortable,
             sidebar_width: default_sidebar_width(),
-            close_to_tray: true,
+            close_to_tray: false,
+            lock_on_tray_minimize: false,
             start_minimized: false,
             clipboard_clear_secs: default_clipboard_clear_secs(),
         }

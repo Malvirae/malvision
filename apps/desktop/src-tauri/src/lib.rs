@@ -11,7 +11,7 @@ use std::time::Duration;
 use tauri::{Emitter, Manager, WindowEvent};
 
 use crate::state::AppState;
-use crate::tray::{setup_tray, show_main_window};
+use crate::tray::{lock_protected_vaults, setup_tray, show_main_window};
 
 pub fn run() {
     let app_state = match AppState::bootstrap() {
@@ -65,13 +65,16 @@ pub fn run() {
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 let state = window.state::<AppState>();
-                let hide_to_tray = state
+                let (hide_to_tray, lock_on_min) = state
                     .lock_settings()
-                    .map(|s| s.close_to_tray)
-                    .unwrap_or(false);
+                    .map(|s| (s.close_to_tray, s.lock_on_tray_minimize))
+                    .unwrap_or((false, false));
                 if hide_to_tray {
                     api.prevent_close();
                     let _ = window.hide();
+                    if lock_on_min {
+                        lock_protected_vaults(window.app_handle());
+                    }
                 }
             }
         })
@@ -96,6 +99,8 @@ pub fn run() {
             commands::workspace::update_connection,
             commands::workspace::move_connection,
             commands::workspace::duplicate_connection,
+            commands::workspace::move_connection_to_vault,
+            commands::workspace::duplicate_connection_to_vault,
             commands::workspace::delete_connection,
             commands::workspace::upsert_personal_override,
             commands::workspace::record_connection_launch,

@@ -9,6 +9,7 @@ use crate::registry::AppVaultRegistry;
 use crate::storage::VaultStore;
 
 mod ops;
+mod transfer;
 
 pub use ops::VaultSecurityChange;
 
@@ -68,7 +69,11 @@ impl VaultManager {
                 let store = if personal_path.exists() {
                     VaultStore::open(&personal_path, false)?
                 } else {
-                    VaultStore::create_unprotected(&personal_path, "Personal", VaultKind::Personal)?
+                    VaultStore::create_unprotected(
+                        &personal_path,
+                        "Personnel",
+                        VaultKind::Personal,
+                    )?
                 };
                 let desc = VaultDescriptor {
                     id: store.vault_id(),

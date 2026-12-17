@@ -102,7 +102,23 @@ export function SettingsModal({
             checked={draft.close_to_tray}
             onChange={(e) => setDraft({ ...draft, close_to_tray: e.target.checked })}
           />
-          Réduire dans la zone de notification au lieu de quitter
+          Fermer dans la zone de notification (tray)
+        </label>
+
+        <label
+          className={`flex items-center gap-2 pl-5 text-xs cursor-pointer ${
+            draft.close_to_tray
+              ? "text-[var(--text-secondary)]"
+              : "text-[var(--text-muted)] opacity-60 cursor-not-allowed"
+          }`}
+        >
+          <input
+            type="checkbox"
+            disabled={!draft.close_to_tray}
+            checked={draft.lock_on_tray_minimize}
+            onChange={(e) => setDraft({ ...draft, lock_on_tray_minimize: e.target.checked })}
+          />
+          Verrouiller automatiquement les coffres lors de la réduction dans le tray
         </label>
 
         <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">

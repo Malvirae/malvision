@@ -127,9 +127,14 @@ pub fn build_vault_summaries(manager: &VaultManager) -> Vec<VaultSummaryDto> {
                 Some(VaultStatus::Error(err)) => ("error".to_string(), Some(err.clone())),
                 None => ("locked".to_string(), None),
             };
+            let display_name = if desc.id == personal_id && desc.name == "Personal" {
+                "Personnel".to_string()
+            } else {
+                desc.name.clone()
+            };
             VaultSummaryDto {
                 id: desc.id,
-                name: desc.name.clone(),
+                name: display_name,
                 path: desc.path.display().to_string(),
                 kind: desc.kind,
                 protection: desc.protection,

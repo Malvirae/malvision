@@ -167,6 +167,13 @@ pub struct DuplicateConnectionRequest {
 }
 
 #[derive(Debug, Deserialize)]
+pub struct TransferConnectionToVaultRequest {
+    pub id: ConnectionId,
+    pub target_vault_id: VaultId,
+    pub target_folder_id: Option<FolderId>,
+}
+
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OverrideTargetKindDto {
     Connection,

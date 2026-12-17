@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createDefaultProtocolConfig, getProtocolMeta } from "../../lib/protocols";
 import type {
   Credential,
@@ -32,9 +32,10 @@ interface ConnectionModalProps {
   credentials: Credential[];
   tags: Tag[];
   onClose: () => void;
-  onCreate: (req: CreateConnectionRequest) => Promise<void>;
+    onCreate: (req: CreateConnectionRequest) => Promise<void>;
   onUpdate: (req: UpdateConnectionRequest) => Promise<void>;
-  onQuickCreateTag: (vaultId: string, name: string) => Promise<void>;
+  onMoveToVault: (id: string, targetVaultId: string, folderId: string | null) => Promise<void>;
+  onQuickCreateTag: (vaultId: string, name: string) => Promise<string | null>;
 }
 
 export function ConnectionModal({
@@ -50,11 +51,13 @@ export function ConnectionModal({
   onClose,
   onCreate,
   onUpdate,
+  onMoveToVault,
   onQuickCreateTag,
 }: ConnectionModalProps) {
-  const sharedVault = vaults.find(
-    (v) => v.kind === "shared" && v.status === "unlocked" && !v.is_read_only,
-  );
+  const writableVaults = vaults.filter((v) => v.status === "unlocked" && !v.is_read_only);
+  const sharedVault = writableVaults.find((v) => v.kind === "shared");
+  const wasOpenRef = useRef(false);
+  const lastEditIdRef = useRef<string | null>(null);
   const [targetVaultId, setTargetVaultId] = useState(personalVaultId);
   const [folderId, setFolderId] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -79,7 +82,16 @@ export function ConnectionModal({
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      wasOpenRef.current = false;
+      lastEditIdRef.current = null;
+      return;
+    }
+    const editId = editing?.connection.id ?? null;
+    if (wasOpenRef.current && lastEditIdRef.current === editId) return;
+    wasOpenRef.current = true;
+    lastEditIdRef.current = editId;
+
     if (editing) {
       const c = editing.connection;
       setTargetVaultId(editing.source_vault_id);
@@ -142,6 +154,9 @@ export function ConnectionModal({
           : null;
 
       if (editing) {
+        if (targetVaultId !== editing.source_vault_id) {
+          await onMoveToVault(editing.connection.id, targetVaultId, folderId);
+        }
         const secret_patch: SecretPatch = clearSecret
           ? { mode: "clear" }
           : inlineSecret
@@ -216,9 +231,7 @@ export function ConnectionModal({
     >
       <div className="flex flex-col gap-4">
         <ConnectionHeaderFields
-          editing={Boolean(editing)}
-          sharedVault={sharedVault}
-          personalVaultId={personalVaultId}
+          writableVaults={writableVaults}
           targetVaultId={targetVaultId}
           isPersonalTarget={isPersonalTarget}
           protocol={protocol}
@@ -346,7 +359,13 @@ export function ConnectionModal({
             const val = newTagName.trim();
             if (!val) return;
             setNewTagName("");
-            void onQuickCreateTag(targetVaultId, val);
+            void onQuickCreateTag(targetVaultId, val).then((createdId) => {
+              if (createdId) {
+                setSelectedTags((prev) =>
+                  prev.includes(createdId) ? prev : [...prev, createdId],
+                );
+              }
+            });
           }}
           wolOpen={wolOpen}
           onToggleWol={() => setWolOpen((v) => !v)}

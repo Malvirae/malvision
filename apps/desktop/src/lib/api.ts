@@ -64,6 +64,22 @@ export const api = {
     invoke<WorkspaceSnapshot>("move_connection", { req: { id, folder_id: folderId } }),
   duplicateConnection: (id: string, newName: string | null = null) =>
     invoke<WorkspaceSnapshot>("duplicate_connection", { req: { id, new_name: newName } }),
+  moveConnectionToVault: (
+    id: string,
+    targetVaultId: string,
+    targetFolderId: string | null = null,
+  ) =>
+    invoke<WorkspaceSnapshot>("move_connection_to_vault", {
+      req: { id, target_vault_id: targetVaultId, target_folder_id: targetFolderId },
+    }),
+  duplicateConnectionToVault: (
+    id: string,
+    targetVaultId: string,
+    targetFolderId: string | null = null,
+  ) =>
+    invoke<WorkspaceSnapshot>("duplicate_connection_to_vault", {
+      req: { id, target_vault_id: targetVaultId, target_folder_id: targetFolderId },
+    }),
   deleteConnection: (id: string) => invoke<WorkspaceSnapshot>("delete_connection", { id }),
   upsertPersonalOverride: (req: PersonalOverrideRequest) =>
     invoke<WorkspaceSnapshot>("upsert_personal_override", { req }),

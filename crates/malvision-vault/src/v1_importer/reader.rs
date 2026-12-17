@@ -1,7 +1,8 @@
 use std::collections::HashSet;
 
 use chrono::{DateTime, Utc};
-use rusqlite::{Connection as SqlConnection, params};
+use rusqlite::types::ValueRef;
+use rusqlite::{Connection as SqlConnection, Row, params};
 
 use crate::error::{VaultError, VaultResult};
 
@@ -58,151 +59,36 @@ pub(crate) fn read_v1_folders(conn: &SqlConnection) -> VaultResult<Vec<V1FolderR
     } else {
         "0"
     };
-    let sql = format!(
-        "SELECT id, parent_id, name, sort_order, {pin_expr}, created_at, updated_at
-         FROM folders ORDER BY sort_order ASC, id ASC"
-    );
-    let mut stmt = conn.prepare(&sql)?;
-    let rows = stmt.query_map([], |row| {
-        Ok((
-            row.get::<_, i64>(0)?,
-            row.get::<_, Option<i64>>(1)?,
-            row.get::<_, String>(2)?,
-            row.get::<_, i32>(3)?,
-            row.get::<_, i64>(4)? != 0,
-            row.get::<_, Option<String>>(5)?,
-            row.get::<_, Option<String>>(6)?,
-        ))
-    })?;
-
-    let mut out = Vec::new();
-    for r in rows {
-        let (id, parent_id, name, sort_order, is_pinned, c, u) = r?;
-        out.push(V1FolderRow {
-            id,
-            parent_id,
-            name,
-            sort_order,
-            is_pinned,
-            created_at: parse_v1_dt(c.as_deref()),
-            updated_at: parse_v1_dt(u.as_deref()),
-        });
-    }
-    Ok(out)
-}
-
-pub(crate) fn read_v1_credentials(conn: &SqlConnection) -> VaultResult<Vec<V1CredRow>> {
-    if !table_exists(conn, "credentials")? {
-        return Ok(Vec::new());
-    }
-    let mut stmt = conn.prepare(
-        "SELECT id, name, username, domain, encrypted_password, description, created_at, updated_at
-         FROM credentials",
-    )?;
-    let rows = stmt.query_map([], |row| {
-        Ok((
-            row.get::<_, i64>(0)?,
-            row.get::<_, String>(1)?,
-            row.get::<_, String>(2)?,
-            row.get::<_, Option<String>>(3)?,
-            row.get::<_, Option<Vec<u8>>>(4)?,
-            row.get::<_, Option<String>>(5)?,
-            row.get::<_, Option<String>>(6)?,
-            row.get::<_, Option<String>>(7)?,
-        ))
-    })?;
-
-    let mut out = Vec::new();
-    for r in rows {
-        let (id, name, username, domain, enc, desc, c, u) = r?;
-        out.push(V1CredRow {
-            id,
-            name,
-            username,
-            domain: domain.filter(|d| !d.is_empty()),
-            encrypted_password: enc,
-            description: desc.unwrap_or_default(),
-            created_at: parse_v1_dt(c.as_deref()),
-            updated_at: parse_v1_dt(u.as_deref()),
-        });
-    }
-    Ok(out)
-}
-
-pub(crate) fn read_v1_connections(conn: &SqlConnection) -> VaultResult<Vec<V1ConnRow>> {
-    let cols = table_columns(conn, "connections")?;
-    let cred_expr = if cols.contains("credential_id") {
-        "credential_id"
-    } else {
-        "NULL"
-    };
-    let pin_expr = if cols.contains("is_pinned") {
-        "is_pinned"
+    let sort_expr = if cols.contains("sort_order") {
+        "sort_order"
     } else {
         "0"
     };
-    let prio_expr = if cols.contains("is_priority") {
-        "is_priority"
-    } else {
-        "0"
-    };
-    let last_expr = if cols.contains("last_connected_at") {
-        "last_connected_at"
+    let created_expr = if cols.contains("created_at") {
+        "created_at"
     } else {
         "NULL"
     };
-    let wol_h = if cols.contains("wol_host") {
-        "wol_host"
-    } else {
-        "NULL"
-    };
-    let wol_m = if cols.contains("wol_mac") {
-        "wol_mac"
-    } else {
-        "NULL"
-    };
-    let wol_p = if cols.contains("wol_port") {
-        "wol_port"
+    let updated_expr = if cols.contains("updated_at") {
+        "updated_at"
     } else {
         "NULL"
     };
 
     let sql = format!(
-        "SELECT folder_id, {cred_expr}, name, protocol, host, port, username, domain, description,
-                is_favorite, {pin_expr}, save_password, encrypted_password, dynamic_resolution,
-                redirect_clipboard, {prio_expr}, created_at, updated_at, {last_expr},
-                {wol_h}, {wol_m}, {wol_p}
-         FROM connections ORDER BY id ASC"
+        "SELECT id, parent_id, name, {sort_expr}, {pin_expr}, {created_expr}, {updated_expr}
+         FROM folders ORDER BY {sort_expr} ASC, id ASC"
     );
     let mut stmt = conn.prepare(&sql)?;
     let rows = stmt.query_map([], |row| {
-        Ok(V1ConnRow {
-            folder_id: row.get(0)?,
-            credential_id: row.get(1)?,
-            name: row.get(2)?,
-            protocol: row.get(3)?,
-            host: row.get(4)?,
-            port: row.get(5)?,
-            username: row.get::<_, Option<String>>(6)?.unwrap_or_default(),
-            domain: row.get::<_, Option<String>>(7)?.unwrap_or_default(),
-            description: row.get::<_, Option<String>>(8)?.unwrap_or_default(),
-            is_favorite: row.get::<_, i64>(9)? != 0,
-            is_pinned: row.get::<_, i64>(10)? != 0,
-            save_password: row.get::<_, i64>(11)? != 0,
-            encrypted_password: row.get(12)?,
-            dynamic_resolution: row.get::<_, i64>(13)? != 0,
-            redirect_clipboard: row.get::<_, i64>(14)? != 0,
-            is_priority: row.get::<_, i64>(15)? != 0,
-            created_at: parse_v1_dt(row.get::<_, Option<String>>(16)?.as_deref()),
-            updated_at: parse_v1_dt(row.get::<_, Option<String>>(17)?.as_deref()),
-            last_connected_at: row.get::<_, Option<String>>(18)?.and_then(|s| {
-                DateTime::parse_from_rfc3339(&s)
-                    .ok()
-                    .map(|d| d.with_timezone(&Utc))
-            }),
-            wol_host: row.get(19)?,
-            wol_mac: row.get(20)?,
-            wol_port: row.get(21)?,
+        Ok(V1FolderRow {
+            id: read_opt_i64(row, 0)?.unwrap_or(0),
+            parent_id: read_opt_i64(row, 1)?,
+            name: read_opt_string(row, 2)?.unwrap_or_default(),
+            sort_order: read_opt_i64(row, 3)?.unwrap_or(0) as i32,
+            is_pinned: read_bool(row, 4)?,
+            created_at: read_timestamp_or_now(row, 5)?,
+            updated_at: read_timestamp_or_now(row, 6)?,
         })
     })?;
 
@@ -211,6 +97,206 @@ pub(crate) fn read_v1_connections(conn: &SqlConnection) -> VaultResult<Vec<V1Con
         out.push(r?);
     }
     Ok(out)
+}
+
+pub(crate) fn read_v1_credentials(conn: &SqlConnection) -> VaultResult<Vec<V1CredRow>> {
+    if !table_exists(conn, "credentials")? {
+        return Ok(Vec::new());
+    }
+    let cols = table_columns(conn, "credentials")?;
+    let domain_expr = if cols.contains("domain") {
+        "domain"
+    } else {
+        "NULL"
+    };
+    let desc_expr = if cols.contains("description") {
+        "description"
+    } else {
+        "''"
+    };
+    let created_expr = if cols.contains("created_at") {
+        "created_at"
+    } else {
+        "NULL"
+    };
+    let updated_expr = if cols.contains("updated_at") {
+        "updated_at"
+    } else {
+        "NULL"
+    };
+
+    let sql = format!(
+        "SELECT id, name, username, {domain_expr}, encrypted_password, {desc_expr}, {created_expr}, {updated_expr}
+         FROM credentials"
+    );
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map([], |row| {
+        Ok(V1CredRow {
+            id: read_opt_i64(row, 0)?.unwrap_or(0),
+            name: read_opt_string(row, 1)?.unwrap_or_default(),
+            username: read_opt_string(row, 2)?.unwrap_or_default(),
+            domain: read_opt_string(row, 3)?.filter(|d| !d.is_empty()),
+            encrypted_password: read_opt_blob(row, 4)?,
+            description: read_opt_string(row, 5)?.unwrap_or_default(),
+            created_at: read_timestamp_or_now(row, 6)?,
+            updated_at: read_timestamp_or_now(row, 7)?,
+        })
+    })?;
+
+    let mut out = Vec::new();
+    for r in rows {
+        out.push(r?);
+    }
+    Ok(out)
+}
+
+pub(crate) fn read_v1_connections(conn: &SqlConnection) -> VaultResult<Vec<V1ConnRow>> {
+    let cols = table_columns(conn, "connections")?;
+    let col_or = |name: &str, fallback: &str| -> String {
+        if cols.contains(name) {
+            name.to_string()
+        } else {
+            fallback.to_string()
+        }
+    };
+
+    let sql = format!(
+        "SELECT folder_id, {}, name, protocol, host, port, {}, {}, {},
+                {}, {}, {}, encrypted_password, {}, {}, {},
+                {}, {}, {}, {}, {}, {}
+         FROM connections ORDER BY id ASC",
+        col_or("credential_id", "NULL"),
+        col_or("username", "''"),
+        col_or("domain", "''"),
+        col_or("description", "''"),
+        col_or("is_favorite", "0"),
+        col_or("is_pinned", "0"),
+        col_or("save_password", "0"),
+        col_or("dynamic_resolution", "1"),
+        col_or("redirect_clipboard", "1"),
+        col_or("is_priority", "0"),
+        col_or("created_at", "NULL"),
+        col_or("updated_at", "NULL"),
+        col_or("last_connected_at", "NULL"),
+        col_or("wol_host", "NULL"),
+        col_or("wol_mac", "NULL"),
+        col_or("wol_port", "NULL"),
+    );
+
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map([], |row| {
+        Ok(V1ConnRow {
+            folder_id: read_opt_i64(row, 0)?,
+            credential_id: read_opt_i64(row, 1)?,
+            name: read_opt_string(row, 2)?.unwrap_or_default(),
+            protocol: read_opt_string(row, 3)?.unwrap_or_else(|| "rdp".to_string()),
+            host: read_opt_string(row, 4)?.unwrap_or_default(),
+            port: read_opt_i64(row, 5)?.unwrap_or(0),
+            username: read_opt_string(row, 6)?.unwrap_or_default(),
+            domain: read_opt_string(row, 7)?.unwrap_or_default(),
+            description: read_opt_string(row, 8)?.unwrap_or_default(),
+            is_favorite: read_bool(row, 9)?,
+            is_pinned: read_bool(row, 10)?,
+            save_password: read_bool(row, 11)?,
+            encrypted_password: read_opt_blob(row, 12)?,
+            dynamic_resolution: read_bool(row, 13)?,
+            redirect_clipboard: read_bool(row, 14)?,
+            is_priority: read_bool(row, 15)?,
+            created_at: read_timestamp_or_now(row, 16)?,
+            updated_at: read_timestamp_or_now(row, 17)?,
+            last_connected_at: read_opt_timestamp(row, 18)?,
+            wol_host: read_opt_string(row, 19)?,
+            wol_mac: read_opt_string(row, 20)?,
+            wol_port: read_opt_i64(row, 21)?,
+        })
+    })?;
+
+    let mut out = Vec::new();
+    for r in rows {
+        out.push(r?);
+    }
+    Ok(out)
+}
+
+fn read_opt_timestamp(row: &Row<'_>, idx: usize) -> rusqlite::Result<Option<DateTime<Utc>>> {
+    match row.get_ref(idx)? {
+        ValueRef::Null => Ok(None),
+        ValueRef::Integer(i) => Ok(unix_to_utc(i)),
+        ValueRef::Real(f) => Ok(unix_to_utc(f as i64)),
+        ValueRef::Text(bytes) => {
+            let s = std::str::from_utf8(bytes).unwrap_or("").trim();
+            if s.is_empty() {
+                return Ok(None);
+            }
+            if let Ok(dt) = DateTime::parse_from_rfc3339(s) {
+                return Ok(Some(dt.with_timezone(&Utc)));
+            }
+            if let Ok(num) = s.parse::<i64>() {
+                return Ok(unix_to_utc(num));
+            }
+            Ok(None)
+        }
+        ValueRef::Blob(_) => Ok(None),
+    }
+}
+
+fn read_timestamp_or_now(row: &Row<'_>, idx: usize) -> rusqlite::Result<DateTime<Utc>> {
+    Ok(read_opt_timestamp(row, idx)?.unwrap_or_else(Utc::now))
+}
+
+fn unix_to_utc(raw: i64) -> Option<DateTime<Utc>> {
+    if raw == 0 {
+        return None;
+    }
+    if raw.abs() >= 100_000_000_000 {
+        DateTime::from_timestamp_millis(raw)
+    } else {
+        DateTime::from_timestamp(raw, 0)
+    }
+}
+
+fn read_bool(row: &Row<'_>, idx: usize) -> rusqlite::Result<bool> {
+    match row.get_ref(idx)? {
+        ValueRef::Null => Ok(false),
+        ValueRef::Integer(i) => Ok(i != 0),
+        ValueRef::Real(f) => Ok(f != 0.0),
+        ValueRef::Text(bytes) => {
+            let s = std::str::from_utf8(bytes).unwrap_or("").trim();
+            Ok(s == "1" || s.eq_ignore_ascii_case("true"))
+        }
+        ValueRef::Blob(_) => Ok(false),
+    }
+}
+
+fn read_opt_i64(row: &Row<'_>, idx: usize) -> rusqlite::Result<Option<i64>> {
+    match row.get_ref(idx)? {
+        ValueRef::Null => Ok(None),
+        ValueRef::Integer(i) => Ok(Some(i)),
+        ValueRef::Real(f) => Ok(Some(f as i64)),
+        ValueRef::Text(bytes) => Ok(std::str::from_utf8(bytes)
+            .ok()
+            .and_then(|s| s.trim().parse::<i64>().ok())),
+        ValueRef::Blob(_) => Ok(None),
+    }
+}
+
+fn read_opt_string(row: &Row<'_>, idx: usize) -> rusqlite::Result<Option<String>> {
+    match row.get_ref(idx)? {
+        ValueRef::Null => Ok(None),
+        ValueRef::Text(bytes) => Ok(Some(String::from_utf8_lossy(bytes).into_owned())),
+        ValueRef::Integer(i) => Ok(Some(i.to_string())),
+        ValueRef::Real(f) => Ok(Some(f.to_string())),
+        ValueRef::Blob(_) => Ok(None),
+    }
+}
+
+fn read_opt_blob(row: &Row<'_>, idx: usize) -> rusqlite::Result<Option<Vec<u8>>> {
+    match row.get_ref(idx)? {
+        ValueRef::Null => Ok(None),
+        ValueRef::Blob(b) => Ok(Some(b.to_vec())),
+        ValueRef::Text(b) => Ok(Some(b.to_vec())),
+        _ => Ok(None),
+    }
 }
 
 fn table_exists(conn: &SqlConnection, name: &str) -> VaultResult<bool> {
@@ -233,10 +319,4 @@ fn table_columns(conn: &SqlConnection, table: &str) -> VaultResult<HashSet<Strin
         cols.insert(r?);
     }
     Ok(cols)
-}
-
-fn parse_v1_dt(raw: Option<&str>) -> DateTime<Utc> {
-    raw.and_then(|s| DateTime::parse_from_rfc3339(s).ok())
-        .map(|d| d.with_timezone(&Utc))
-        .unwrap_or_else(Utc::now)
 }

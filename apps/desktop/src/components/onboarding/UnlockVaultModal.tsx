@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { LockOpen } from "lucide-react";
 import type { VaultSummary } from "../../types/models";
 import { Button } from "../ui/Button";
@@ -15,6 +15,13 @@ export function UnlockVaultModal({ vault, onClose, onUnlock }: UnlockVaultModalP
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(vault?.remember_on_this_pc ?? true);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (vault) {
+      setPassword("");
+      setRemember(vault.remember_on_this_pc);
+    }
+  }, [vault]);
 
   if (!vault) return null;
 

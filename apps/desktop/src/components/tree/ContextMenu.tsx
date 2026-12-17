@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import {
+  ArrowRightLeft,
   Copy,
   CopyPlus,
   Edit3,
@@ -13,7 +14,7 @@ import {
   Star,
   Trash2,
 } from "lucide-react";
-import type { MergedConnection, MergedFolder } from "../../types/models";
+import type { MergedConnection, MergedFolder, VaultSummary } from "../../types/models";
 
 export type ContextMenuState =
   | { kind: "connection"; item: MergedConnection; x: number; y: number }
@@ -23,6 +24,7 @@ export type ContextMenuState =
 interface ContextMenuProps {
   menu: ContextMenuState;
   clipboardClearSecs: number;
+  writableVaults: VaultSummary[];
   onClose: () => void;
   onConnect: (item: MergedConnection) => void;
   onTogglePin: (kind: "connection" | "folder", id: string, current: boolean) => void;
@@ -31,6 +33,8 @@ interface ContextMenuProps {
   onCopyHost: (host: string) => void;
   onCopyPassword: (connId: string) => void;
   onDuplicateConnection: (connId: string) => void;
+  onMoveToVault: (connId: string, targetVaultId: string) => void;
+  onDuplicateToVault: (connId: string, targetVaultId: string) => void;
   onEditConnection: (item: MergedConnection) => void;
   onDeleteConnection: (item: MergedConnection) => void;
   onNewConnectionInFolder: (folderId: string, vaultId: string) => void;
@@ -42,6 +46,7 @@ interface ContextMenuProps {
 export function ContextMenu({
   menu,
   clipboardClearSecs,
+  writableVaults,
   onClose,
   onConnect,
   onTogglePin,
@@ -50,6 +55,8 @@ export function ContextMenu({
   onCopyHost,
   onCopyPassword,
   onDuplicateConnection,
+  onMoveToVault,
+  onDuplicateToVault,
   onEditConnection,
   onDeleteConnection,
   onNewConnectionInFolder,
@@ -153,6 +160,28 @@ export function ContextMenu({
               onClose();
             }}
           />
+          {writableVaults
+            .filter((v) => v.id !== menu.item.source_vault_id)
+            .map((v) => (
+              <div key={v.id}>
+                <MenuRow
+                  icon={<CopyPlus className="w-3.5 h-3.5 text-indigo-400" />}
+                  label={`Dupliquer vers « ${v.name} »`}
+                  onClick={() => {
+                    onDuplicateToVault(menu.item.connection.id, v.id);
+                    onClose();
+                  }}
+                />
+                <MenuRow
+                  icon={<ArrowRightLeft className="w-3.5 h-3.5 text-sky-400" />}
+                  label={`Déplacer vers « ${v.name} »`}
+                  onClick={() => {
+                    onMoveToVault(menu.item.connection.id, v.id);
+                    onClose();
+                  }}
+                />
+              </div>
+            ))}
           <MenuRow
             icon={<Edit3 className="w-3.5 h-3.5" />}
             label="Modifier"

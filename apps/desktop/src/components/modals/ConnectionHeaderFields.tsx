@@ -3,9 +3,7 @@ import { PROTOCOLS } from "../../lib/protocols";
 import type { Protocol, VaultSummary } from "../../types/models";
 
 interface ConnectionHeaderFieldsProps {
-  editing: boolean;
-  sharedVault?: VaultSummary;
-  personalVaultId: string;
+  writableVaults: VaultSummary[];
   targetVaultId: string;
   isPersonalTarget: boolean;
   protocol: Protocol;
@@ -14,10 +12,8 @@ interface ConnectionHeaderFieldsProps {
 }
 
 export function ConnectionHeaderFields({
-  editing,
-  sharedVault,
-  personalVaultId,
-  targetVaultId: _targetVaultId,
+  writableVaults,
+  targetVaultId,
   isPersonalTarget,
   protocol,
   onTargetVaultChange,
@@ -25,37 +21,34 @@ export function ConnectionHeaderFields({
 }: ConnectionHeaderFieldsProps) {
   return (
     <>
-      {!editing && sharedVault && (
+      {writableVaults.length > 1 && (
         <div className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-input)] p-2.5 flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
             <span className="text-xs font-medium text-[var(--text-secondary)]">
-              Portée de stockage
+              Coffre cible
             </span>
-            <div className="inline-flex rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-0.5 gap-0.5">
-              <button
-                type="button"
-                onClick={() => onTargetVaultChange(sharedVault.id)}
-                className={`motion-fast inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium cursor-pointer ${
-                  !isPersonalTarget
-                    ? "bg-[var(--accent)] text-white"
-                    : "text-[var(--text-secondary)]"
-                }`}
-              >
-                <Users className="w-3.5 h-3.5" />
-                Partagé ({sharedVault.name})
-              </button>
-              <button
-                type="button"
-                onClick={() => onTargetVaultChange(personalVaultId)}
-                className={`motion-fast inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium cursor-pointer ${
-                  isPersonalTarget
-                    ? "bg-indigo-500/20 text-indigo-300 border border-indigo-500/40"
-                    : "text-[var(--text-secondary)]"
-                }`}
-              >
-                <Lock className="w-3.5 h-3.5" />
-                Perso
-              </button>
+            <div className="inline-flex rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-0.5 gap-0.5 flex-wrap">
+              {writableVaults.map((v) => {
+                const active = v.id === targetVaultId;
+                const Icon = v.kind === "shared" ? Users : Lock;
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => onTargetVaultChange(v.id)}
+                    className={`motion-fast inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium cursor-pointer ${
+                      active
+                        ? v.kind === "personal"
+                          ? "bg-indigo-500/20 text-indigo-300 border border-indigo-500/40"
+                          : "bg-[var(--accent)] text-white"
+                        : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    {v.name}
+                  </button>
+                );
+              })}
             </div>
           </div>
           {isPersonalTarget && (

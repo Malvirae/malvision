@@ -10,7 +10,7 @@ use crate::dto::{WorkspaceSnapshotDto, build_workspace_snapshot};
 use crate::dto_requests::{
     CreateConnectionRequest, CreateFolderRequest, DeleteFolderRequest, DuplicateConnectionRequest,
     MoveConnectionRequest, MoveFolderRequest, OverrideTargetKindDto, PersonalOverrideRequest,
-    UpdateConnectionRequest, UpdateFolderRequest,
+    TransferConnectionToVaultRequest, UpdateConnectionRequest, UpdateFolderRequest,
 };
 use crate::state::AppState;
 
@@ -193,6 +193,28 @@ pub fn duplicate_connection(
     mgr.store_mut(vault_id)
         .map_err(|e| e.to_string())?
         .duplicate_connection(req.id, req.new_name)
+        .map_err(|e| e.to_string())?;
+    build_workspace_snapshot(&mgr)
+}
+
+#[tauri::command]
+pub fn move_connection_to_vault(
+    req: TransferConnectionToVaultRequest,
+    state: State<'_, AppState>,
+) -> Result<WorkspaceSnapshotDto, String> {
+    let mut mgr = state.lock_manager()?;
+    mgr.move_connection_to_vault(req.id, req.target_vault_id, req.target_folder_id)
+        .map_err(|e| e.to_string())?;
+    build_workspace_snapshot(&mgr)
+}
+
+#[tauri::command]
+pub fn duplicate_connection_to_vault(
+    req: TransferConnectionToVaultRequest,
+    state: State<'_, AppState>,
+) -> Result<WorkspaceSnapshotDto, String> {
+    let mut mgr = state.lock_manager()?;
+    mgr.duplicate_connection_to_vault(req.id, req.target_vault_id, req.target_folder_id)
         .map_err(|e| e.to_string())?;
     build_workspace_snapshot(&mgr)
 }

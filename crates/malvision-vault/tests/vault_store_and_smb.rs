@@ -204,3 +204,62 @@ fn smb_two_handle_external_change_detection_and_polling() {
     let ws = mgr.merged_workspace().expect("merged");
     assert!(ws.folders.iter().any(|f| f.folder.name == "From Colleague"));
 }
+
+#[test]
+fn unlock_with_remember_false_deletes_seal_and_relocks_on_restart() {
+    let dir = tempdir().expect("tempdir");
+    let data_dir = dir.path().join("appdata");
+    let shared_path = dir.path().join("team_lock.mvault");
+    let sealer = WindowsDpapiSealer;
+    let pw = SecretString::new("LockPersist!1".into());
+
+    let shared_id = {
+        let mut mgr = VaultManager::initialize(&data_dir, &sealer).expect("init 1");
+        mgr.register_and_create_vault(
+            &shared_path,
+            "Locked Team",
+            VaultKind::Shared,
+            Some(&pw),
+            KdfParams::fast_for_tests(),
+            true,
+            None,
+            &sealer,
+        )
+        .expect("create shared with remember=true")
+    };
+
+    let seal_file = data_dir
+        .join("sealed_keys")
+        .join(format!("{shared_id}.seal"));
+    assert!(
+        seal_file.exists(),
+        "seal file must exist when remember=true"
+    );
+
+    // Lock, then unlock with remember=false -> seal file MUST be removed and registry updated!
+    {
+        let mut mgr = VaultManager::initialize(&data_dir, &sealer).expect("init 2");
+        assert_eq!(mgr.status(shared_id), Some(&VaultStatus::Unlocked));
+        mgr.lock_vault(shared_id).expect("lock");
+        assert_eq!(mgr.status(shared_id), Some(&VaultStatus::Locked));
+
+        mgr.unlock_vault_with_password(shared_id, &pw, false, &sealer)
+            .expect("unlock with remember=false");
+        assert!(
+            !seal_file.exists(),
+            "seal file MUST be deleted when remember=false"
+        );
+        assert!(
+            !mgr.registry()
+                .find_vault(shared_id)
+                .expect("desc")
+                .remember_on_this_pc
+        );
+    }
+
+    // Cold restart -> vault MUST start Locked!
+    {
+        let mgr = VaultManager::initialize(&data_dir, &sealer).expect("init 3");
+        assert_eq!(mgr.status(shared_id), Some(&VaultStatus::Locked));
+    }
+}

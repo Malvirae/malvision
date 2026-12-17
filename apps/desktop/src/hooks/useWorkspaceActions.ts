@@ -218,6 +218,55 @@ export function useWorkspaceActions({
     [applyWorkspace, pushToast],
   );
 
+  const handleMoveConnectionToVault = useCallback(
+    async (connId: string, targetVaultId: string, targetFolderId: string | null = null) => {
+      try {
+        const ws = await api.moveConnectionToVault(connId, targetVaultId, targetFolderId);
+        applyWorkspace(ws);
+        pushToast("Connexion déplacée vers le coffre cible", "success");
+      } catch (err) {
+        pushToast("Impossible de déplacer la connexion", "error", String(err));
+      }
+    },
+    [applyWorkspace, pushToast],
+  );
+
+  const handleDuplicateConnectionToVault = useCallback(
+    async (connId: string, targetVaultId: string, targetFolderId: string | null = null) => {
+      try {
+        const ws = await api.duplicateConnectionToVault(connId, targetVaultId, targetFolderId);
+        applyWorkspace(ws);
+        pushToast("Connexion dupliquée vers le coffre cible", "success");
+      } catch (err) {
+        pushToast("Impossible de dupliquer la connexion", "error", String(err));
+      }
+    },
+    [applyWorkspace, pushToast],
+  );
+
+  const handleDuplicateConnection = useCallback(
+    async (connId: string) => {
+      try {
+        const ws = await api.duplicateConnection(connId);
+        applyWorkspace(ws);
+        pushToast("Connexion dupliquée", "success");
+      } catch (err) {
+        pushToast("Erreur duplication", "error", String(err));
+      }
+    },
+    [applyWorkspace, pushToast],
+  );
+
+  const handleRefreshSync = useCallback(async () => {
+    try {
+      const ws = await api.refreshVaults();
+      applyWorkspace(ws);
+      pushToast("Synchronisation effectuée", "success");
+    } catch (err) {
+      pushToast("Erreur sync", "error", String(err));
+    }
+  }, [applyWorkspace, pushToast]);
+
   return {
     handleLaunchConnection,
     handleToggleOverrideFlag,
@@ -230,5 +279,9 @@ export function useWorkspaceActions({
     handleImportV1Action,
     handleSavePersonalNotes,
     handleSaveSharedNotes,
+    handleMoveConnectionToVault,
+    handleDuplicateConnectionToVault,
+    handleDuplicateConnection,
+    handleRefreshSync,
   };
 }

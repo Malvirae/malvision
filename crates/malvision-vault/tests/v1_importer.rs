@@ -202,3 +202,102 @@ fn imports_v1_schema_v9_read_only_and_migrates_secrets() {
             .is_none()
     );
 }
+
+#[test]
+fn imports_v1_with_integer_unix_timestamps() {
+    let dir = tempdir().expect("tempdir");
+    let v1_path = dir.path().join("real_v1_int_ts.db");
+    let v2_path = dir.path().join("imported_int.mvault");
+
+    {
+        let db = SqlConnection::open(&v1_path).expect("open v1");
+        db.execute_batch(
+            "CREATE TABLE folders (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                parent_id INTEGER,
+                name TEXT NOT NULL,
+                sort_order INTEGER NOT NULL DEFAULT 0,
+                is_expanded INTEGER NOT NULL DEFAULT 1,
+                is_pinned INTEGER NOT NULL DEFAULT 0,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            );
+            CREATE TABLE credentials (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                username TEXT NOT NULL DEFAULT '',
+                domain TEXT NOT NULL DEFAULT '',
+                encrypted_password BLOB,
+                description TEXT NOT NULL DEFAULT '',
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            );
+            CREATE TABLE connections (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                folder_id INTEGER,
+                credential_id INTEGER,
+                name TEXT NOT NULL,
+                protocol TEXT NOT NULL,
+                host TEXT NOT NULL,
+                port INTEGER NOT NULL DEFAULT 3389,
+                username TEXT NOT NULL DEFAULT '',
+                domain TEXT NOT NULL DEFAULT '',
+                description TEXT NOT NULL DEFAULT '',
+                is_favorite INTEGER NOT NULL DEFAULT 0,
+                is_pinned INTEGER NOT NULL DEFAULT 0,
+                save_password INTEGER NOT NULL DEFAULT 0,
+                encrypted_password BLOB,
+                dynamic_resolution INTEGER NOT NULL DEFAULT 1,
+                redirect_clipboard INTEGER NOT NULL DEFAULT 1,
+                sort_order INTEGER NOT NULL DEFAULT 0,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                last_connected_at INTEGER NULL,
+                is_priority INTEGER NOT NULL DEFAULT 0,
+                wol_host TEXT NOT NULL DEFAULT '',
+                wol_mac TEXT NOT NULL DEFAULT '',
+                wol_port INTEGER NOT NULL DEFAULT 9
+            );",
+        )
+        .expect("schema");
+
+        // Exact Unix integer timestamps (seconds and milliseconds) + NULL last_connected_at
+        let ts_sec: i64 = 1_760_000_000;
+        let ts_ms: i64 = 1_760_000_500_000;
+        db.execute(
+            "INSERT INTO folders (id, parent_id, name, sort_order, is_pinned, created_at, updated_at)
+             VALUES (1, NULL, 'Infra IntTS', 0, 0, ?1, ?2)",
+            params![ts_sec, ts_ms],
+        )
+        .expect("folder");
+        db.execute(
+            "INSERT INTO credentials (id, name, username, domain, encrypted_password, description, created_at, updated_at)
+             VALUES (1, 'Svc Int', 'svc', '', NULL, '', ?1, ?1)",
+            params![ts_sec],
+        )
+        .expect("cred");
+        db.execute(
+            "INSERT INTO connections (
+                folder_id, credential_id, name, protocol, host, port, username, domain,
+                description, is_favorite, is_pinned, save_password, encrypted_password,
+                dynamic_resolution, redirect_clipboard, sort_order, created_at, updated_at,
+                last_connected_at, is_priority, wol_host, wol_mac, wol_port
+             ) VALUES
+             (1, 1, 'Real V1 Box', 'rdp', '192.168.1.50', 3389, 'admin', 'CORP',
+              'Created with integer unix timestamp', 1, 0, 0, NULL, 1, 1, 0, ?1, ?1, ?2, 0, '', '', 9),
+             (1, NULL, 'Never Connected', 'ssh', '192.168.1.51', 22, 'root', '',
+              '', 0, 0, 0, NULL, 0, 0, 1, ?1, ?1, NULL, 0, '', '', 9)",
+            params![ts_sec, ts_ms],
+        )
+        .expect("conns");
+    }
+
+    let mut target = VaultStore::create_unprotected(&v2_path, "Imported", VaultKind::Personal)
+        .expect("create v2");
+    let report = import_v1_database(&v1_path, &mut target, None).expect("import v1 integer ts");
+    assert_eq!(report.folders_imported, 1);
+    assert_eq!(report.credentials_imported, 1);
+    assert_eq!(report.connections_imported, 2);
+    let conns = target.list_connections().expect("conns");
+    assert_eq!(conns[0].created_at.timestamp(), 1_760_000_000);
+}

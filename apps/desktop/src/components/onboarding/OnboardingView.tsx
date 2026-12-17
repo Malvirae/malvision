@@ -117,8 +117,14 @@ export function OnboardingView({ onCompleted, onError, onSuccess }: OnboardingVi
   };
 
   return (
-    <div className="flex-1 h-full overflow-y-auto px-6 py-8 flex flex-col items-center">
-      <div className="w-full max-w-5xl flex flex-col gap-6">
+    <div
+      className="relative flex-1 h-full overflow-y-auto px-6 py-8 flex flex-col items-center justify-center"
+      style={{
+        backgroundImage:
+          "radial-gradient(ellipse 65% 45% at 50% 18%, rgba(99, 102, 241, 0.12), transparent)",
+      }}
+    >
+      <div className="w-full max-w-5xl my-auto flex flex-col gap-6">
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <div className="flex items-center gap-3.5">
             <img src={malvisionLogo} alt="Malvision" className="w-11 h-11 rounded-xl" />
@@ -162,7 +168,7 @@ export function OnboardingView({ onCompleted, onError, onSuccess }: OnboardingVi
               onChange={(e) => setVaultName(e.target.value)}
             />
             <div className="flex items-end gap-1.5">
-              <div className="flex-1">
+              <div className="flex-1 min-w-0">
                 <Input
                   label="Fichier (.mvault)"
                   mono
@@ -171,7 +177,8 @@ export function OnboardingView({ onCompleted, onError, onSuccess }: OnboardingVi
                   placeholder="\\serveur\partage\equipe.mvault"
                 />
               </div>
-              <Button size="md" onClick={() => void handleBrowseCreate()}>
+              <Button size="md" className="shrink-0" onClick={() => void handleBrowseCreate()}>
+                <FolderOpen className="w-3.5 h-3.5" />
                 Parcourir
               </Button>
             </div>
@@ -209,7 +216,7 @@ export function OnboardingView({ onCompleted, onError, onSuccess }: OnboardingVi
               Connectez-vous à un coffre partagé d'équipe (.mvault) sur votre partage réseau ou disque.
             </p>
             <div className="flex items-end gap-1.5">
-              <div className="flex-1">
+              <div className="flex-1 min-w-0">
                 <Input
                   label="Chemin (.mvault)"
                   mono
@@ -220,8 +227,10 @@ export function OnboardingView({ onCompleted, onError, onSuccess }: OnboardingVi
               </div>
               <Button
                 size="md"
+                className="shrink-0"
                 onClick={() => void pickVaultToOpen().then((p) => p && setOpenPath(p))}
               >
+                <FolderOpen className="w-3.5 h-3.5" />
                 Parcourir
               </Button>
             </div>
@@ -260,7 +269,7 @@ export function OnboardingView({ onCompleted, onError, onSuccess }: OnboardingVi
               Lecture stricte en mode lecture seule de votre base <code className="font-mono-code">malvision.db</code> sans la modifier.
             </p>
             <div className="flex items-end gap-1.5">
-              <div className="flex-1">
+              <div className="flex-1 min-w-0">
                 <Input
                   label="Base SQLite v1 (.db)"
                   mono
@@ -271,8 +280,10 @@ export function OnboardingView({ onCompleted, onError, onSuccess }: OnboardingVi
               </div>
               <Button
                 size="md"
+                className="shrink-0"
                 onClick={() => void pickV1DbFile().then((p) => p && setV1Path(p))}
               >
+                <FolderOpen className="w-3.5 h-3.5" />
                 Parcourir
               </Button>
             </div>

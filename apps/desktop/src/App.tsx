@@ -1,5 +1,4 @@
 import { useCallback, useMemo, useRef, useState } from "react";
-import { api } from "./lib/api";
 import type { TreeFilter } from "./lib/tree";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useTheme } from "./hooks/useTheme";
@@ -34,11 +33,16 @@ export function App() {
     theme_mode: "dark" as const,
     density: "comfortable" as const,
     sidebar_width: 296,
-    close_to_tray: true,
+    close_to_tray: false,
+    lock_on_tray_minimize: false,
     start_minimized: false,
     clipboard_clear_secs: 20,
   };
   useTheme(settings.theme_mode, settings.density);
+  const writableVaults = useMemo(
+    () => workspace.vaults.filter((v) => v.status === "unlocked" && !v.is_read_only),
+    [workspace.vaults],
+  );
 
   const [sidebarWidthPreview, setSidebarWidthPreview] = useState<number | null>(null);
   const [filter, setFilter] = useState<TreeFilter>({ query: "", scope: "all", protocol: "all" });
@@ -148,6 +152,7 @@ export function App() {
           <>
             <Sidebar
               width={sidebarWidthPreview ?? settings.sidebar_width}
+              density={settings.density}
               onWidthPreview={setSidebarWidthPreview}
               onWidthCommit={(next) => {
                 setSidebarWidthPreview(null);
@@ -204,6 +209,7 @@ export function App() {
             />
 
             <HomeDashboard
+              density={settings.density}
               vaults={workspace.vaults}
               folders={workspace.folders}
               connections={workspace.connections}
@@ -216,6 +222,8 @@ export function App() {
               onToggleFavorite={(id, cur) =>
                 void actions.handleToggleOverrideFlag("connection", id, "is_favorite", cur)
               }
+              onCopyHost={actions.handleCopyHost}
+              onCopyPassword={(id) => void actions.handleCopyPassword(id)}
               onSendWol={(item) => void actions.handleSendWol(item)}
               onNewConnection={() =>
                 setConnModalState({
@@ -233,6 +241,10 @@ export function App() {
             <ConnectionInspector
               item={selectedConnection}
               vault={workspace.vaults.find((v) => v.id === selectedConnection?.source_vault_id)}
+              otherVaults={writableVaults.filter(
+                (v) => v.id !== selectedConnection?.source_vault_id,
+              )}
+              density={settings.density}
               clipboardClearSecs={settings.clipboard_clear_secs}
               onClose={() => setSelectedConnectionId(null)}
               onConnect={(item) => void actions.handleLaunchConnection(item)}
@@ -255,14 +267,12 @@ export function App() {
                   vaultId: item.source_vault_id,
                 })
               }
-              onDuplicate={(id) =>
-                void api
-                  .duplicateConnection(id)
-                  .then((ws) => {
-                    applyWorkspace(ws);
-                    pushToast("Connexion dupliquée", "success");
-                  })
-                  .catch((e) => pushToast("Erreur duplication", "error", String(e)))
+              onDuplicate={(id) => void actions.handleDuplicateConnection(id)}
+              onMoveToVault={(id, targetId) =>
+                void actions.handleMoveConnectionToVault(id, targetId)
+              }
+              onDuplicateToVault={(id, targetId) =>
+                void actions.handleDuplicateConnectionToVault(id, targetId)
               }
               onDelete={(item) => void actions.handleDeleteConnection(item)}
             />
@@ -275,20 +285,13 @@ export function App() {
         connectionCount={workspace.connections.length}
         density={settings.density}
         lastSyncAt={lastSyncAt}
-        onRefreshSync={() =>
-          void api
-            .refreshVaults()
-            .then((ws) => {
-              applyWorkspace(ws);
-              pushToast("Synchronisation effectuée", "success");
-            })
-            .catch((e) => pushToast("Erreur sync", "error", String(e)))
-        }
+        onRefreshSync={() => void actions.handleRefreshSync()}
       />
 
       <ContextMenu
         menu={contextMenu}
         clipboardClearSecs={settings.clipboard_clear_secs}
+        writableVaults={writableVaults}
         onClose={() => setContextMenu(null)}
         onConnect={(item) => void actions.handleLaunchConnection(item)}
         onTogglePin={(kind, id, cur) =>
@@ -300,8 +303,12 @@ export function App() {
         onSendWol={(item) => void actions.handleSendWol(item)}
         onCopyHost={actions.handleCopyHost}
         onCopyPassword={(id) => void actions.handleCopyPassword(id)}
-        onDuplicateConnection={(id) =>
-          void api.duplicateConnection(id).then(applyWorkspace)
+        onDuplicateConnection={(id) => void actions.handleDuplicateConnection(id)}
+        onMoveToVault={(id, targetId) =>
+          void actions.handleMoveConnectionToVault(id, targetId)
+        }
+        onDuplicateToVault={(id, targetId) =>
+          void actions.handleDuplicateConnectionToVault(id, targetId)
         }
         onEditConnection={(item) =>
           setConnModalState({

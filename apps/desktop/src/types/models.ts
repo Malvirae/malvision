@@ -151,6 +151,7 @@ export interface UiSettings {
   density: UiDensity;
   sidebar_width: number;
   close_to_tray: boolean;
+  lock_on_tray_minimize: boolean;
   start_minimized: boolean;
   clipboard_clear_secs: number;
 }

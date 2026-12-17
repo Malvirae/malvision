@@ -120,8 +120,16 @@ export function AppModals({
           applyWorkspace(await api.updateConnection(req));
           pushToast("Connexion mise à jour", "success", req.name);
         }}
+        onMoveToVault={async (id, targetVaultId, folderId) => {
+          applyWorkspace(await api.moveConnectionToVault(id, targetVaultId, folderId));
+        }}
         onQuickCreateTag={async (vaultId, name) => {
-          applyWorkspace(await api.upsertTag({ id: null, vault_id: vaultId, name, color: "#6366F1" }));
+          const ws = await api.upsertTag({ id: null, vault_id: vaultId, name, color: "#6366F1" });
+          applyWorkspace(ws);
+          const created = ws.tags.find(
+            (t) => t.vault_id === vaultId && t.name.toLowerCase() === name.trim().toLowerCase(),
+          );
+          return created?.id ?? null;
         }}
       />
 

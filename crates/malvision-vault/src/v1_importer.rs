@@ -356,8 +356,11 @@ fn build_v1_wol(row: &V1ConnRow) -> VaultResult<Option<WolConfig>> {
                 mac: mac.trim().to_string(),
                 port,
             };
-            cfg.validate()?;
-            Ok(Some(cfg))
+            if cfg.validate().is_ok() {
+                Ok(Some(cfg))
+            } else {
+                Ok(None)
+            }
         }
         _ => Ok(None),
     }
