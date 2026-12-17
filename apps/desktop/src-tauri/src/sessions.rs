@@ -44,6 +44,20 @@ impl SessionRegistry {
             Some(p) => format!("{}:{p}", connection.host),
             None => connection.host.clone(),
         };
+        let initial_status = if connection.protocol == Protocol::Ssh {
+            SessionStatus::Connecting
+        } else {
+            SessionStatus::Connected
+        };
+        let detail = if connection.protocol == Protocol::Ssh {
+            format!("Connexion à {endpoint}…")
+        } else {
+            format!(
+                "Session prête ({} · {})",
+                connection.protocol.display_name(),
+                endpoint
+            )
+        };
         let dto = SessionTabDto {
             session_id,
             connection_id: connection.id,
@@ -53,12 +67,8 @@ impl SessionRegistry {
             host: connection.host.clone(),
             port: effective_port,
             username: connection.username.clone(),
-            status: SessionStatus::Connected,
-            status_detail: Some(format!(
-                "Session prête ({} · {})",
-                connection.protocol.display_name(),
-                endpoint
-            )),
+            status: initial_status,
+            status_detail: Some(detail),
             window_label: window_label.to_string(),
             opened_at: Utc::now(),
         };
@@ -172,7 +182,7 @@ mod tests {
         assert_eq!(reg.active_session_count(), 1);
         assert_eq!(reg.list_sessions().len(), 1);
         assert_eq!(s1.window_label, "main");
-        assert_eq!(s1.status, SessionStatus::Connected);
+        assert_eq!(s1.status, SessionStatus::Connecting);
 
         let updated = reg
             .update_status(s1.session_id, SessionStatus::Disconnected, None)

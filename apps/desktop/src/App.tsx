@@ -200,6 +200,7 @@ export function App() {
               writableVaults={writableVaults}
               density={settings.density}
               clipboardClearSecs={settings.clipboard_clear_secs}
+              personalVaultId={bootstrap.personal_vault_id}
               isObscured={overlays.isAnyModalOpen}
               selectedConnection={selectedConnection}
               selectedConnectionId={selectedConnectionId}
@@ -238,6 +239,18 @@ export function App() {
               }
               onSavePersonalNotes={actions.handleSavePersonalNotes}
               onSaveSharedNotes={actions.handleSaveSharedNotes}
+              onCreateSshSnippet={async (name, command) => {
+                const ws = await api.createSnippet({
+                  vault_id: bootstrap.personal_vault_id,
+                  name,
+                  description: "",
+                  command,
+                  protocol_filter: "ssh",
+                  tags: [],
+                });
+                applyWorkspace(ws);
+                pushToast("Snippet SSH créé", "success", name);
+              }}
               onEditConnection={overlays.openEditConnection}
               onDuplicateConnection={(id) => void actions.handleDuplicateConnection(id)}
               onMoveToVault={(id, targetId) =>

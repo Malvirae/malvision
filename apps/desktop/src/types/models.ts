@@ -261,3 +261,40 @@ export interface ViewportBounds {
   height: number;
   visible: boolean;
 }
+
+export type HostKeyPromptKind = "unknown" | "mismatch";
+
+export interface HostKeyPromptInfo {
+  kind: HostKeyPromptKind;
+  host: string;
+  port: number;
+  algorithm: string;
+  fingerprint_sha256: string;
+  expected_fingerprint: string | null;
+  key_base64: string;
+}
+
+export interface TunnelStatusInfo {
+  id: string;
+  spec: string;
+  kind: PortForwardKind;
+  active: boolean;
+  error: string | null;
+  bound_port: number | null;
+}
+
+export interface SshStatusEvent {
+  status: SessionStatus;
+  detail: string | null;
+  needs_passphrase: boolean;
+}
+
+export interface SshSessionSnapshot {
+  connected: boolean;
+  status: SessionStatus;
+  last_error: string | null;
+  needs_passphrase: boolean;
+  output_base64: string;
+  tunnels: TunnelStatusInfo[];
+  pending_host_key: HostKeyPromptInfo | null;
+}

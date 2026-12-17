@@ -22,6 +22,7 @@ interface MainWorkspaceAreaProps {
   writableVaults: VaultSummary[];
   density: UiDensity;
   clipboardClearSecs: number;
+  personalVaultId: string;
   isObscured: boolean;
   selectedConnection: MergedConnection | null;
   selectedConnectionId: string | null;
@@ -56,6 +57,7 @@ interface MainWorkspaceAreaProps {
   onContextMenuConnection: (item: MergedConnection, x: number, y: number) => void;
   onSavePersonalNotes: (item: MergedConnection, notes: string) => Promise<void>;
   onSaveSharedNotes: (item: MergedConnection, notes: string) => Promise<void>;
+  onCreateSshSnippet: (name: string, command: string) => Promise<void>;
   onEditConnection: (item: MergedConnection) => void;
   onDuplicateConnection: (id: string) => void;
   onMoveToVault: (connId: string, targetVaultId: string) => void;
@@ -68,6 +70,7 @@ export function MainWorkspaceArea({
   writableVaults,
   density,
   clipboardClearSecs,
+  personalVaultId,
   isObscured,
   selectedConnection,
   selectedConnectionId,
@@ -102,6 +105,7 @@ export function MainWorkspaceArea({
   onContextMenuConnection,
   onSavePersonalNotes,
   onSaveSharedNotes,
+  onCreateSshSnippet,
   onEditConnection,
   onDuplicateConnection,
   onMoveToVault,
@@ -198,6 +202,8 @@ export function MainWorkspaceArea({
               ) ?? null
             }
             vault={workspace.vaults.find((v) => v.id === activeSession.vault_id)}
+            snippets={workspace.snippets}
+            personalVaultId={personalVaultId}
             clipboardClearSecs={clipboardClearSecs}
             isObscured={isObscured}
             onCopyHost={onCopyHost}
@@ -209,6 +215,7 @@ export function MainWorkspaceArea({
             onClose={onCloseTab}
             onSavePersonalNotes={onSavePersonalNotes}
             onSaveSharedNotes={onSaveSharedNotes}
+            onCreateSshSnippet={onCreateSshSnippet}
           />
         )}
       </div>

@@ -4,6 +4,7 @@ mod commands;
 mod dto;
 mod dto_requests;
 mod sessions;
+mod ssh_manager;
 mod state;
 mod tray;
 
@@ -76,10 +77,13 @@ pub fn run() {
                         let list = reg.list_sessions();
                         (removed, list)
                     });
-                    if let Some((removed, all_sessions)) = removed_and_list
-                        && !removed.is_empty()
-                    {
-                        let _ = app.emit("sessions:changed", all_sessions);
+                    if let Some((removed, all_sessions)) = removed_and_list {
+                        for s in &removed {
+                            state.disconnect_ssh_session(s.session_id);
+                        }
+                        if !removed.is_empty() {
+                            let _ = app.emit("sessions:changed", all_sessions);
+                        }
                     }
                     return;
                 }
@@ -116,6 +120,7 @@ pub fn run() {
                     }
                 }
 
+                state.disconnect_all_ssh_sessions();
                 app.exit(0);
             }
         })
@@ -165,6 +170,12 @@ pub fn run() {
             commands::sessions::detach_session_to_window,
             commands::sessions::reattach_session_to_main,
             commands::sessions::confirm_quit_app,
+            commands::ssh::ssh_connect,
+            commands::ssh::ssh_send_input,
+            commands::ssh::ssh_resize,
+            commands::ssh::ssh_respond_host_key,
+            commands::ssh::ssh_disconnect,
+            commands::ssh::ssh_get_tunnels,
         ]);
 
     #[allow(clippy::expect_used)]

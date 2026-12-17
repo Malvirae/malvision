@@ -4,6 +4,7 @@ members = [
     "crates/malvision-core",
     "crates/malvision-crypto",
     "crates/malvision-vault",
+    "crates/malvision-protocols",
     "apps/desktop/src-tauri",
 ]
 
@@ -17,6 +18,21 @@ license = "Proprietary"
 malvision-core = { path = "crates/malvision-core" }
 malvision-crypto = { path = "crates/malvision-crypto" }
 malvision-vault = { path = "crates/malvision-vault" }
+malvision-protocols = { path = "crates/malvision-protocols" }
+russh = { version = "0.66", default-features = false, features = [
+    "ring",
+    "flate2",
+    "cipher-aes-cbc",
+    "cipher-aes-ctr",
+    "cipher-aes-gcm",
+    "kex-dh",
+    "kex-ecdh",
+    "kex-mlkem",
+    "key-ecdsa",
+    "key-rsa",
+    "key-encryption",
+    "hash-sha1",
+] }
 rusqlite = { version = "0.32", features = ["bundled", "backup"] }
 tempfile = "3"
 serde = { version = "1", features = ["derive"] }

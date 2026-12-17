@@ -9,6 +9,7 @@ use malvision_vault::fs_util::{atomic_write_file, default_v2_data_dir};
 use serde::{Deserialize, Serialize};
 
 use crate::sessions::SessionRegistry;
+use crate::ssh_manager::SshSessionManager;
 
 const UI_SETTINGS_FILE: &str = "ui_settings.json";
 
@@ -88,6 +89,7 @@ pub struct AppState {
     pub manager: Mutex<VaultManager>,
     pub settings: Mutex<UiSettings>,
     pub sessions: Mutex<SessionRegistry>,
+    pub ssh: Arc<Mutex<SshSessionManager>>,
     pub quitting_confirmed: AtomicBool,
     pub data_dir: PathBuf,
     pub clipboard_gen: Arc<AtomicU64>,
@@ -104,6 +106,7 @@ impl AppState {
             manager: Mutex::new(manager),
             settings: Mutex::new(settings),
             sessions: Mutex::new(SessionRegistry::default()),
+            ssh: Arc::new(Mutex::new(SshSessionManager::default())),
             quitting_confirmed: AtomicBool::new(false),
             data_dir,
             clipboard_gen: Arc::new(AtomicU64::new(0)),
@@ -126,6 +129,24 @@ impl AppState {
         self.sessions
             .lock()
             .map_err(|_| "verrou interne SessionRegistry corrompu".to_string())
+    }
+
+    pub fn lock_ssh(&self) -> Result<MutexGuard<'_, SshSessionManager>, String> {
+        self.ssh
+            .lock()
+            .map_err(|_| "verrou interne SshSessionManager corrompu".to_string())
+    }
+
+    pub fn disconnect_ssh_session(&self, session_id: uuid::Uuid) {
+        if let Ok(mut ssh) = self.ssh.lock() {
+            ssh.disconnect_session(session_id);
+        }
+    }
+
+    pub fn disconnect_all_ssh_sessions(&self) {
+        if let Ok(mut ssh) = self.ssh.lock() {
+            ssh.disconnect_all();
+        }
     }
 
     pub fn save_settings(&self, settings: &UiSettings) -> Result<(), String> {

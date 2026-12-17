@@ -1,7 +1,7 @@
 use std::sync::atomic::Ordering;
 
 use chrono::Utc;
-use malvision_core::ConnectionId;
+use malvision_core::{ConnectionId, Protocol};
 use serde::Serialize;
 use tauri::window::Color;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
@@ -72,6 +72,8 @@ pub async fn close_session(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<Vec<SessionTabDto>, String> {
+    state.disconnect_ssh_session(session_id);
+
     let (removed, all_sessions) = {
         let mut reg = state.lock_sessions()?;
         let removed = reg.close_session(session_id);
@@ -111,12 +113,25 @@ pub fn reconnect_session(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<SessionTabDto, String> {
-    let (updated, all_sessions) = {
-        let mut reg = state.lock_sessions()?;
+    let (existing, initial_status) = {
+        let reg = state.lock_sessions()?;
         let existing = reg
             .get(session_id)
             .cloned()
             .ok_or_else(|| "Session introuvable".to_string())?;
+        let st = if existing.protocol == Protocol::Ssh {
+            SessionStatus::Connecting
+        } else {
+            SessionStatus::Connected
+        };
+        (existing, st)
+    };
+    if existing.protocol == Protocol::Ssh {
+        state.disconnect_ssh_session(session_id);
+    }
+
+    let (updated, all_sessions) = {
+        let mut reg = state.lock_sessions()?;
         let endpoint = match existing.port {
             Some(p) => format!("{}:{p}", existing.host),
             None => existing.host.clone(),
@@ -127,7 +142,7 @@ pub fn reconnect_session(
             endpoint
         );
         let updated = reg
-            .update_status(session_id, SessionStatus::Connected, Some(detail))
+            .update_status(session_id, initial_status, Some(detail))
             .ok_or_else(|| "Session introuvable".to_string())?;
         let list = reg.list_sessions();
         (updated, list)
@@ -236,6 +251,7 @@ pub async fn reattach_session_to_main(
 
 #[tauri::command]
 pub fn confirm_quit_app(app: AppHandle, state: State<'_, AppState>) {
+    state.disconnect_all_ssh_sessions();
     state.quitting_confirmed.store(true, Ordering::SeqCst);
     app.exit(0);
 }

@@ -4,6 +4,8 @@ import type {
   BootstrapState,
   OpenSessionResult,
   SessionTab,
+  SshSessionSnapshot,
+  TunnelStatusInfo,
   UiSettings,
   V1ImportReport,
   VaultSummary,
@@ -126,6 +128,29 @@ export const api = {
   reattachSessionToMain: (sessionId: string) =>
     invoke<SessionTab>("reattach_session_to_main", { sessionId }),
   confirmQuitApp: () => invoke<void>("confirm_quit_app"),
+
+  sshConnect: (
+    sessionId: string,
+    cols: number,
+    rows: number,
+    passphraseOverride: string | null = null,
+  ) =>
+    invoke<SshSessionSnapshot>("ssh_connect", {
+      sessionId,
+      cols,
+      rows,
+      passphraseOverride,
+    }),
+  sshSendInput: (sessionId: string, dataBase64: string) =>
+    invoke<void>("ssh_send_input", { sessionId, dataBase64 }),
+  sshResize: (sessionId: string, cols: number, rows: number) =>
+    invoke<void>("ssh_resize", { sessionId, cols, rows }),
+  sshRespondHostKey: (sessionId: string, accept: boolean, remember: boolean) =>
+    invoke<void>("ssh_respond_host_key", { sessionId, accept, remember }),
+  sshDisconnect: (sessionId: string) =>
+    invoke<void>("ssh_disconnect", { sessionId }),
+  sshGetTunnels: (sessionId: string) =>
+    invoke<TunnelStatusInfo[]>("ssh_get_tunnels", { sessionId }),
 };
 
 export async function pickVaultToOpen(): Promise<string | null> {

@@ -141,9 +141,25 @@ export function DetachedSessionApp({ sessionId }: DetachedSessionAppProps) {
           session={session}
           connection={connection}
           vault={vault}
+          snippets={workspace?.snippets ?? []}
+          personalVaultId={workspace?.vaults.find((v) => v.is_personal)?.id}
           clipboardClearSecs={settings.clipboard_clear_secs}
           isObscured={false}
           isDetached
+          onCreateSshSnippet={async (name, command) => {
+            const pv = workspace?.vaults.find((v) => v.is_personal)?.id;
+            if (!pv) return;
+            const ws = await api.createSnippet({
+              vault_id: pv,
+              name,
+              description: "",
+              command,
+              protocol_filter: "ssh",
+              tags: [],
+            });
+            setWorkspace(ws);
+            pushToast("Snippet SSH créé", "success", name);
+          }}
           onCopyHost={(host) => {
             void navigator.clipboard.writeText(host);
             pushToast("Hôte copié", "success", host);

@@ -1,30 +1,40 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  Code2,
   Columns2,
   Copy,
+  Eraser,
   ExternalLink,
   KeyRound,
-  MonitorCheck,
   Power,
   RefreshCw,
-  Save,
+  Search,
   StickyNote,
   X,
 } from "lucide-react";
-import { formatHostPort, getProtocolMeta } from "../../lib/protocols";
+import { formatHostPort } from "../../lib/protocols";
 import type {
   MergedConnection,
   SessionTab,
+  Snippet,
+  TunnelStatusInfo,
   VaultSummary,
   ViewportBounds,
 } from "../../types/models";
+import { SshSnippetsDrawer } from "../ssh/SshSnippetsDrawer";
+import { SshTerminalView, type SshTerminalHandle } from "../ssh/SshTerminalView";
+import { SshTunnelsPopover } from "../ssh/SshTunnelsPopover";
 import { PillBadge, ProtocolBadge } from "../ui/Badge";
 import { Button } from "../ui/Button";
+import { SessionNotesDrawer } from "./SessionNotesDrawer";
+import { SessionWorkbenchBody } from "./SessionWorkbenchBody";
 
 interface SessionViewportProps {
   session: SessionTab;
   connection: MergedConnection | null;
   vault?: VaultSummary;
+  snippets: Snippet[];
+  personalVaultId?: string;
   clipboardClearSecs: number;
   isObscured: boolean;
   isDetached?: boolean;
@@ -38,12 +48,15 @@ interface SessionViewportProps {
   onClose: (sessionId: string) => void;
   onSavePersonalNotes: (item: MergedConnection, notes: string) => Promise<void>;
   onSaveSharedNotes: (item: MergedConnection, notes: string) => Promise<void>;
+  onCreateSshSnippet?: (name: string, command: string) => Promise<void>;
 }
 
 export function SessionViewport({
   session,
   connection,
   vault,
+  snippets,
+  personalVaultId,
   clipboardClearSecs,
   isObscured,
   isDetached = false,
@@ -57,8 +70,11 @@ export function SessionViewport({
   onClose,
   onSavePersonalNotes,
   onSaveSharedNotes,
+  onCreateSshSnippet,
 }: SessionViewportProps) {
   const surfaceRef = useRef<HTMLDivElement>(null);
+  const sshRef = useRef<SshTerminalHandle>(null);
+
   const [bounds, setBounds] = useState<ViewportBounds>({
     x: 0,
     y: 0,
@@ -66,11 +82,14 @@ export function SessionViewport({
     height: 0,
     visible: !isObscured,
   });
-  const [notesOpen, setNotesOpen] = useState(false);
+  const [drawer, setDrawer] = useState<"none" | "notes" | "snippets">("none");
   const [noteTab, setNoteTab] = useState<"personal" | "shared">("personal");
   const [personalDraft, setPersonalDraft] = useState("");
   const [sharedDraft, setSharedDraft] = useState("");
   const [savingNotes, setSavingNotes] = useState(false);
+  const [tunnels, setTunnels] = useState<TunnelStatusInfo[]>([]);
+
+  const isSsh = session.protocol === "ssh";
 
   useEffect(() => {
     if (!connection) return;
@@ -79,6 +98,7 @@ export function SessionViewport({
   }, [connection]);
 
   useEffect(() => {
+    if (isSsh) return;
     const el = surfaceRef.current;
     if (!el) return;
 
@@ -103,9 +123,8 @@ export function SessionViewport({
       ro.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, [isObscured, onBoundsChange, session.session_id]);
+  }, [isObscured, isSsh, onBoundsChange, session.session_id]);
 
-  const meta = getProtocolMeta(session.protocol);
   const endpoint = formatHostPort(session.host, session.protocol, session.port);
   const isReadOnlyShared = Boolean(vault?.is_read_only);
 
@@ -123,9 +142,26 @@ export function SessionViewport({
     }
   };
 
+  const statusTone =
+    session.status === "connected"
+      ? "emerald"
+      : session.status === "error"
+        ? "neutral"
+        : "amber";
+  const statusLabel =
+    session.status === "connected"
+      ? isSsh
+        ? "Connecté"
+        : "Prête"
+      : session.status === "connecting"
+        ? "Connexion…"
+        : session.status === "error"
+          ? "Erreur"
+          : "Déconnecté";
+
   return (
     <div className="flex-1 min-w-0 min-h-0 flex flex-col bg-[var(--bg-app)]">
-      <div className="h-9 shrink-0 px-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-sidebar)] flex items-center justify-between gap-2">
+      <div className="h-9 shrink-0 px-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-sidebar)] flex items-center justify-between gap-2 overflow-x-auto">
         <div className="flex items-center gap-2 min-w-0">
           <ProtocolBadge protocol={session.protocol} compact />
           <span className="text-xs font-semibold text-[var(--text-primary)] truncate">
@@ -134,12 +170,38 @@ export function SessionViewport({
           <span className="font-mono-code text-[11px] text-[var(--text-muted)] truncate allow-select">
             {endpoint}
           </span>
-          <PillBadge tone={session.status === "connected" ? "emerald" : "amber"}>
-            {session.status === "connected" ? "Prête" : session.status}
-          </PillBadge>
+          <PillBadge tone={statusTone}>{statusLabel}</PillBadge>
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
+          {isSsh && (
+            <>
+              <Button
+                size="xs"
+                variant={drawer === "snippets" ? "secondary" : "ghost"}
+                icon={<Code2 className="w-3 h-3 text-emerald-400 shrink-0" />}
+                onClick={() => setDrawer((d) => (d === "snippets" ? "none" : "snippets"))}
+                title="Barre de Snippets SSH"
+              >
+                Snippets
+              </Button>
+              <SshTunnelsPopover tunnels={tunnels} />
+              <Button
+                size="xs"
+                variant="ghost"
+                icon={<Search className="w-3 h-3 shrink-0" />}
+                onClick={() => sshRef.current?.toggleSearch()}
+                title="Rechercher dans le terminal (Ctrl+Shift+F)"
+              />
+              <Button
+                size="xs"
+                variant="ghost"
+                icon={<Eraser className="w-3 h-3 shrink-0" />}
+                onClick={() => sshRef.current?.clear()}
+                title="Effacer le terminal"
+              />
+            </>
+          )}
           <Button
             size="xs"
             variant="ghost"
@@ -171,9 +233,9 @@ export function SessionViewport({
           )}
           <Button
             size="xs"
-            variant={notesOpen ? "secondary" : "ghost"}
+            variant={drawer === "notes" ? "secondary" : "ghost"}
             icon={<StickyNote className="w-3 h-3 shrink-0" />}
-            onClick={() => setNotesOpen((v) => !v)}
+            onClick={() => setDrawer((d) => (d === "notes" ? "none" : "notes"))}
             title="Notes rapides"
           >
             Notes
@@ -182,8 +244,14 @@ export function SessionViewport({
             size="xs"
             variant="ghost"
             icon={<RefreshCw className="w-3 h-3 shrink-0" />}
-            onClick={() => onReconnect(session.session_id)}
-            title="Réinitialiser la session"
+            onClick={() => {
+              if (isSsh) {
+                sshRef.current?.reconnect(null);
+              } else {
+                onReconnect(session.session_id);
+              }
+            }}
+            title={isSsh ? "Reconnecter SSH" : "Réinitialiser la session"}
           />
           {!isDetached && onSplitHorizontal && (
             <Button
@@ -214,133 +282,53 @@ export function SessionViewport({
       </div>
 
       <div className="flex-1 min-h-0 flex">
-        <div
-          ref={surfaceRef}
-          className="flex-1 min-w-0 min-h-0 flex flex-col items-center justify-center p-6 relative overflow-auto"
-          style={{
-            background: `radial-gradient(circle at 50% 25%, ${meta.softBg}, transparent 55%)`,
-          }}
-        >
-          <div className="w-full max-w-xl rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-5 flex flex-col gap-4 shadow-sm">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div
-                  className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 border border-[var(--border-subtle)]"
-                  style={{ backgroundColor: meta.softBg, color: meta.accent }}
-                >
-                  <MonitorCheck className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-semibold text-[var(--text-primary)] truncate">
-                      {session.title}
-                    </h3>
-                    <PillBadge tone={vault?.kind === "shared" ? "neutral" : "indigo"}>
-                      {vault?.name ?? "Coffre"}
-                    </PillBadge>
-                  </div>
-                  <p className="font-mono-code text-xs text-[var(--text-secondary)] mt-0.5 truncate allow-select">
-                    {endpoint}
-                  </p>
-                </div>
-              </div>
-              <PillBadge tone="indigo">{meta.label}</PillBadge>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5 rounded-lg bg-[var(--bg-input)] border border-[var(--border-subtle)] p-3 text-xs">
-              <InfoCell label="Utilisateur" value={session.username ?? "Non défini"} mono />
-              <InfoCell
-                label="Identifiant"
-                value={
-                  connection?.override_credential_id
-                    ? `${connection.credential_name ?? "Perso"} (surcharge)`
-                    : connection?.credential_name ??
-                      (connection?.has_inline_secret ? "Secret inline" : "Aucun")
-                }
-              />
-              <InfoCell
-                label="Conteneur natif"
-                value={`${bounds.width} × ${bounds.height} px`}
-                mono
-              />
-              <InfoCell
-                label="Visibilité airspace"
-                value={bounds.visible ? "Visible (actif)" : "Masqué (modale/overlay)"}
-              />
-            </div>
-
-            <div className="rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-sidebar)]/60 px-3.5 py-3 text-xs text-[var(--text-secondary)] leading-relaxed">
-              <strong className="text-[var(--text-primary)]">Workbench de session prêt :</strong>{" "}
-              les coordonnées réelles du viewport et les états d'occlusion sont suivis en temps réel
-              pour le branchement des moteurs natifs (RDP MsTscAx, SSH/SFTP, WebView2 et clients
-              externes en Phases 6 à 8).
-            </div>
-          </div>
-        </div>
-
-        {notesOpen && connection && (
-          <aside className="w-64 shrink-0 border-l border-[var(--border-subtle)] bg-[var(--bg-sidebar)] p-3 flex flex-col gap-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                Notes rapides
-              </span>
-              <Button
-                size="xs"
-                variant="ghost"
-                disabled={savingNotes || (noteTab === "shared" && isReadOnlyShared)}
-                icon={<Save className="w-3 h-3 shrink-0" />}
-                onClick={() => void handleSaveNotes()}
-              >
-                Enregistrer
-              </Button>
-            </div>
-            <div className="inline-flex rounded-md bg-[var(--bg-input)] border border-[var(--border-subtle)] p-0.5 text-[11px]">
-              <button
-                type="button"
-                onClick={() => setNoteTab("personal")}
-                className={`flex-1 px-2 py-0.5 rounded cursor-pointer whitespace-nowrap ${
-                  noteTab === "personal"
-                    ? "bg-[var(--bg-surface-hover)] text-[var(--text-primary)] font-medium"
-                    : "text-[var(--text-secondary)]"
-                }`}
-              >
-                Perso
-              </button>
-              <button
-                type="button"
-                onClick={() => setNoteTab("shared")}
-                className={`flex-1 px-2 py-0.5 rounded cursor-pointer whitespace-nowrap ${
-                  noteTab === "shared"
-                    ? "bg-[var(--bg-surface-hover)] text-[var(--text-primary)] font-medium"
-                    : "text-[var(--text-secondary)]"
-                }`}
-              >
-                Partagées
-              </button>
-            </div>
-            <textarea
-              readOnly={noteTab === "shared" && isReadOnlyShared}
-              value={noteTab === "personal" ? personalDraft : sharedDraft}
-              onChange={(e) =>
-                noteTab === "personal"
-                  ? setPersonalDraft(e.target.value)
-                  : setSharedDraft(e.target.value)
-              }
-              className="flex-1 min-h-0 w-full p-2 rounded-md bg-[var(--bg-input)] border border-[var(--border-subtle)] focus:border-[var(--accent)] focus:outline-none text-xs text-[var(--text-primary)] resize-none"
-            />
-          </aside>
+        {isSsh ? (
+          <SshTerminalView
+            ref={sshRef}
+            sessionId={session.session_id}
+            onTunnelsChange={setTunnels}
+          />
+        ) : (
+          <SessionWorkbenchBody
+            surfaceRef={surfaceRef}
+            session={session}
+            connection={connection}
+            vault={vault}
+            endpoint={endpoint}
+            bounds={bounds}
+          />
         )}
-      </div>
-    </div>
-  );
-}
 
-function InfoCell({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
-  return (
-    <div className="min-w-0">
-      <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">{label}</div>
-      <div className={`text-[var(--text-primary)] truncate mt-0.5 ${mono ? "font-mono-code" : ""}`}>
-        {value}
+        {drawer === "snippets" && isSsh && (
+          <SshSnippetsDrawer
+            snippets={snippets}
+            personalVaultId={personalVaultId}
+            onRunCommand={(cmd) => {
+              const trimmed = cmd.replace(/\r?\n$/, "");
+              sshRef.current?.sendText(`${trimmed}\r`);
+            }}
+            onPasteCommand={(cmd) => sshRef.current?.sendText(cmd)}
+            onCreateSnippet={onCreateSshSnippet}
+            onClose={() => {
+              setDrawer("none");
+              sshRef.current?.focus();
+            }}
+          />
+        )}
+
+        {drawer === "notes" && connection && (
+          <SessionNotesDrawer
+            noteTab={noteTab}
+            personalDraft={personalDraft}
+            sharedDraft={sharedDraft}
+            isReadOnlyShared={isReadOnlyShared}
+            savingNotes={savingNotes}
+            onChangeTab={setNoteTab}
+            onChangePersonal={setPersonalDraft}
+            onChangeShared={setSharedDraft}
+            onSave={() => void handleSaveNotes()}
+          />
+        )}
       </div>
     </div>
   );
