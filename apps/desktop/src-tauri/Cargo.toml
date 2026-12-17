@@ -9,6 +9,10 @@ license.workspace = true
 name = "malvision_desktop_lib"
 crate-type = ["rlib"]
 
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
