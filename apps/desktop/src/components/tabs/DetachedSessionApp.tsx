@@ -18,7 +18,7 @@ interface DetachedSessionAppProps {
 export function DetachedSessionApp({ sessionId }: DetachedSessionAppProps) {
   const { toasts, pushToast, dismissToast } = useToasts();
   const [settings, setSettings] = useState<UiSettings>({
-    theme_mode: "dark",
+    theme_mode: window.__MALVISION_INITIAL_THEME__ ?? "dark",
     density: "comfortable",
     sidebar_width: 296,
     close_to_tray: false,

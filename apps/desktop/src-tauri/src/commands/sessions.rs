@@ -3,12 +3,13 @@ use std::sync::atomic::Ordering;
 use chrono::Utc;
 use malvision_core::ConnectionId;
 use serde::Serialize;
+use tauri::window::Color;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
 use uuid::Uuid;
 
 use crate::dto::{WorkspaceSnapshotDto, build_workspace_snapshot};
 use crate::sessions::{SessionStatus, SessionTabDto};
-use crate::state::AppState;
+use crate::state::{AppState, UiThemeMode};
 use crate::tray::show_main_window;
 
 #[derive(Debug, Clone, Serialize)]
@@ -66,7 +67,7 @@ pub fn list_sessions(state: State<'_, AppState>) -> Result<Vec<SessionTabDto>, S
 }
 
 #[tauri::command]
-pub fn close_session(
+pub async fn close_session(
     session_id: Uuid,
     app: AppHandle,
     state: State<'_, AppState>,
@@ -137,7 +138,7 @@ pub fn reconnect_session(
 }
 
 #[tauri::command]
-pub fn detach_session_to_window(
+pub async fn detach_session_to_window(
     session_id: Uuid,
     app: AppHandle,
     state: State<'_, AppState>,
@@ -157,8 +158,24 @@ pub fn detach_session_to_window(
         return Ok(existing);
     }
 
+    let theme_mode = state
+        .lock_settings()
+        .map(|s| s.theme_mode)
+        .unwrap_or(UiThemeMode::Dark);
+    let (bg_color, initial_theme) = match theme_mode {
+        UiThemeMode::Light => (Color(246, 247, 249, 255), "light"),
+        UiThemeMode::Dark => (Color(9, 10, 13, 255), "dark"),
+        UiThemeMode::System => (Color(9, 10, 13, 255), "system"),
+    };
+
     let label = format!("detached-{session_id}");
-    let url = WebviewUrl::App(format!("index.html?detachedSession={session_id}").into());
+    let url = WebviewUrl::App("index.html".into());
+    let init_script = format!(
+        "window.__MALVISION_DETACHED_SESSION_ID__ = {:?}; window.__MALVISION_INITIAL_THEME__ = {:?};",
+        session_id.to_string(),
+        initial_theme
+    );
+
     WebviewWindowBuilder::new(&app, &label, url)
         .title(format!("Malvision — {}", existing.title))
         .inner_size(1180.0, 760.0)
@@ -166,6 +183,8 @@ pub fn detach_session_to_window(
         .decorations(false)
         .resizable(true)
         .center()
+        .background_color(bg_color)
+        .initialization_script(&init_script)
         .build()
         .map_err(|e| format!("Impossible d'ouvrir la fenêtre détachée : {e}"))?;
 
@@ -183,7 +202,7 @@ pub fn detach_session_to_window(
 }
 
 #[tauri::command]
-pub fn reattach_session_to_main(
+pub async fn reattach_session_to_main(
     session_id: Uuid,
     app: AppHandle,
     state: State<'_, AppState>,
