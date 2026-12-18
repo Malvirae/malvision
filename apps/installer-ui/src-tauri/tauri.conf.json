@@ -14,12 +14,14 @@
       {
         "label": "main",
         "title": "Malvision Setup",
-        "width": 620,
-        "height": 480,
+        "width": 640,
+        "height": 560,
         "decorations": false,
         "resizable": false,
         "center": true,
         "shadow": true,
+        "transparent": false,
+        "backgroundColor": "#05070d",
         "visible": true
       }
     ],

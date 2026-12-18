@@ -22,8 +22,8 @@ export function UninstallConfirmView({
   const win = getCurrentWindow();
 
   return (
-    <div className="panel-in flex flex-col justify-between h-full gap-4">
-      <div className="flex flex-col gap-4">
+    <div className="panel-in flex-1 min-h-0 flex flex-col justify-between gap-4">
+      <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-4 pr-0.5">
         <div className="flex items-center gap-3.5">
           <div className="lg-card h-13 w-13 rounded-2xl flex items-center justify-center shrink-0">
             <img src={malvisionLogo} alt="Malvision" className="w-8 h-8 object-contain" />
@@ -80,7 +80,7 @@ export function UninstallConfirmView({
         )}
       </div>
 
-      <div className="flex items-center justify-end gap-2.5 pt-1">
+      <div className="shrink-0 flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--border-subtle)]">
         <button
           type="button"
           onClick={() => void win.close()}

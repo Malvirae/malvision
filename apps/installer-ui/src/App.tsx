@@ -145,15 +145,11 @@ export function App() {
       : "Malvision Setup";
 
   return (
-    <div className="relative h-screen w-screen flex flex-col p-3 gap-2 overflow-hidden bg-[#05070D]">
+    <div className="relative w-screen h-screen flex flex-col overflow-hidden bg-[#05070d]">
       <AmbientBackdrop />
-      <InstallerTitlebar
-        title={barTitle}
-        version={ctx?.version ?? "2.0.0"}
-        busy={phase === "running"}
-      />
+      <InstallerTitlebar title={barTitle} busy={phase === "running"} />
 
-      <main className="lg-island relative z-10 flex-1 min-h-0 rounded-[24px] p-6">
+      <main className="lg-island relative z-10 flex-1 min-h-0 flex flex-col justify-between rounded-[24px] mx-4 mb-4 p-5 overflow-hidden">
         {phase === "loading" || !ctx ? (
           <div className="h-full flex items-center justify-center text-xs text-[var(--text-secondary)]">
             {error ?? "Initialisation…"}

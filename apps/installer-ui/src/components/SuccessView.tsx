@@ -34,8 +34,8 @@ export function SuccessView({
       : `Malvision a été installé dans ${installDir}.`;
 
   return (
-    <div className="panel-in flex flex-col justify-between h-full">
-      <div className="flex-1 flex flex-col items-center justify-center text-center gap-4">
+    <div className="panel-in flex-1 min-h-0 flex flex-col justify-between gap-4">
+      <div className="flex-1 min-h-0 flex flex-col items-center justify-center text-center gap-4">
         <div className="check-pop-in w-16 h-16 rounded-full bg-emerald-500/18 border border-emerald-400/45 flex items-center justify-center shadow-[0_0_32px_rgba(52,211,153,0.35)]">
           <CheckCircle2 className="w-9 h-9 text-emerald-300" />
         </div>
@@ -62,7 +62,7 @@ export function SuccessView({
         )}
       </div>
 
-      <div className="flex items-center justify-end">
+      <div className="shrink-0 flex items-center justify-end pt-3 border-t border-[var(--border-subtle)]">
         <button
           type="button"
           onClick={onFinish}

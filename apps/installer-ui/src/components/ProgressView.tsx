@@ -19,7 +19,7 @@ export function ProgressView({
   const clamped = Math.max(0, Math.min(100, percent));
 
   return (
-    <div className="panel-in flex flex-col justify-center h-full gap-5">
+    <div className="panel-in flex-1 min-h-0 flex flex-col justify-center gap-5">
       <div className="flex items-center gap-3.5">
         <div className="lg-card h-12 w-12 rounded-2xl flex items-center justify-center shrink-0">
           <img src={malvisionLogo} alt="Malvision" className="w-7 h-7 object-contain" />

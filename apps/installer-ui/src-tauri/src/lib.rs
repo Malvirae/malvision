@@ -12,7 +12,8 @@ use std::sync::Mutex;
 
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, State};
+use tauri::window::Color;
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::cli::{InstallerCliArgs, LaunchMode};
 use crate::install_ops::{ProgressPayload, copy_uninstaller_binary, extract_payload_zip};
@@ -270,12 +271,68 @@ fn finish_uninstall_and_exit(app: AppHandle) {
     app.exit(0);
 }
 
+#[cfg(windows)]
+fn apply_dark_dwm_frame(window: &tauri::WebviewWindow) {
+    use std::ffi::c_void;
+    use std::mem::size_of;
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::Graphics::Dwm::{
+        DWM_WINDOW_CORNER_PREFERENCE, DWMWA_BORDER_COLOR, DWMWA_CAPTION_COLOR,
+        DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
+        DwmSetWindowAttribute,
+    };
+
+    let Ok(raw_hwnd) = window.hwnd() else {
+        return;
+    };
+    let hwnd = HWND(raw_hwnd.0);
+    let dark_mode: i32 = 1;
+    let corner_pref: DWM_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND;
+    let border_color: u32 = 0x0038_241E; // #1E2438 in COLORREF BGR
+    let caption_color: u32 = 0x000D_0705; // #05070D in COLORREF BGR
+
+    unsafe {
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_USE_IMMERSIVE_DARK_MODE,
+            (&dark_mode as *const i32).cast::<c_void>(),
+            size_of::<i32>() as u32,
+        );
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_WINDOW_CORNER_PREFERENCE,
+            (&corner_pref as *const DWM_WINDOW_CORNER_PREFERENCE).cast::<c_void>(),
+            size_of::<DWM_WINDOW_CORNER_PREFERENCE>() as u32,
+        );
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_BORDER_COLOR,
+            (&border_color as *const u32).cast::<c_void>(),
+            size_of::<u32>() as u32,
+        );
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_CAPTION_COLOR,
+            (&caption_color as *const u32).cast::<c_void>(),
+            size_of::<u32>() as u32,
+        );
+    }
+}
+
 pub fn run(cli: InstallerCliArgs) {
     let builder = tauri::Builder::default()
         .manage(InstallerState {
             cli: Mutex::new(cli),
         })
         .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            if let Some(win) = app.get_webview_window("main") {
+                let _ = win.set_background_color(Some(Color(5, 7, 13, 255)));
+                #[cfg(windows)]
+                apply_dark_dwm_frame(&win);
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             get_installer_context,
             run_install,
