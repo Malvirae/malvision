@@ -1,5 +1,6 @@
 import { useRef, type RefObject } from "react";
 import {
+  Activity,
   ChevronsDownUp,
   ChevronsUpDown,
   Code2,
@@ -20,8 +21,15 @@ import {
   type QuickScopeFilter,
   type TreeFilter,
 } from "../../lib/tree";
-import type { MergedConnection, MergedFolder, Protocol, UiDensity } from "../../types/models";
+import type {
+  HostProbeResult,
+  MergedConnection,
+  MergedFolder,
+  Protocol,
+  UiDensity,
+} from "../../types/models";
 import { ProtocolBadge } from "../ui/Badge";
+import { StatusDot } from "../ui/StatusDot";
 import { SidebarTree } from "../tree/SidebarTree";
 import type { DragPayload } from "../tree/TreeNode";
 
@@ -36,6 +44,9 @@ interface SidebarProps {
   folders: MergedFolder[];
   connections: MergedConnection[];
   expandedIds: Set<string>;
+  probeStatuses: Map<string, HostProbeResult>;
+  isScanningProbes: boolean;
+  onRefreshProbes: () => void;
   selectedConnectionId: string | null;
   selectedFolderId: string | null;
   onToggleExpand: (folderId: string) => void;
@@ -73,6 +84,9 @@ export function Sidebar({
   folders,
   connections,
   expandedIds,
+  probeStatuses,
+  isScanningProbes,
+  onRefreshProbes,
   selectedConnectionId,
   selectedFolderId,
   onToggleExpand,
@@ -162,6 +176,14 @@ export function Sidebar({
             className="motion-fast h-7 w-7 rounded-md hover:bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center cursor-pointer"
           >
             <ChevronsDownUp className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={onRefreshProbes}
+            title="Actualiser les statuts UP/DOWN"
+            className="motion-fast h-7 w-7 rounded-md hover:bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center cursor-pointer"
+          >
+            <Activity className={`w-3.5 h-3.5 ${isScanningProbes ? "animate-pulse text-emerald-400" : ""}`} />
           </button>
         </div>
 
@@ -256,6 +278,7 @@ export function Sidebar({
                   className="motion-fast w-full flex items-center gap-1.5 px-2 rounded-md text-left text-[length:var(--text-row)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
                 >
                   <ProtocolBadge protocol={c.connection.protocol} compact />
+                  <StatusDot probe={probeStatuses.get(c.connection.id)} />
                   <span className="truncate flex-1">{c.connection.name}</span>
                 </button>
               ))}
@@ -271,6 +294,7 @@ export function Sidebar({
             roots={roots}
             rootConnections={rootConnections}
             expandedIds={expandedIds}
+            probeStatuses={probeStatuses}
             selectedConnectionId={selectedConnectionId}
             selectedFolderId={selectedFolderId}
             onToggleExpand={onToggleExpand}

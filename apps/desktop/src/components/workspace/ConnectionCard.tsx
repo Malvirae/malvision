@@ -1,11 +1,13 @@
 import { Lock, Play, Power, Star } from "lucide-react";
 import { formatHostPort } from "../../lib/protocols";
 import { formatRelativeTime } from "../../lib/tree";
-import type { MergedConnection } from "../../types/models";
+import type { HostProbeResult, MergedConnection } from "../../types/models";
 import { PillBadge, ProtocolBadge } from "../ui/Badge";
+import { StatusDot } from "../ui/StatusDot";
 
 interface ConnectionCardProps {
   item: MergedConnection;
+  probe?: HostProbeResult;
   viewMode: "grid" | "list";
   selected: boolean;
   onSelect: () => void;
@@ -17,6 +19,7 @@ interface ConnectionCardProps {
 
 export function ConnectionCard({
   item,
+  probe,
   viewMode,
   selected,
   onSelect,
@@ -47,6 +50,7 @@ export function ConnectionCard({
         }`}
       >
         <ProtocolBadge protocol={item.connection.protocol} />
+        <StatusDot probe={probe} />
         <div className="min-w-0 flex-1 flex items-center gap-2">
           <span className="text-[13px] font-medium text-[var(--text-primary)] truncate">
             {item.connection.name}
@@ -119,6 +123,7 @@ export function ConnectionCard({
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <ProtocolBadge protocol={item.connection.protocol} />
+          <StatusDot probe={probe} />
           <span className="text-[13px] font-semibold text-[var(--text-primary)] truncate">
             {item.connection.name}
           </span>

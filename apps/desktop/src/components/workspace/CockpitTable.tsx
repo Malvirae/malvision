@@ -1,10 +1,12 @@
 import { Copy, KeyRound, Lock, Play, Power, Star } from "lucide-react";
 import { formatHostPort } from "../../lib/protocols";
-import type { MergedConnection, VaultSummary } from "../../types/models";
+import type { HostProbeResult, MergedConnection, VaultSummary } from "../../types/models";
 import { PillBadge, ProtocolBadge } from "../ui/Badge";
+import { StatusDot } from "../ui/StatusDot";
 
 interface CockpitTableProps {
   connections: MergedConnection[];
+  probeStatuses: Map<string, HostProbeResult>;
   vaults: VaultSummary[];
   selectedConnectionId: string | null;
   onSelect: (id: string) => void;
@@ -18,6 +20,7 @@ interface CockpitTableProps {
 
 export function CockpitTable({
   connections,
+  probeStatuses,
   vaults,
   selectedConnectionId,
   onSelect,
@@ -86,6 +89,7 @@ export function CockpitTable({
                   />
                 </button>
                 <span className="font-medium truncate">{item.connection.name}</span>
+                <StatusDot probe={probeStatuses.get(item.connection.id)} showLatency />
                 {item.is_personal_in_shared && (
                   <Lock className="w-2.5 h-2.5 text-indigo-400 shrink-0" />
                 )}

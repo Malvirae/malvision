@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import {
+  Activity,
   ArrowRightLeft,
   Copy,
   CopyPlus,
@@ -11,6 +12,7 @@ import {
   Play,
   Plus,
   Power,
+  RefreshCw,
   Star,
   Trash2,
 } from "lucide-react";
@@ -30,6 +32,9 @@ interface ContextMenuProps {
   onTogglePin: (kind: "connection" | "folder", id: string, current: boolean) => void;
   onToggleFavorite: (kind: "connection" | "folder", id: string, current: boolean) => void;
   onSendWol: (item: MergedConnection) => void;
+  onWakeAndWait: (item: MergedConnection) => void;
+  onProbeConnection: (connId: string) => void;
+  onOpenNetworkDiag: (item: MergedConnection) => void;
   onCopyHost: (host: string) => void;
   onCopyPassword: (connId: string) => void;
   onDuplicateConnection: (connId: string) => void;
@@ -52,6 +57,9 @@ export function ContextMenu({
   onTogglePin,
   onToggleFavorite,
   onSendWol,
+  onWakeAndWait,
+  onProbeConnection,
+  onOpenNetworkDiag,
   onCopyHost,
   onCopyPassword,
   onDuplicateConnection,
@@ -116,15 +124,41 @@ export function ContextMenu({
             );
           })()}
           {menu.item.connection.wol && (
-            <MenuRow
-              icon={<Power className="w-3.5 h-3.5 text-sky-400" />}
-              label="Wake-on-LAN"
-              onClick={() => {
-                onSendWol(menu.item);
-                onClose();
-              }}
-            />
+            <>
+              <MenuRow
+                icon={<Power className="w-3.5 h-3.5 text-sky-400" />}
+                label="Wake-on-LAN"
+                onClick={() => {
+                  onSendWol(menu.item);
+                  onClose();
+                }}
+              />
+              <MenuRow
+                icon={<Power className="w-3.5 h-3.5 text-emerald-400" />}
+                label="Réveiller & attendre (WoL)"
+                onClick={() => {
+                  onWakeAndWait(menu.item);
+                  onClose();
+                }}
+              />
+            </>
           )}
+          <MenuRow
+            icon={<RefreshCw className="w-3.5 h-3.5 text-emerald-400" />}
+            label="Vérifier le statut"
+            onClick={() => {
+              onProbeConnection(menu.item.connection.id);
+              onClose();
+            }}
+          />
+          <MenuRow
+            icon={<Activity className="w-3.5 h-3.5 text-sky-400" />}
+            label="Diagnostic réseau…"
+            onClick={() => {
+              onOpenNetworkDiag(menu.item);
+              onClose();
+            }}
+          />
           <MenuSep />
           <MenuRow
             icon={<Copy className="w-3.5 h-3.5" />}

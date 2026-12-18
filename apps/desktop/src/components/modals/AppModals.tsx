@@ -4,6 +4,7 @@ import type {
   BootstrapState,
   MergedConnection,
   MergedFolder,
+  NetworkDiagTarget,
   SessionTab,
   Snippet,
   UiSettings,
@@ -15,6 +16,7 @@ import { CommandPalette } from "../palette/CommandPalette";
 import { ConnectionModal } from "./ConnectionModal";
 import { CredentialsModal } from "./CredentialsModal";
 import { FolderModal } from "./FolderModal";
+import { NetworkDiagnosticsModal } from "./NetworkDiagnosticsModal";
 import { SettingsModal } from "./SettingsModal";
 import { SnippetsModal } from "./SnippetsModal";
 import { VaultsModal } from "./VaultsModal";
@@ -30,6 +32,7 @@ interface AppModalsProps {
   snippetsOpen: boolean;
   settingsOpen: boolean;
   unlockTarget: VaultSummary | null;
+  diagTarget: NetworkDiagTarget | null;
   connModalState: {
     open: boolean;
     editing: MergedConnection | null;
@@ -48,6 +51,7 @@ interface AppModalsProps {
   onCloseSnippets: () => void;
   onCloseSettings: () => void;
   onCloseUnlock: () => void;
+  onCloseDiag: () => void;
   onCloseConnModal: () => void;
   onCloseFolderModal: () => void;
   onOpenVaults: () => void;
@@ -60,6 +64,9 @@ interface AppModalsProps {
   onFocusSession: (sessionId: string) => void;
   onLaunchConnection: (item: MergedConnection) => void;
   onImportV1: () => void;
+  onOpenNetworkDiag: () => void;
+  onRefreshProbes: () => void;
+  onCopyAddress: (addr: string) => void;
   onSaveSettings: (next: UiSettings) => Promise<void>;
   applyWorkspace: (ws: WorkspaceSnapshot) => void;
   reloadAll: () => Promise<void>;
@@ -78,6 +85,7 @@ export function AppModals({
   snippetsOpen,
   settingsOpen,
   unlockTarget,
+  diagTarget,
   connModalState,
   folderModalState,
   onClosePalette,
@@ -86,6 +94,7 @@ export function AppModals({
   onCloseSnippets,
   onCloseSettings,
   onCloseUnlock,
+  onCloseDiag,
   onCloseConnModal,
   onCloseFolderModal,
   onOpenVaults,
@@ -98,6 +107,9 @@ export function AppModals({
   onFocusSession,
   onLaunchConnection,
   onImportV1,
+  onOpenNetworkDiag,
+  onRefreshProbes,
+  onCopyAddress,
   onSaveSettings,
   applyWorkspace,
   reloadAll,
@@ -227,6 +239,13 @@ export function AppModals({
         onSave={onSaveSettings}
       />
 
+      <NetworkDiagnosticsModal
+        open={Boolean(diagTarget)}
+        target={diagTarget}
+        onClose={onCloseDiag}
+        onCopyAddress={onCopyAddress}
+      />
+
       <UnlockVaultModal
         vault={unlockTarget}
         onClose={onCloseUnlock}
@@ -266,6 +285,8 @@ export function AppModals({
             .catch((e) => pushToast("Erreur", "error", String(e)))
         }
         onImportV1={onImportV1}
+        onOpenNetworkDiag={onOpenNetworkDiag}
+        onRefreshProbes={onRefreshProbes}
         onOpenSettings={onOpenSettings}
       />
     </>

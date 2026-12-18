@@ -217,13 +217,11 @@ export const api = {
     sessionId: string,
     windowLabel: string,
     bounds: RdpBounds,
-    forceEmbedded = false,
   ) =>
     invoke<RdpSessionSnapshot>("rdp_connect", {
       sessionId,
       windowLabel,
       bounds,
-      forceEmbedded,
     }),
   rdpLaunchNativeMstsc: (sessionId: string) =>
     invoke<NativeMstscLaunchResult>("rdp_launch_native_mstsc", { sessionId }),

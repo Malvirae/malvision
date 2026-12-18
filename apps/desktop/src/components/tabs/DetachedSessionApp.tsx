@@ -6,6 +6,7 @@ import malvisionLogo from "../../assets/malvision-logo.png";
 import { useTheme } from "../../hooks/useTheme";
 import { useToasts } from "../../hooks/useToasts";
 import { api } from "../../lib/api";
+import { DEFAULT_UI_SETTINGS } from "../../lib/defaultSettings";
 import type { SessionTab, UiSettings, WorkspaceSnapshot } from "../../types/models";
 import { Button } from "../ui/Button";
 import { ToastContainer } from "../ui/ToastContainer";
@@ -18,18 +19,8 @@ interface DetachedSessionAppProps {
 export function DetachedSessionApp({ sessionId }: DetachedSessionAppProps) {
   const { toasts, pushToast, dismissToast } = useToasts();
   const [settings, setSettings] = useState<UiSettings>({
+    ...DEFAULT_UI_SETTINGS,
     theme_mode: window.__MALVISION_INITIAL_THEME__ ?? "dark",
-    density: "comfortable",
-    sidebar_width: 296,
-    close_to_tray: false,
-    lock_on_tray_minimize: false,
-    start_minimized: false,
-    clipboard_clear_secs: 20,
-    confirm_exit_active_sessions: true,
-    anydesk_path: null,
-    rustdesk_path: null,
-    allow_rustdesk_cli_password: false,
-    rdp_default_keyboard_hook: "fullscreen_only",
   });
   const [sessions, setSessions] = useState<SessionTab[]>([]);
   const [workspace, setWorkspace] = useState<WorkspaceSnapshot | null>(null);

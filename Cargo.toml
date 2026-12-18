@@ -4,6 +4,7 @@ members = [
     "crates/malvision-core",
     "crates/malvision-crypto",
     "crates/malvision-vault",
+    "crates/malvision-net",
     "crates/malvision-protocols",
     "apps/desktop/src-tauri",
 ]
@@ -18,6 +19,7 @@ license = "Proprietary"
 malvision-core = { path = "crates/malvision-core" }
 malvision-crypto = { path = "crates/malvision-crypto" }
 malvision-vault = { path = "crates/malvision-vault" }
+malvision-net = { path = "crates/malvision-net" }
 malvision-protocols = { path = "crates/malvision-protocols" }
 russh = { version = "0.66", default-features = false, features = [
     "ring",
@@ -59,6 +61,8 @@ hex = "0.4"
 windows = { version = "0.61", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_Networking_WinSock",
     "Win32_Security",
     "Win32_Security_Credentials",
     "Win32_Security_Cryptography",

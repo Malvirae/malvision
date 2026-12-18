@@ -4,6 +4,7 @@ import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
 import { Modal } from "../ui/Modal";
 import { SegmentedControl } from "../ui/SegmentedControl";
+import { SettingsNetworkSection } from "./SettingsNetworkSection";
 import { SettingsProtocolsSection } from "./SettingsProtocolsSection";
 
 interface SettingsModalProps {
@@ -166,6 +167,8 @@ export function SettingsModal({
           />
           Démarrer réduit dans la zone de notification
         </label>
+
+        <SettingsNetworkSection draft={draft} onChange={setDraft} />
 
         <SettingsProtocolsSection draft={draft} onChange={setDraft} />
 

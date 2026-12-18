@@ -1,12 +1,13 @@
 import { useState, type DragEvent } from "react";
 import type { FolderTreeNode } from "../../lib/tree";
-import type { MergedConnection, MergedFolder } from "../../types/models";
+import type { HostProbeResult, MergedConnection, MergedFolder } from "../../types/models";
 import { ConnectionTreeRow, TreeNode, type DragPayload } from "./TreeNode";
 
 interface SidebarTreeProps {
   roots: FolderTreeNode[];
   rootConnections: MergedConnection[];
   expandedIds: Set<string>;
+  probeStatuses: Map<string, HostProbeResult>;
   selectedConnectionId: string | null;
   selectedFolderId: string | null;
   onToggleExpand: (folderId: string) => void;
@@ -22,6 +23,7 @@ export function SidebarTree({
   roots,
   rootConnections,
   expandedIds,
+  probeStatuses,
   selectedConnectionId,
   selectedFolderId,
   onToggleExpand,
@@ -63,6 +65,7 @@ export function SidebarTree({
           node={node}
           depth={0}
           expandedIds={expandedIds}
+          probeStatuses={probeStatuses}
           selectedConnectionId={selectedConnectionId}
           selectedFolderId={selectedFolderId}
           onToggleExpand={onToggleExpand}
@@ -79,6 +82,7 @@ export function SidebarTree({
         <ConnectionTreeRow
           key={conn.connection.id}
           item={conn}
+          probe={probeStatuses.get(conn.connection.id)}
           depth={0}
           selected={selectedConnectionId === conn.connection.id}
           onSelect={() => onSelectConnection(conn.connection.id)}

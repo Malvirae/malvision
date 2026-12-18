@@ -42,6 +42,18 @@ export function ToastContainer({
                   {toast.detail}
                 </div>
               )}
+              {toast.action && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    toast.action?.onClick();
+                    onDismiss(toast.id);
+                  }}
+                  className="mt-1.5 h-6 px-2.5 rounded bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[11px] font-medium cursor-pointer"
+                >
+                  {toast.action.label}
+                </button>
+              )}
             </div>
             <button
               type="button"

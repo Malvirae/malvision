@@ -9,6 +9,7 @@ use malvision_vault::fs_util::{atomic_write_file, default_v2_data_dir};
 use serde::{Deserialize, Serialize};
 
 use crate::file_manager::FileSessionManager;
+use crate::net_monitor::NetMonitorState;
 use crate::rdp_manager::RdpStateRegistry;
 use crate::sessions::SessionRegistry;
 use crate::ssh_manager::SshSessionManager;
@@ -59,6 +60,12 @@ pub struct UiSettings {
     pub allow_rustdesk_cli_password: bool,
     #[serde(default = "default_rdp_keyboard_hook")]
     pub rdp_default_keyboard_hook: String,
+    #[serde(default = "default_enable_status_probes")]
+    pub enable_status_probes: bool,
+    #[serde(default = "default_status_probe_interval_secs")]
+    pub status_probe_interval_secs: u64,
+    #[serde(default = "default_status_probe_timeout_ms")]
+    pub status_probe_timeout_ms: u64,
 }
 
 const fn default_sidebar_width() -> u16 {
@@ -77,6 +84,18 @@ fn default_rdp_keyboard_hook() -> String {
     "fullscreen_only".to_string()
 }
 
+const fn default_enable_status_probes() -> bool {
+    true
+}
+
+const fn default_status_probe_interval_secs() -> u64 {
+    60
+}
+
+const fn default_status_probe_timeout_ms() -> u64 {
+    1800
+}
+
 impl Default for UiSettings {
     fn default() -> Self {
         Self {
@@ -92,6 +111,9 @@ impl Default for UiSettings {
             rustdesk_path: None,
             allow_rustdesk_cli_password: false,
             rdp_default_keyboard_hook: default_rdp_keyboard_hook(),
+            enable_status_probes: default_enable_status_probes(),
+            status_probe_interval_secs: default_status_probe_interval_secs(),
+            status_probe_timeout_ms: default_status_probe_timeout_ms(),
         }
     }
 }
@@ -100,6 +122,8 @@ impl UiSettings {
     pub fn clamped(mut self) -> Self {
         self.sidebar_width = self.sidebar_width.clamp(240, 460);
         self.clipboard_clear_secs = self.clipboard_clear_secs.clamp(5, 300);
+        self.status_probe_interval_secs = self.status_probe_interval_secs.clamp(15, 600);
+        self.status_probe_timeout_ms = self.status_probe_timeout_ms.clamp(500, 10_000);
         if !matches!(
             self.rdp_default_keyboard_hook.as_str(),
             "local" | "remote" | "fullscreen_only"
@@ -118,6 +142,8 @@ pub struct AppState {
     pub files: Arc<Mutex<FileSessionManager>>,
     pub rdp: Arc<Mutex<RdpStateRegistry>>,
     pub web: Arc<Mutex<WebSessionManager>>,
+    pub net: Arc<Mutex<NetMonitorState>>,
+    pub net_notify: Arc<tokio::sync::Notify>,
     pub quitting_confirmed: AtomicBool,
     pub data_dir: PathBuf,
     pub clipboard_gen: Arc<AtomicU64>,
@@ -138,6 +164,8 @@ impl AppState {
             files: Arc::new(Mutex::new(FileSessionManager::default())),
             rdp: Arc::new(Mutex::new(RdpStateRegistry::default())),
             web: Arc::new(Mutex::new(WebSessionManager::default())),
+            net: Arc::new(Mutex::new(NetMonitorState::default())),
+            net_notify: Arc::new(tokio::sync::Notify::new()),
             quitting_confirmed: AtomicBool::new(false),
             data_dir,
             clipboard_gen: Arc::new(AtomicU64::new(0)),
@@ -210,6 +238,18 @@ impl AppState {
             .map_err(|_| "verrou interne WebSessionManager corrompu".to_string())
     }
 
+    pub fn lock_net(&self) -> Result<MutexGuard<'_, NetMonitorState>, String> {
+        self.net
+            .lock()
+            .map_err(|_| "verrou interne NetMonitorState corrompu".to_string())
+    }
+
+    pub fn cancel_all_net_tasks(&self) {
+        if let Ok(mut net) = self.net.lock() {
+            net.cancel_all();
+        }
+    }
+
     pub fn save_settings(&self, settings: &UiSettings) -> Result<(), String> {
         let bytes = serde_json::to_vec_pretty(settings).map_err(|e| e.to_string())?;
         atomic_write_file(&self.data_dir.join(UI_SETTINGS_FILE), &bytes).map_err(|e| e.to_string())
@@ -240,6 +280,9 @@ mod tests {
                 theme_mode: mode,
                 density: UiDensity::Compact,
                 confirm_exit_active_sessions: false,
+                enable_status_probes: false,
+                status_probe_interval_secs: 120,
+                status_probe_timeout_ms: 2500,
                 ..UiSettings::default()
             };
             let bytes = serde_json::to_vec_pretty(&settings).expect("serialize");
@@ -249,6 +292,9 @@ mod tests {
             assert_eq!(loaded.theme_mode, mode);
             assert_eq!(loaded.density, UiDensity::Compact);
             assert!(!loaded.confirm_exit_active_sessions);
+            assert!(!loaded.enable_status_probes);
+            assert_eq!(loaded.status_probe_interval_secs, 120);
+            assert_eq!(loaded.status_probe_timeout_ms, 2500);
         }
     }
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Clock, Database, LayoutGrid, List, Pin, Plus, Shield, Star } from "lucide-react";
 import { getProtocolMeta } from "../../lib/protocols";
 import type {
+  HostProbeResult,
   MergedConnection,
   MergedFolder,
   RecentEntry,
@@ -17,6 +18,7 @@ interface HomeDashboardProps {
   vaults: VaultSummary[];
   folders: MergedFolder[];
   connections: MergedConnection[];
+  probeStatuses: Map<string, HostProbeResult>;
   recentEntries: RecentEntry[];
   selectedConnectionId: string | null;
   selectedFolderId: string | null;
@@ -36,6 +38,7 @@ export function HomeDashboard({
   vaults,
   folders,
   connections,
+  probeStatuses,
   recentEntries,
   selectedConnectionId,
   selectedFolderId,
@@ -88,6 +91,7 @@ export function HomeDashboard({
         return (
           <CockpitTable
             connections={items}
+            probeStatuses={probeStatuses}
             vaults={vaults}
             selectedConnectionId={selectedConnectionId}
             onSelect={onSelectConnection}
@@ -106,6 +110,7 @@ export function HomeDashboard({
             <ConnectionCard
               key={`${keyPrefix}${item.connection.id}`}
               item={item}
+              probe={probeStatuses.get(item.connection.id)}
               viewMode="list"
               selected={selectedConnectionId === item.connection.id}
               onSelect={() => onSelectConnection(item.connection.id)}
@@ -125,6 +130,7 @@ export function HomeDashboard({
           <ConnectionCard
             key={`${keyPrefix}${item.connection.id}`}
             item={item}
+            probe={probeStatuses.get(item.connection.id)}
             viewMode="grid"
             selected={selectedConnectionId === item.connection.id}
             onSelect={() => onSelectConnection(item.connection.id)}

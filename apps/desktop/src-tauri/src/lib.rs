@@ -4,6 +4,7 @@ mod commands;
 mod dto;
 mod dto_requests;
 mod file_manager;
+mod net_monitor;
 mod rdp_manager;
 mod sessions;
 mod ssh_manager;
@@ -68,6 +69,8 @@ pub fn run() {
                 }
             });
 
+            net_monitor::spawn_net_monitor_loop(app.handle().clone());
+
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -130,6 +133,7 @@ pub fn run() {
 
                 state.disconnect_all_ssh_sessions();
                 state.disconnect_all_file_sessions();
+                state.cancel_all_net_tasks();
                 destroy_all_rdp_sessions(app);
                 close_all_web_sessions(app);
                 app.exit(0);
@@ -223,6 +227,16 @@ pub fn run() {
             commands::web::web_set_visible_sessions,
             commands::external::detect_external_apps,
             commands::external::external_launch,
+            commands::net::net_get_probe_statuses,
+            commands::net::net_probe_all_now,
+            commands::net::net_probe_connection,
+            commands::net::net_diag_dns,
+            commands::net::net_diag_ports,
+            commands::net::net_diag_ping_start,
+            commands::net::net_diag_traceroute_start,
+            commands::net::net_diag_cancel,
+            commands::net::net_wol_wake_and_wait,
+            commands::net::net_wol_cancel_wait,
         ]);
 
     #[allow(clippy::expect_used)]

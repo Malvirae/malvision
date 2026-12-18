@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Activity,
   Code2,
   Database,
   Folder,
@@ -7,6 +8,7 @@ import {
   Monitor,
   MonitorCheck,
   Plus,
+  RefreshCw,
   Rows3,
   Search,
   Settings,
@@ -43,6 +45,8 @@ interface CommandPaletteProps {
   onOpenVaults: () => void;
   onLockAllVaults: () => void;
   onImportV1: () => void;
+  onOpenNetworkDiag: () => void;
+  onRefreshProbes: () => void;
   onOpenSettings: () => void;
 }
 
@@ -63,6 +67,8 @@ export function CommandPalette({
   onOpenVaults,
   onLockAllVaults,
   onImportV1,
+  onOpenNetworkDiag,
+  onRefreshProbes,
   onOpenSettings,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState("");
@@ -161,6 +167,21 @@ export function CommandPalette({
         onExecute: onImportV1,
       },
       {
+        id: "act-net-diag",
+        group: "Actions",
+        title: "Diagnostic réseau…",
+        subtitle: "Ping ICMP, scan ports TCP, DNS, traceroute",
+        icon: <Activity className="w-3.5 h-3.5 text-emerald-400" />,
+        onExecute: onOpenNetworkDiag,
+      },
+      {
+        id: "act-net-refresh",
+        group: "Actions",
+        title: "Actualiser tous les statuts UP/DOWN",
+        icon: <RefreshCw className="w-3.5 h-3.5 text-sky-400" />,
+        onExecute: onRefreshProbes,
+      },
+      {
         id: "act-settings",
         group: "Actions",
         title: "Ouvrir les paramètres",
@@ -186,6 +207,8 @@ export function CommandPalette({
     onOpenVaults,
     onLockAllVaults,
     onImportV1,
+    onOpenNetworkDiag,
+    onRefreshProbes,
     onOpenSettings,
   ]);
 

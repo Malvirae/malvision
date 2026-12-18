@@ -1,8 +1,10 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { api } from "./lib/api";
+import { DEFAULT_UI_SETTINGS } from "./lib/defaultSettings";
 import type { TreeFilter } from "./lib/tree";
 import { useAppOverlayState } from "./hooks/useAppOverlayState";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
+import { useNetworkProbes } from "./hooks/useNetworkProbes";
 import { useTheme } from "./hooks/useTheme";
 import { useToasts } from "./hooks/useToasts";
 import { useWorkspace } from "./hooks/useWorkspace";
@@ -32,20 +34,7 @@ export function App() {
     updateUiSettings,
   } = useWorkspace(pushToast);
 
-  const settings = bootstrap?.ui_settings ?? {
-    theme_mode: "dark" as const,
-    density: "comfortable" as const,
-    sidebar_width: 296,
-    close_to_tray: false,
-    lock_on_tray_minimize: false,
-    start_minimized: false,
-    clipboard_clear_secs: 20,
-    confirm_exit_active_sessions: true,
-    anydesk_path: null,
-    rustdesk_path: null,
-    allow_rustdesk_cli_password: false,
-    rdp_default_keyboard_hook: "fullscreen_only" as const,
-  };
+  const settings = bootstrap?.ui_settings ?? DEFAULT_UI_SETTINGS;
   useTheme(settings.theme_mode, settings.density);
   const writableVaults = useMemo(
     () => workspace.vaults.filter((v) => v.status === "unlocked" && !v.is_read_only),
@@ -75,6 +64,12 @@ export function App() {
   });
 
   const tabs = useWorkspaceTabs({ applyWorkspace, pushToast });
+
+  const net = useNetworkProbes({
+    connections: workspace.connections,
+    pushToast,
+    onLaunchConnection: (item) => void tabs.openSessionForConnection(item),
+  });
 
   const selectedConnection = useMemo(
     () =>
@@ -163,6 +158,9 @@ export function App() {
                 folders={workspace.folders}
                 connections={workspace.connections}
                 expandedIds={expandedIds}
+                probeStatuses={net.statuses}
+                isScanningProbes={net.isScanning}
+                onRefreshProbes={() => void net.refreshAll()}
                 selectedConnectionId={selectedConnectionId}
                 selectedFolderId={selectedFolderId}
                 onToggleExpand={(id) =>
@@ -202,6 +200,8 @@ export function App() {
             <MainWorkspaceArea
               workspace={workspace}
               writableVaults={writableVaults}
+              probeStatuses={net.statuses}
+              wolWatches={net.wolWatches}
               density={settings.density}
               clipboardClearSecs={settings.clipboard_clear_secs}
               personalVaultId={bootstrap.personal_vault_id}
@@ -243,6 +243,10 @@ export function App() {
               onCopyHost={actions.handleCopyHost}
               onCopyPassword={(id) => void actions.handleCopyPassword(id)}
               onSendWol={(item) => void actions.handleSendWol(item)}
+              onProbeOne={(id) => void net.probeOne(id)}
+              onOpenNetworkDiag={overlays.openNetworkDiag}
+              onWakeAndWait={(item) => void net.wakeAndWait(item)}
+              onCancelWake={(id) => void net.cancelWake(id)}
               onNewConnection={() => overlays.openNewConnection()}
               onContextMenuConnection={(item, x, y) =>
                 overlays.setContextMenu({ kind: "connection", item, x, y })
@@ -280,6 +284,10 @@ export function App() {
       <StatusBar
         vaults={workspace.vaults}
         connectionCount={workspace.connections.length}
+        onlineCount={net.onlineCount}
+        offlineCount={net.offlineCount}
+        isScanningProbes={net.isScanning}
+        onRefreshProbes={() => void net.refreshAll()}
         density={settings.density}
         lastSyncAt={lastSyncAt}
         onRefreshSync={() => void actions.handleRefreshSync()}
@@ -298,6 +306,9 @@ export function App() {
           void actions.handleToggleOverrideFlag(kind, id, "is_favorite", cur)
         }
         onSendWol={(item) => void actions.handleSendWol(item)}
+        onWakeAndWait={(item) => void net.wakeAndWait(item)}
+        onProbeConnection={(id) => void net.probeOne(id)}
+        onOpenNetworkDiag={overlays.openNetworkDiag}
         onCopyHost={actions.handleCopyHost}
         onCopyPassword={(id) => void actions.handleCopyPassword(id)}
         onDuplicateConnection={(id) => void actions.handleDuplicateConnection(id)}
@@ -326,6 +337,7 @@ export function App() {
         snippetsOpen={overlays.snippetsOpen}
         settingsOpen={overlays.settingsOpen}
         unlockTarget={overlays.unlockTarget}
+        diagTarget={overlays.diagTarget}
         connModalState={overlays.connModalState}
         folderModalState={overlays.folderModalState}
         onClosePalette={() => overlays.setPaletteOpen(false)}
@@ -334,6 +346,7 @@ export function App() {
         onCloseSnippets={() => overlays.setSnippetsOpen(false)}
         onCloseSettings={() => overlays.setSettingsOpen(false)}
         onCloseUnlock={() => overlays.setUnlockTarget(null)}
+        onCloseDiag={() => overlays.setDiagTarget(null)}
         onCloseConnModal={() => overlays.setConnModalState((s) => ({ ...s, open: false }))}
         onCloseFolderModal={() => overlays.setFolderModalState((s) => ({ ...s, open: false }))}
         onOpenVaults={() => overlays.setVaultsOpen(true)}
@@ -350,6 +363,9 @@ export function App() {
         onFocusSession={tabs.focusSessionById}
         onLaunchConnection={(item) => void tabs.openSessionForConnection(item)}
         onImportV1={() => void actions.handleImportV1Action()}
+        onOpenNetworkDiag={() => overlays.openNetworkDiag(selectedConnection)}
+        onRefreshProbes={() => void net.refreshAll()}
+        onCopyAddress={actions.handleCopyHost}
         onSaveSettings={updateUiSettings}
         applyWorkspace={applyWorkspace}
         reloadAll={reloadAll}

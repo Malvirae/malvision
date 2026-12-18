@@ -101,7 +101,6 @@ pub async fn rdp_connect(
     session_id: Uuid,
     window_label: String,
     bounds: RdpHostBounds,
-    force_embedded: Option<bool>,
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<RdpSessionSnapshotDto, String> {
@@ -126,10 +125,7 @@ pub async fn rdp_connect(
         return Ok(existing);
     }
 
-    let mut config = build_rdp_config(session_id, bounds, &state)?;
-    if force_embedded == Some(true) {
-        config.multi_monitor = false;
-    }
+    let config = build_rdp_config(session_id, bounds, &state)?;
     let endpoint = format!("{}:{}", config.host, config.port);
 
     {

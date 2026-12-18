@@ -22,7 +22,6 @@ import { NativeMstscCard } from "./NativeMstscCard";
 export interface RdpSessionHandle {
   sendAction: (action: "ctrl_alt_del" | "ctrl_alt_end" | "fullscreen" | "focus") => void;
   reconnect: () => void;
-  launchNativeMstsc: () => void;
 }
 
 interface RdpSessionViewProps {
@@ -43,7 +42,6 @@ export const RdpSessionView = forwardRef<RdpSessionHandle, RdpSessionViewProps>(
     onNotifyRef.current = onNotify;
     const autoConnectAttemptedForRef = useRef<string | null>(null);
     const pendingConnectRef = useRef(false);
-    const pendingForceEmbeddedRef = useRef(false);
     const inFlightConnectRef = useRef(false);
     const rafRef = useRef<number | null>(null);
     const lastBoundsRef = useRef<RdpBounds>({ x: 0, y: 0, width: 100, height: 100 });
@@ -89,39 +87,34 @@ export const RdpSessionView = forwardRef<RdpSessionHandle, RdpSessionViewProps>(
       [measurePhysicalBounds, sessionId, windowLabel],
     );
 
-    const connectRdp = useCallback(
-      async (forceEmbedded = false) => {
-        if (inFlightConnectRef.current) return;
-        setMode("embedded");
-        const bounds = measurePhysicalBounds();
-        if (!bounds) {
-          pendingConnectRef.current = true;
-          pendingForceEmbeddedRef.current = forceEmbedded;
-          return;
-        }
-        pendingConnectRef.current = false;
-        pendingForceEmbeddedRef.current = false;
-        inFlightConnectRef.current = true;
-        setStatus("connecting");
-        setStatusDetail("Ouverture de la session RDP…");
-        setDisconnectCode(null);
-        try {
-          const snap = await api.rdpConnect(sessionId, windowLabel, bounds, forceEmbedded);
-          setStatus(snap.status);
-          setStatusDetail(snap.last_error);
-          setDisconnectCode(snap.disconnect_code);
-          setIsFullscreen(snap.fullscreen);
-          syncBounds(!isObscured && snap.status === "connected" && !snap.fullscreen);
-        } catch (err) {
-          setStatus("error");
-          setStatusDetail(String(err));
-          onNotifyRef.current?.("Erreur connexion RDP", "error", String(err));
-        } finally {
-          inFlightConnectRef.current = false;
-        }
-      },
-      [isObscured, measurePhysicalBounds, sessionId, syncBounds, windowLabel],
-    );
+    const connectRdp = useCallback(async () => {
+      if (inFlightConnectRef.current) return;
+      setMode("embedded");
+      const bounds = measurePhysicalBounds();
+      if (!bounds) {
+        pendingConnectRef.current = true;
+        return;
+      }
+      pendingConnectRef.current = false;
+      inFlightConnectRef.current = true;
+      setStatus("connecting");
+      setStatusDetail("Ouverture de la session RDP…");
+      setDisconnectCode(null);
+      try {
+        const snap = await api.rdpConnect(sessionId, windowLabel, bounds);
+        setStatus(snap.status);
+        setStatusDetail(snap.last_error);
+        setDisconnectCode(snap.disconnect_code);
+        setIsFullscreen(snap.fullscreen);
+        syncBounds(!isObscured && snap.status === "connected" && !snap.fullscreen);
+      } catch (err) {
+        setStatus("error");
+        setStatusDetail(String(err));
+        onNotifyRef.current?.("Erreur connexion RDP", "error", String(err));
+      } finally {
+        inFlightConnectRef.current = false;
+      }
+    }, [isObscured, measurePhysicalBounds, sessionId, syncBounds, windowLabel]);
 
     const launchNativeMstsc = useCallback(async () => {
       setMode("native_mstsc");
@@ -163,11 +156,8 @@ export const RdpSessionView = forwardRef<RdpSessionHandle, RdpSessionViewProps>(
             .rdpDisconnect(sessionId)
             .catch(() => {})
             .finally(() => {
-              void connectRdp(false);
+              void connectRdp();
             });
-        },
-        launchNativeMstsc: () => {
-          void launchNativeMstsc();
         },
       }),
       [connectRdp, launchNativeMstsc, mode, sessionId],
@@ -208,7 +198,7 @@ export const RdpSessionView = forwardRef<RdpSessionHandle, RdpSessionViewProps>(
           if (defaultMultiMonitor) {
             await launchNativeMstsc();
           } else {
-            await connectRdp(false);
+            await connectRdp();
           }
         }
       })();
@@ -232,7 +222,7 @@ export const RdpSessionView = forwardRef<RdpSessionHandle, RdpSessionViewProps>(
       if (!el || mode !== "embedded") return;
       const trigger = () => {
         if (pendingConnectRef.current && measurePhysicalBounds()) {
-          void connectRdp(pendingForceEmbeddedRef.current);
+          void connectRdp();
           return;
         }
         syncBounds(!isObscured && status === "connected" && !isFullscreen);
@@ -257,7 +247,6 @@ export const RdpSessionView = forwardRef<RdpSessionHandle, RdpSessionViewProps>(
           launch={nativeLaunch}
           error={nativeError}
           busy={nativeBusy}
-          onSwitchEmbedded={() => void connectRdp(true)}
           onRelaunch={() => void launchNativeMstsc()}
         />
       );
@@ -321,20 +310,13 @@ export const RdpSessionView = forwardRef<RdpSessionHandle, RdpSessionViewProps>(
                 <div className="flex justify-end gap-2">
                   <Button
                     size="sm"
-                    variant="secondary"
-                    onClick={() => void launchNativeMstsc()}
-                  >
-                    Multi-écrans (mstsc)
-                  </Button>
-                  <Button
-                    size="sm"
                     variant="primary"
                     icon={<RefreshCw className="w-3.5 h-3.5" />}
                     onClick={() => {
                       void api
                         .rdpDisconnect(sessionId)
                         .catch(() => {})
-                        .finally(() => void connectRdp(false));
+                        .finally(() => void connectRdp());
                     }}
                   >
                     Reconnecter

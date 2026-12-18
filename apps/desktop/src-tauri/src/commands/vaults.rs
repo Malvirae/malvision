@@ -89,7 +89,10 @@ pub fn unlock_vault(
     let pw = SecretString::new(req.password);
     mgr.unlock_vault_with_password(req.vault_id, &pw, req.remember_on_this_pc, &sealer)
         .map_err(|e| e.to_string())?;
-    build_workspace_snapshot(&mgr)
+    let snapshot = build_workspace_snapshot(&mgr)?;
+    drop(mgr);
+    state.net_notify.notify_one();
+    Ok(snapshot)
 }
 
 #[tauri::command]

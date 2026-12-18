@@ -13,13 +13,22 @@ import {
 } from "lucide-react";
 import { formatHostPort } from "../../lib/protocols";
 import { formatRelativeTime } from "../../lib/tree";
-import type { MergedConnection, UiDensity, VaultSummary } from "../../types/models";
+import type {
+  HostProbeResult,
+  MergedConnection,
+  UiDensity,
+  VaultSummary,
+  WolWatchState,
+} from "../../types/models";
 import { PillBadge, ProtocolBadge } from "../ui/Badge";
 import { Button } from "../ui/Button";
+import { InspectorNetworkPanel } from "./InspectorNetworkPanel";
 import { InspectorTransferAndNotes } from "./InspectorTransferAndNotes";
 
 interface ConnectionInspectorProps {
   item: MergedConnection | null;
+  probe?: HostProbeResult;
+  wolWatch?: WolWatchState;
   vault?: VaultSummary;
   otherVaults: VaultSummary[];
   density: UiDensity;
@@ -27,6 +36,10 @@ interface ConnectionInspectorProps {
   onClose: () => void;
   onConnect: (item: MergedConnection) => void;
   onSendWol: (item: MergedConnection) => void;
+  onProbeOne: (connId: string) => void;
+  onOpenNetworkDiag: (item: MergedConnection) => void;
+  onWakeAndWait: (item: MergedConnection) => void;
+  onCancelWake: (connId: string) => void;
   onCopyHost: (host: string) => void;
   onCopyPassword: (connId: string) => void;
   onToggleFavorite: (id: string, current: boolean) => void;
@@ -41,6 +54,8 @@ interface ConnectionInspectorProps {
 
 export function ConnectionInspector({
   item,
+  probe,
+  wolWatch,
   vault,
   otherVaults,
   density,
@@ -48,6 +63,10 @@ export function ConnectionInspector({
   onClose,
   onConnect,
   onSendWol,
+  onProbeOne,
+  onOpenNetworkDiag,
+  onWakeAndWait,
+  onCancelWake,
   onCopyHost,
   onCopyPassword,
   onToggleFavorite,
@@ -198,6 +217,16 @@ export function ConnectionInspector({
             </Button>
           )}
         </div>
+
+        <InspectorNetworkPanel
+          item={item}
+          probe={probe}
+          wolWatch={wolWatch}
+          onProbeOne={onProbeOne}
+          onOpenNetworkDiag={onOpenNetworkDiag}
+          onWakeAndWait={onWakeAndWait}
+          onCancelWake={onCancelWake}
+        />
 
         <div className="rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-3 flex flex-col gap-2 text-xs">
           <DetailRow label="Utilisateur" value={item.connection.username ?? "—"} mono />

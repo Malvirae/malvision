@@ -7,7 +7,6 @@ interface NativeMstscCardProps {
   launch: NativeMstscLaunchResult | null;
   error: string | null;
   busy: boolean;
-  onSwitchEmbedded: () => void;
   onRelaunch: () => void;
 }
 
@@ -15,7 +14,6 @@ export function NativeMstscCard({
   launch,
   error,
   busy,
-  onSwitchEmbedded,
   onRelaunch,
 }: NativeMstscCardProps) {
   return (
@@ -59,9 +57,6 @@ export function NativeMstscCard({
         )}
 
         <div className="flex items-center justify-end gap-2 pt-1 flex-wrap">
-          <Button size="sm" variant="secondary" disabled={busy} onClick={onSwitchEmbedded}>
-            Basculer en mode intégré (1 écran)
-          </Button>
           <Button
             size="sm"
             variant="primary"
@@ -69,7 +64,7 @@ export function NativeMstscCard({
             icon={<RefreshCw className="w-3.5 h-3.5" />}
             onClick={onRelaunch}
           >
-            Relancer en multi-écrans
+            Relancer la session
           </Button>
         </div>
       </div>

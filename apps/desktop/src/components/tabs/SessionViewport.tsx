@@ -140,13 +140,7 @@ export function SessionViewport({
         onClearTerminal={() => sshRef.current?.clear()}
         onRefreshFiles={() => filesRef.current?.refresh()}
         onToggleTransfers={() => filesRef.current?.toggleDrawer()}
-        onRdpAction={(action) => {
-          if (action === "multimon_mstsc") {
-            rdpRef.current?.launchNativeMstsc();
-          } else {
-            rdpRef.current?.sendAction(action);
-          }
-        }}
+        onRdpAction={(action) => rdpRef.current?.sendAction(action)}
         onCopyHost={onCopyHost}
         onCopyPassword={onCopyPassword}
         onSendWol={onSendWol}

@@ -3,10 +3,12 @@ import type { LayoutMode, PaneState } from "../../hooks/useWorkspaceTabs";
 import { HOME_TAB_ID } from "../../hooks/useWorkspaceTabs";
 import { api } from "../../lib/api";
 import type {
+  HostProbeResult,
   MergedConnection,
   SessionTab,
   UiDensity,
   VaultSummary,
+  WolWatchState,
   WorkspaceSnapshot,
 } from "../../types/models";
 import { SplitContainer } from "../tabs/SplitContainer";
@@ -20,6 +22,8 @@ import { HomeDashboard } from "../workspace/HomeDashboard";
 interface MainWorkspaceAreaProps {
   workspace: WorkspaceSnapshot;
   writableVaults: VaultSummary[];
+  probeStatuses: Map<string, HostProbeResult>;
+  wolWatches: Map<string, WolWatchState>;
   density: UiDensity;
   clipboardClearSecs: number;
   personalVaultId: string;
@@ -61,6 +65,10 @@ interface MainWorkspaceAreaProps {
   onCopyHost: (host: string) => void;
   onCopyPassword: (connId: string) => void;
   onSendWol: (item: MergedConnection) => void;
+  onProbeOne: (connId: string) => void;
+  onOpenNetworkDiag: (item: MergedConnection) => void;
+  onWakeAndWait: (item: MergedConnection) => void;
+  onCancelWake: (connId: string) => void;
   onNewConnection: () => void;
   onContextMenuConnection: (item: MergedConnection, x: number, y: number) => void;
   onSavePersonalNotes: (item: MergedConnection, notes: string) => Promise<void>;
@@ -78,6 +86,8 @@ interface MainWorkspaceAreaProps {
 export function MainWorkspaceArea({
   workspace,
   writableVaults,
+  probeStatuses,
+  wolWatches,
   density,
   clipboardClearSecs,
   personalVaultId,
@@ -115,6 +125,10 @@ export function MainWorkspaceArea({
   onCopyHost,
   onCopyPassword,
   onSendWol,
+  onProbeOne,
+  onOpenNetworkDiag,
+  onWakeAndWait,
+  onCancelWake,
   onNewConnection,
   onContextMenuConnection,
   onSavePersonalNotes,
@@ -205,6 +219,7 @@ export function MainWorkspaceArea({
               vaults={workspace.vaults}
               folders={workspace.folders}
               connections={workspace.connections}
+              probeStatuses={probeStatuses}
               recentEntries={workspace.recent_connections}
               selectedConnectionId={selectedConnectionId}
               selectedFolderId={selectedFolderId}
@@ -220,6 +235,16 @@ export function MainWorkspaceArea({
             />
             <ConnectionInspector
               item={selectedConnection}
+              probe={
+                selectedConnection
+                  ? probeStatuses.get(selectedConnection.connection.id)
+                  : undefined
+              }
+              wolWatch={
+                selectedConnection
+                  ? wolWatches.get(selectedConnection.connection.id)
+                  : undefined
+              }
               vault={workspace.vaults.find((v) => v.id === selectedConnection?.source_vault_id)}
               otherVaults={writableVaults.filter(
                 (v) => v.id !== selectedConnection?.source_vault_id,
@@ -229,6 +254,10 @@ export function MainWorkspaceArea({
               onClose={() => onSelectConnection(null)}
               onConnect={onLaunchConnection}
               onSendWol={onSendWol}
+              onProbeOne={onProbeOne}
+              onOpenNetworkDiag={onOpenNetworkDiag}
+              onWakeAndWait={onWakeAndWait}
+              onCancelWake={onCancelWake}
               onCopyHost={onCopyHost}
               onCopyPassword={onCopyPassword}
               onToggleFavorite={onToggleFavorite}

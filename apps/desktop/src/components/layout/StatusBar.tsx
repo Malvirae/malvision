@@ -1,9 +1,13 @@
-import { Lock, RefreshCw } from "lucide-react";
+import { Activity, Lock, RefreshCw } from "lucide-react";
 import type { UiDensity, VaultSummary } from "../../types/models";
 
 interface StatusBarProps {
   vaults: VaultSummary[];
   connectionCount: number;
+  onlineCount: number;
+  offlineCount: number;
+  isScanningProbes: boolean;
+  onRefreshProbes: () => void;
   density: UiDensity;
   lastSyncAt: Date;
   onRefreshSync: () => void;
@@ -12,6 +16,10 @@ interface StatusBarProps {
 export function StatusBar({
   vaults,
   connectionCount,
+  onlineCount,
+  offlineCount,
+  isScanningProbes,
+  onRefreshProbes,
   density,
   lastSyncAt,
   onRefreshSync,
@@ -34,6 +42,18 @@ export function StatusBar({
           </span>
         )}
         <span>{connectionCount} connexions</span>
+        <button
+          type="button"
+          onClick={onRefreshProbes}
+          title="Actualiser toutes les sondes UP/DOWN"
+          className="motion-fast inline-flex items-center gap-1.5 hover:text-[var(--text-primary)] cursor-pointer"
+        >
+          <Activity className={`w-3 h-3 ${isScanningProbes ? "animate-pulse text-amber-400" : "text-emerald-400"}`} />
+          <span>
+            <span className="text-emerald-400 font-mono-code">{onlineCount}</span> en ligne /{" "}
+            <span className="text-rose-400 font-mono-code">{offlineCount}</span> hors ligne
+          </span>
+        </button>
         <span className="hidden sm:inline">
           Mode {density === "comfortable" ? "Confort" : "Cockpit"}
         </span>

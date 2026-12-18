@@ -3,6 +3,7 @@ pub mod external;
 pub mod files;
 pub mod files_edit;
 pub mod files_transfer;
+pub mod net;
 pub mod rdp;
 pub mod rdp_events;
 pub mod rdp_native;

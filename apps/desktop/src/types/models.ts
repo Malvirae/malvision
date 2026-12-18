@@ -159,6 +159,9 @@ export interface UiSettings {
   rustdesk_path: string | null;
   allow_rustdesk_cli_password: boolean;
   rdp_default_keyboard_hook: "local" | "remote" | "fullscreen_only";
+  enable_status_probes: boolean;
+  status_probe_interval_secs: number;
+  status_probe_timeout_ms: number;
 }
 
 export interface VaultSummary {
@@ -304,3 +307,4 @@ export interface SshSessionSnapshot {
 }
 
 export * from "./sessions";
+export * from "./net";

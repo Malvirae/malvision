@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import type { ContextMenuState } from "../components/tree/ContextMenu";
-import type { MergedConnection, MergedFolder, VaultSummary } from "../types/models";
+import { extractDiagTarget } from "../lib/netApi";
+import type {
+  MergedConnection,
+  MergedFolder,
+  NetworkDiagTarget,
+  VaultSummary,
+} from "../types/models";
 
 export interface ConnectionModalState {
   open: boolean;
@@ -25,6 +31,7 @@ export function useAppOverlayState(selectedFolderId: string | null) {
   const [snippetsOpen, setSnippetsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [unlockTarget, setUnlockTarget] = useState<VaultSummary | null>(null);
+  const [diagTarget, setDiagTarget] = useState<NetworkDiagTarget | null>(null);
   const [exitPromptCount, setExitPromptCount] = useState<number | null>(null);
 
   const [connModalState, setConnModalState] = useState<ConnectionModalState>({
@@ -58,6 +65,7 @@ export function useAppOverlayState(selectedFolderId: string | null) {
     settingsOpen ||
     Boolean(contextMenu) ||
     Boolean(unlockTarget) ||
+    Boolean(diagTarget) ||
     connModalState.open ||
     folderModalState.open ||
     exitPromptCount !== null;
@@ -101,6 +109,17 @@ export function useAppOverlayState(selectedFolderId: string | null) {
     setPaletteOpen(false);
   }, []);
 
+  const openNetworkDiag = useCallback(
+    (item?: MergedConnection | null) => {
+      if (item) {
+        setDiagTarget(extractDiagTarget(item));
+      } else {
+        setDiagTarget({ host: "1.1.1.1", port: 443 });
+      }
+    },
+    [],
+  );
+
   return {
     contextMenu,
     setContextMenu,
@@ -116,6 +135,9 @@ export function useAppOverlayState(selectedFolderId: string | null) {
     setSettingsOpen,
     unlockTarget,
     setUnlockTarget,
+    diagTarget,
+    setDiagTarget,
+    openNetworkDiag,
     exitPromptCount,
     setExitPromptCount,
     connModalState,

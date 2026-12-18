@@ -20,6 +20,7 @@ tauri-build = { version = "2", features = [] }
 malvision-core.workspace = true
 malvision-crypto.workspace = true
 malvision-vault.workspace = true
+malvision-net.workspace = true
 malvision-protocols.workspace = true
 base64.workspace = true
 serde.workspace = true

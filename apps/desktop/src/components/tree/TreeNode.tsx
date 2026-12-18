@@ -1,8 +1,9 @@
 import { useState, type DragEvent } from "react";
 import { ChevronDown, ChevronRight, Folder, FolderOpen, Lock, Star } from "lucide-react";
 import type { FolderTreeNode } from "../../lib/tree";
-import type { MergedConnection, MergedFolder } from "../../types/models";
+import type { HostProbeResult, MergedConnection, MergedFolder } from "../../types/models";
 import { ProtocolBadge } from "../ui/Badge";
+import { StatusDot } from "../ui/StatusDot";
 
 export interface DragPayload {
   kind: "connection" | "folder";
@@ -13,6 +14,7 @@ interface TreeNodeProps {
   node: FolderTreeNode;
   depth: number;
   expandedIds: Set<string>;
+  probeStatuses: Map<string, HostProbeResult>;
   selectedConnectionId: string | null;
   selectedFolderId: string | null;
   onToggleExpand: (folderId: string) => void;
@@ -28,6 +30,7 @@ export function TreeNode({
   node,
   depth,
   expandedIds,
+  probeStatuses,
   selectedConnectionId,
   selectedFolderId,
   onToggleExpand,
@@ -129,6 +132,7 @@ export function TreeNode({
               node={child}
               depth={depth + 1}
               expandedIds={expandedIds}
+              probeStatuses={probeStatuses}
               selectedConnectionId={selectedConnectionId}
               selectedFolderId={selectedFolderId}
               onToggleExpand={onToggleExpand}
@@ -144,6 +148,7 @@ export function TreeNode({
             <ConnectionTreeRow
               key={conn.connection.id}
               item={conn}
+              probe={probeStatuses.get(conn.connection.id)}
               depth={depth + 1}
               selected={selectedConnectionId === conn.connection.id}
               onSelect={() => onSelectConnection(conn.connection.id)}
@@ -159,6 +164,7 @@ export function TreeNode({
 
 export function ConnectionTreeRow({
   item,
+  probe,
   depth,
   selected,
   onSelect,
@@ -166,6 +172,7 @@ export function ConnectionTreeRow({
   onContextMenu,
 }: {
   item: MergedConnection;
+  probe?: HostProbeResult;
   depth: number;
   selected: boolean;
   onSelect: () => void;
@@ -195,6 +202,7 @@ export function ConnectionTreeRow({
       }`}
     >
       <ProtocolBadge protocol={item.connection.protocol} compact />
+      <StatusDot probe={probe} />
       <span className="truncate flex-1">{item.connection.name}</span>
       {item.is_favorite && (
         <Star className="w-3 h-3 text-amber-400 fill-amber-400 shrink-0" />
