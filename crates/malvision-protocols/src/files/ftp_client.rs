@@ -106,9 +106,14 @@ impl FtpBackend {
                 _ => String::new(),
             };
             let r_pass = ctrl.send_secret_pass(&secret).await?;
+            if r_pass.code == 421 {
+                return Err(ProtocolError::ConnectionFailed(r_pass.summary()));
+            }
             if r_pass.code >= 400 {
                 return Err(ProtocolError::AuthFailed(r_pass.summary()));
             }
+        } else if r_user.code == 421 {
+            return Err(ProtocolError::ConnectionFailed(r_user.summary()));
         } else if r_user.code >= 400 {
             return Err(ProtocolError::AuthFailed(r_user.summary()));
         }
@@ -161,7 +166,7 @@ impl RemoteFileBackend for FtpBackend {
         if reply.code >= 400 {
             return Err(ProtocolError::FileTransfer(reply.summary()));
         }
-        Ok(parse_pwd_response(reply.first_line())
+        Ok(parse_pwd_response(reply.last_line())
             .map(|p| normalize_remote_path(&p))
             .unwrap_or_else(|| "/".to_string()))
     }

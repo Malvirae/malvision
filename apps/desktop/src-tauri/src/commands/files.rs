@@ -1,4 +1,5 @@
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use malvision_core::{Protocol, ProtocolConfig};
 use malvision_crypto::SecretString;
@@ -89,6 +90,19 @@ fn build_file_request(
     })
 }
 
+struct ConnectingGuard {
+    files: Arc<Mutex<crate::file_manager::FileSessionManager>>,
+    session_id: Uuid,
+}
+
+impl Drop for ConnectingGuard {
+    fn drop(&mut self) {
+        if let Ok(mut files) = self.files.lock() {
+            files.clear_connecting(self.session_id);
+        }
+    }
+}
+
 #[tauri::command]
 pub async fn files_connect(
     session_id: Uuid,
@@ -114,9 +128,20 @@ pub async fn files_connect(
     let endpoint = format!("{}:{}", req.host, req.port);
     let (cancel_tx, cancel_rx) = watch::channel(false);
 
-    {
+    let prev_backend = {
         let mut files = state.lock_files()?;
-        files.start_connecting(session_id, req.protocol, cancel_tx);
+        files
+            .try_begin_connecting(session_id, req.protocol, cancel_tx)
+            .map_err(|()| "Connexion déjà en cours pour cette session".to_string())?
+    };
+    let _connecting_guard = ConnectingGuard {
+        files: Arc::clone(&state.files),
+        session_id,
+    };
+
+    if let Some(prev) = prev_backend {
+        let _ = tokio::time::timeout(Duration::from_secs(2), prev.disconnect()).await;
+        drop(prev);
     }
 
     let detail = Some(format!("Connexion à {endpoint}…"));

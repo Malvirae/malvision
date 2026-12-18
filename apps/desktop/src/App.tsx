@@ -251,7 +251,7 @@ export function App() {
                 applyWorkspace(ws);
                 pushToast("Snippet SSH créé", "success", name);
               }}
-              onNotify={(title, tone, detail) => pushToast(title, tone, detail)}
+              onNotify={pushToast}
               onEditConnection={overlays.openEditConnection}
               onDuplicateConnection={(id) => void actions.handleDuplicateConnection(id)}
               onMoveToVault={(id, targetId) =>

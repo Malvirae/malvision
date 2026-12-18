@@ -4,10 +4,10 @@ pub type ProtocolResult<T> = Result<T, ProtocolError>;
 
 #[derive(Debug, Error)]
 pub enum ProtocolError {
-    #[error("connexion SSH échouée : {0}")]
+    #[error("échec de connexion : {0}")]
     ConnectionFailed(String),
 
-    #[error("authentification SSH refusée : {0}")]
+    #[error("authentification refusée : {0}")]
     AuthFailed(String),
 
     #[error("phrase secrète requise pour déchiffrer la clé privée SSH")]
@@ -22,7 +22,7 @@ pub enum ProtocolError {
     #[error("délai d'attente dépassé ({0})")]
     Timeout(String),
 
-    #[error("canal SSH fermé : {0}")]
+    #[error("connexion fermée : {0}")]
     ChannelClosed(String),
 
     #[error("clé privée SSH invalide : {0}")]
@@ -37,6 +37,6 @@ pub enum ProtocolError {
     #[error("erreur E/S réseau : {0}")]
     Io(#[from] std::io::Error),
 
-    #[error("session SSH annulée")]
+    #[error("opération annulée")]
     Cancelled,
 }

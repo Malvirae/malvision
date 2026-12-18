@@ -250,7 +250,7 @@ async fn query_size(guard: &mut FtpControlConn, path: &str) -> Option<u64> {
     let reply = guard.send_command(&format!("SIZE {path}")).await.ok()?;
     if reply.code == 213 {
         reply
-            .first_line()
+            .last_line()
             .get(4..)
             .and_then(|s| s.trim().parse::<u64>().ok())
     } else {

@@ -52,6 +52,10 @@ export const SshTerminalView = forwardRef<SshTerminalHandle, SshTerminalViewProp
     const fitRef = useRef<FitAddon | null>(null);
     const searchRef = useRef<SearchAddon | null>(null);
     const searchInputRef = useRef<HTMLInputElement>(null);
+    const onTunnelsChangeRef = useRef(onTunnelsChange);
+    onTunnelsChangeRef.current = onTunnelsChange;
+    const autoConnectAttemptedForRef = useRef<string | null>(null);
+    const inFlightConnectRef = useRef(false);
 
     const [hostKeyPrompt, setHostKeyPrompt] = useState<HostKeyPromptInfo | null>(null);
     const [status, setStatus] = useState<SessionStatus>("connecting");
@@ -94,6 +98,8 @@ export const SshTerminalView = forwardRef<SshTerminalHandle, SshTerminalViewProp
 
     const connectSession = useCallback(
       async (passphraseOverride: string | null = null) => {
+        if (inFlightConnectRef.current) return;
+        inFlightConnectRef.current = true;
         const term = termRef.current;
         const cols = Math.max(20, term?.cols ?? 80);
         const rows = Math.max(5, term?.rows ?? 24);
@@ -110,13 +116,15 @@ export const SshTerminalView = forwardRef<SshTerminalHandle, SshTerminalViewProp
           setStatusDetail(snap.last_error);
           setNeedsPassphrase(snap.needs_passphrase);
           setHostKeyPrompt(snap.pending_host_key);
-          onTunnelsChange(snap.tunnels);
+          onTunnelsChangeRef.current(snap.tunnels);
         } catch (err) {
           setStatus("error");
           setStatusDetail(String(err));
+        } finally {
+          inFlightConnectRef.current = false;
         }
       },
-      [onTunnelsChange, sessionId],
+      [sessionId],
     );
 
     useImperativeHandle(
@@ -270,7 +278,7 @@ export const SshTerminalView = forwardRef<SshTerminalHandle, SshTerminalViewProp
           setHostKeyPrompt(ev.payload);
         }),
         listen<TunnelStatusInfo[]>(`ssh:tunnels:${sessionId}`, (ev) => {
-          onTunnelsChange(ev.payload);
+          onTunnelsChangeRef.current(ev.payload);
         }),
         listen<SshStatusEvent>(`ssh:status:${sessionId}`, (ev) => {
           setStatus(ev.payload.status);
@@ -284,7 +292,10 @@ export const SshTerminalView = forwardRef<SshTerminalHandle, SshTerminalViewProp
           return;
         }
         unlistenRefs.push(...fns);
-        void connectSession(null);
+        if (autoConnectAttemptedForRef.current !== sessionId) {
+          autoConnectAttemptedForRef.current = sessionId;
+          void connectSession(null);
+        }
       });
 
       return () => {
@@ -300,7 +311,7 @@ export const SshTerminalView = forwardRef<SshTerminalHandle, SshTerminalViewProp
         fitRef.current = null;
         searchRef.current = null;
       };
-    }, [connectSession, onTunnelsChange, sendRawText, sessionId]);
+    }, [connectSession, sendRawText, sessionId]);
 
     const handleContextMenu = (e: React.MouseEvent) => {
       e.preventDefault();

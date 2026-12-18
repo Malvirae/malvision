@@ -20,6 +20,10 @@ export function useFileExplorerSession(
 ) {
   const remotePathRef = useRef("/");
   const localPathRef = useRef("");
+  const onNotifyRef = useRef(onNotify);
+  onNotifyRef.current = onNotify;
+  const autoConnectAttemptedForRef = useRef<string | null>(null);
+  const inFlightConnectRef = useRef(false);
 
   const [status, setStatus] = useState<SessionStatus>("connecting");
   const [statusDetail, setStatusDetail] = useState<string | null>("Connexion en cours…");
@@ -44,28 +48,25 @@ export function useFileExplorerSession(
 
   const notify = useCallback(
     (title: string, tone: "info" | "success" | "error", detail?: string) => {
-      onNotify?.(title, tone, detail);
+      onNotifyRef.current?.(title, tone, detail);
     },
-    [onNotify],
+    [],
   );
 
-  const loadLocalDir = useCallback(
-    async (path: string) => {
-      if (!path) return;
-      setLocalLoading(true);
-      try {
-        const items = await api.filesListLocal(path);
-        localPathRef.current = path;
-        setLocalPath(path);
-        setLocalEntries(items);
-      } catch (err) {
-        notify("Erreur dossier local", "error", String(err));
-      } finally {
-        setLocalLoading(false);
-      }
-    },
-    [notify],
-  );
+  const loadLocalDir = useCallback(async (path: string) => {
+    if (!path) return;
+    setLocalLoading(true);
+    try {
+      const items = await api.filesListLocal(path);
+      localPathRef.current = path;
+      setLocalPath(path);
+      setLocalEntries(items);
+    } catch (err) {
+      notify("Erreur dossier local", "error", String(err));
+    } finally {
+      setLocalLoading(false);
+    }
+  }, [notify]);
 
   const loadRemoteDir = useCallback(
     async (path: string) => {
@@ -86,6 +87,8 @@ export function useFileExplorerSession(
 
   const startConnection = useCallback(
     async (passphrase: string | null, password: string | null) => {
+      if (inFlightConnectRef.current) return;
+      inFlightConnectRef.current = true;
       setStatus("connecting");
       setStatusDetail("Connexion au serveur…");
       setHostKeyPrompt(null);
@@ -105,6 +108,8 @@ export function useFileExplorerSession(
       } catch (err) {
         setStatus("error");
         setStatusDetail(String(err));
+      } finally {
+        inFlightConnectRef.current = false;
       }
     },
     [loadLocalDir, loadRemoteDir, sessionId],
@@ -169,7 +174,13 @@ export function useFileExplorerSession(
           loadLocalDir(snap.initial_local_path),
           loadRemoteDir(snap.initial_remote_path),
         ]);
-      } else {
+      } else if (snap && (snap.status === "error" || snap.status === "disconnected")) {
+        setStatus(snap.status);
+        setStatusDetail(snap.last_error);
+        setNeedsPassphrase(snap.needs_passphrase);
+        setNeedsPassword(snap.needs_password);
+      } else if (autoConnectAttemptedForRef.current !== sessionId) {
+        autoConnectAttemptedForRef.current = sessionId;
         await startConnection(null, null);
       }
     })();
@@ -182,7 +193,8 @@ export function useFileExplorerSession(
       void uStatus.then((fn) => fn());
       void uExtEdit.then((fn) => fn());
     };
-  }, [loadLocalDir, loadRemoteDir, notify, sessionId, startConnection]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId]);
 
   useEffect(() => {
     if (isObscured) return;

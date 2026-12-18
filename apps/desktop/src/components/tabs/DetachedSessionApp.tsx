@@ -146,7 +146,7 @@ export function DetachedSessionApp({ sessionId }: DetachedSessionAppProps) {
           clipboardClearSecs={settings.clipboard_clear_secs}
           isObscured={false}
           isDetached
-          onNotify={(title, tone, detail) => pushToast(title, tone, detail)}
+          onNotify={pushToast}
           onCreateSshSnippet={async (name, command) => {
             const pv = workspace?.vaults.find((v) => v.is_personal)?.id;
             if (!pv) return;

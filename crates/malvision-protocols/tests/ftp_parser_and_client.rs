@@ -376,3 +376,172 @@ async fn ftp_loopback_crud_sha256_masking_and_cancel() {
     }
     assert!(saw_masked_pass);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn ftp_multiline_banner_opts_500_mlsd_fallback_and_auth_error() {
+    async fn spawn_compat_server(mode: &'static str) -> u16 {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).await.expect("bind");
+        let port = listener.local_addr().expect("addr").port();
+        tokio::spawn(async move {
+            let Ok((socket, _)) = listener.accept().await else {
+                return;
+            };
+            let (reader, mut writer) = socket.into_split();
+            let mut lines = BufReader::new(reader).lines();
+
+            if mode == "too_many" {
+                let _ = writer
+                    .write_all(b"421 Too many connections (20) from this IP\r\n")
+                    .await;
+                return;
+            }
+
+            let _ = writer
+                .write_all(b"220-Welcome to Malvision FTP\r\n Line 2 banner\r\n220 Ready\r\n")
+                .await;
+            let mut pending_data: Option<TcpListener> = None;
+
+            while let Ok(Some(line)) = lines.next_line().await {
+                let (cmd, _) = line.split_once(' ').unwrap_or((line.as_str(), ""));
+                match cmd.to_ascii_uppercase().as_str() {
+                    "USER" => {
+                        let _ = writer.write_all(b"331 Password required\r\n").await;
+                    }
+                    "PASS" => {
+                        if mode == "bad_auth" {
+                            let _ = writer.write_all(b"530 Login incorrect\r\n").await;
+                            break;
+                        }
+                        let _ = writer.write_all(b"230 Logged in\r\n").await;
+                    }
+                    "OPTS" => {
+                        let _ = writer.write_all(b"500 OPTS not understood\r\n").await;
+                    }
+                    "TYPE" => {
+                        let _ = writer.write_all(b"200 Binary mode\r\n").await;
+                    }
+                    "PWD" => {
+                        let _ = writer.write_all(b"257 \"/\" is current\r\n").await;
+                    }
+                    "CWD" => {
+                        let _ = writer.write_all(b"250 CWD ok\r\n").await;
+                    }
+                    "EPSV" => {
+                        let dl = TcpListener::bind(("127.0.0.1", 0)).await.expect("epsv");
+                        let dp = dl.local_addr().expect("dp").port();
+                        pending_data = Some(dl);
+                        let _ = writer
+                            .write_all(format!("229 Extended Passive (|||{dp}|)\r\n").as_bytes())
+                            .await;
+                    }
+                    "MLSD" => {
+                        pending_data.take();
+                        let _ = writer.write_all(b"502 MLSD not implemented\r\n").await;
+                    }
+                    "LIST" => {
+                        if let Some(dl) = pending_data.take() {
+                            let _ = writer.write_all(b"150 Opening LIST\r\n").await;
+                            if let Ok((mut ds, _)) = dl.accept().await {
+                                let _ = ds
+                                    .write_all(
+                                        b"-rw-r--r-- 1 ftp ftp 42 Jan 10 12:00 readme.txt\r\n",
+                                    )
+                                    .await;
+                                let _ = ds.shutdown().await;
+                            }
+                            let _ = writer.write_all(b"226 Done\r\n").await;
+                        }
+                    }
+                    "QUIT" => {
+                        let _ = writer.write_all(b"221 Bye\r\n").await;
+                        break;
+                    }
+                    _ => {
+                        let _ = writer.write_all(b"500 Unknown\r\n").await;
+                    }
+                }
+            }
+        });
+        port
+    }
+
+    // 1. Bannière multi-lignes + OPTS 500 ignoré + MLSD 502 fallback LIST.
+    let ok_port = spawn_compat_server("ok").await;
+    let (log_tx, _log_rx) = mpsc::unbounded_channel();
+    let backend = FtpBackend::connect(
+        &FileConnectRequest {
+            protocol: FileTransferProtocol::Ftp,
+            host: "127.0.0.1".into(),
+            port: ok_port,
+            username: "ftp".into(),
+            auth: FileAuth::Password(Some(SecretString::new("pass".into()))),
+            initial_remote_path: None,
+            passive_mode: true,
+            accept_invalid_certs: false,
+            timeout_secs: 5,
+            jump_host: None,
+            known_hosts_path: None,
+        },
+        log_tx,
+    )
+    .await
+    .expect("multiline banner + OPTS 500 must connect");
+    let entries = backend.list_dir("/").await.expect("fallback LIST works");
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].name, "readme.txt");
+    backend.disconnect().await.expect("disconnect");
+
+    // 2. Erreur 530 ne doit jamais contenir "SSH".
+    let bad_port = spawn_compat_server("bad_auth").await;
+    let (log_tx2, _log_rx2) = mpsc::unbounded_channel();
+    let err_auth = match FtpBackend::connect(
+        &FileConnectRequest {
+            protocol: FileTransferProtocol::Ftp,
+            host: "127.0.0.1".into(),
+            port: bad_port,
+            username: "ftp".into(),
+            auth: FileAuth::Password(Some(SecretString::new("wrong".into()))),
+            initial_remote_path: None,
+            passive_mode: true,
+            accept_invalid_certs: false,
+            timeout_secs: 5,
+            jump_host: None,
+            known_hosts_path: None,
+        },
+        log_tx2,
+    )
+    .await
+    {
+        Ok(_) => panic!("expected auth error"),
+        Err(e) => e,
+    };
+    assert!(matches!(err_auth, ProtocolError::AuthFailed(_)));
+    assert!(!err_auth.to_string().contains("SSH"));
+
+    // 3. Erreur 421 ne doit jamais contenir "SSH".
+    let limit_port = spawn_compat_server("too_many").await;
+    let (log_tx3, _log_rx3) = mpsc::unbounded_channel();
+    let err_limit = match FtpBackend::connect(
+        &FileConnectRequest {
+            protocol: FileTransferProtocol::Ftp,
+            host: "127.0.0.1".into(),
+            port: limit_port,
+            username: "ftp".into(),
+            auth: FileAuth::Password(None),
+            initial_remote_path: None,
+            passive_mode: true,
+            accept_invalid_certs: false,
+            timeout_secs: 5,
+            jump_host: None,
+            known_hosts_path: None,
+        },
+        log_tx3,
+    )
+    .await
+    {
+        Ok(_) => panic!("expected 421 error"),
+        Err(e) => e,
+    };
+    assert!(matches!(err_limit, ProtocolError::ConnectionFailed(_)));
+    assert!(!err_limit.to_string().contains("SSH"));
+}

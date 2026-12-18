@@ -1,4 +1,4 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -115,7 +115,7 @@ impl ActiveFileEntry {
         }
     }
 
-    fn stop_all_tasks(&mut self) {
+    fn stop_non_backend_tasks(&mut self) {
         if let Some(cancel) = self.cancel_tx.take() {
             let _ = cancel.send(true);
         }
@@ -134,34 +134,50 @@ impl ActiveFileEntry {
             flag.store(true, Ordering::Relaxed);
         }
         self.watcher_cancels.clear();
-        let backend = self.backend.take();
-        if let Some(b) = backend {
+        let _ = std::fs::remove_dir_all(&self.temp_edit_dir);
+    }
+
+    fn stop_all_tasks(&mut self) {
+        self.stop_non_backend_tasks();
+        if let Some(b) = self.backend.take() {
             tauri::async_runtime::spawn(async move {
                 let _ = b.disconnect().await;
             });
         }
-        let _ = std::fs::remove_dir_all(&self.temp_edit_dir);
     }
 }
 
 #[derive(Default)]
 pub struct FileSessionManager {
     entries: HashMap<Uuid, ActiveFileEntry>,
+    connecting_sessions: HashSet<Uuid>,
 }
 
 impl FileSessionManager {
-    pub fn start_connecting(
+    pub fn try_begin_connecting(
         &mut self,
         session_id: Uuid,
         protocol: FileTransferProtocol,
         cancel_tx: watch::Sender<bool>,
-    ) {
-        if let Some(mut prev) = self.entries.remove(&session_id) {
-            prev.stop_all_tasks();
+    ) -> Result<Option<Arc<dyn RemoteFileBackend>>, ()> {
+        if self.connecting_sessions.contains(&session_id) {
+            return Err(());
         }
+        self.connecting_sessions.insert(session_id);
+        let prev_backend = if let Some(mut prev) = self.entries.remove(&session_id) {
+            prev.stop_non_backend_tasks();
+            prev.backend.take()
+        } else {
+            None
+        };
         let mut entry = ActiveFileEntry::new(session_id, protocol);
         entry.cancel_tx = Some(cancel_tx);
         self.entries.insert(session_id, entry);
+        Ok(prev_backend)
+    }
+
+    pub fn clear_connecting(&mut self, session_id: Uuid) {
+        self.connecting_sessions.remove(&session_id);
     }
 
     pub fn set_connected(
@@ -171,6 +187,7 @@ impl FileSessionManager {
         initial_remote_path: String,
         is_encrypted: bool,
     ) -> Option<FileConnectResultDto> {
+        self.connecting_sessions.remove(&session_id);
         let entry = self.entries.get_mut(&session_id)?;
         entry.backend = Some(backend);
         entry.status = SessionStatus::Connected;
@@ -195,6 +212,7 @@ impl FileSessionManager {
         needs_passphrase: bool,
         needs_password: bool,
     ) {
+        self.connecting_sessions.remove(&session_id);
         if let Some(entry) = self.entries.get_mut(&session_id) {
             entry.backend = None;
             entry.status = SessionStatus::Error;
@@ -290,12 +308,14 @@ impl FileSessionManager {
     }
 
     pub fn disconnect_session(&mut self, session_id: Uuid) {
+        self.connecting_sessions.remove(&session_id);
         if let Some(mut entry) = self.entries.remove(&session_id) {
             entry.stop_all_tasks();
         }
     }
 
     pub fn disconnect_all(&mut self) {
+        self.connecting_sessions.clear();
         let keys: Vec<Uuid> = self.entries.keys().copied().collect();
         for id in keys {
             self.disconnect_session(id);

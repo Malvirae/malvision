@@ -17,8 +17,8 @@ pub struct FtpReply {
 }
 
 impl FtpReply {
-    pub fn first_line(&self) -> &str {
-        self.lines.first().map(String::as_str).unwrap_or_default()
+    pub fn last_line(&self) -> &str {
+        self.lines.last().map(String::as_str).unwrap_or_default()
     }
 
     pub fn summary(&self) -> String {
@@ -69,9 +69,10 @@ impl FtpControlConn {
 
         if first.len() >= 4 && first.as_bytes()[3] == b'-' {
             let prefix = format!("{code:03} ");
+            let exact = format!("{code:03}");
             loop {
                 let next = self.read_line().await?;
-                let done = next.starts_with(&prefix);
+                let done = next.starts_with(&prefix) || next == exact;
                 lines.push(next);
                 if done {
                     break;
@@ -153,16 +154,17 @@ impl FtpControlConn {
     ) -> ProtocolResult<FtpStream> {
         if passive {
             let (addr, port) = self.negotiate_passive().await?;
-            let reply = self.send_command(transfer_cmd).await?;
-            if reply.code >= 400 {
-                return Err(ProtocolError::FileTransfer(reply.summary()));
-            }
             let tcp = tokio::time::timeout(self.timeout, TcpStream::connect((addr.as_str(), port)))
                 .await
                 .map_err(|_| {
                     ProtocolError::Timeout(format!("données FTP {addr}:{port} injoignables"))
                 })?
                 .map_err(ProtocolError::Io)?;
+            let reply = self.send_command(transfer_cmd).await?;
+            if reply.code >= 400 {
+                drop(tcp);
+                return Err(ProtocolError::FileTransfer(reply.summary()));
+            }
             let mut stream = FtpStream::Plain(tcp);
             if self.protect_data
                 && let Some(connector) = self.tls_connector.as_ref()
@@ -218,7 +220,7 @@ impl FtpControlConn {
     async fn negotiate_passive(&mut self) -> ProtocolResult<(String, u16)> {
         if let Ok(r_epsv) = self.send_command("EPSV").await
             && r_epsv.code == 229
-            && let Some(port) = parse_epsv_response(r_epsv.first_line())
+            && let Some(port) = parse_epsv_response(r_epsv.last_line())
         {
             return Ok((self.host.clone(), port));
         }
@@ -230,8 +232,8 @@ impl FtpControlConn {
                 r_pasv.summary()
             )));
         }
-        let (ip, port) = parse_pasv_response(r_pasv.first_line()).ok_or_else(|| {
-            ProtocolError::FileTransfer(format!("réponse PASV illisible : {}", r_pasv.first_line()))
+        let (ip, port) = parse_pasv_response(r_pasv.last_line()).ok_or_else(|| {
+            ProtocolError::FileTransfer(format!("réponse PASV illisible : {}", r_pasv.last_line()))
         })?;
         // Repli sur l'hôte de contrôle si le serveur derrière un NAT renvoie une IP privée/locale.
         let target_ip = if ip.starts_with("10.")
