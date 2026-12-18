@@ -1,5 +1,6 @@
 import { Plus, Trash2 } from "lucide-react";
 import { pickPrivateKeyFile } from "../../lib/api";
+import { parseWebTargetUrl } from "../../lib/connectionForm";
 import type {
   Credential,
   KeyboardHookMode,
@@ -55,13 +56,19 @@ export function ProtocolFields({
             />
             Résolution dynamique
           </label>
-          <label className="flex items-center gap-2 cursor-pointer">
+          <label className="flex items-start gap-2 cursor-pointer">
             <input
               type="checkbox"
+              className="mt-0.5 shrink-0"
               checked={config.multi_monitor}
               onChange={(e) => onChange({ ...config, multi_monitor: e.target.checked })}
             />
-            Multi-écrans
+            <span>
+              Multi-écrans{" "}
+              <span className="text-[10px] text-[var(--text-muted)]">
+                (plein écran natif sur tous les écrans)
+              </span>
+            </span>
           </label>
           <label className="flex items-center gap-2 cursor-pointer">
             <input
@@ -318,15 +325,23 @@ export function ProtocolFields({
   }
 
   if (config.type === "web") {
+    const parsedWeb = parseWebTargetUrl(config.url);
     return (
       <div className="flex flex-col gap-3 rounded-lg bg-[var(--bg-input)] border border-[var(--border-subtle)] p-3">
-        <Input
-          label="URL cible"
-          mono
-          value={config.url}
-          onChange={(e) => onChange({ ...config, url: e.target.value })}
-          placeholder="https://proxmox.exemple.local:8006"
-        />
+        <div className="flex flex-col gap-1">
+          <Input
+            label="URL cible"
+            mono
+            value={config.url}
+            onChange={(e) => onChange({ ...config, url: e.target.value })}
+            placeholder="https://192.168.1.249 ou https://proxmox.lan:8006"
+          />
+          <p className="text-[11px] font-mono-code text-[var(--text-muted)]">
+            {parsedWeb
+              ? `Hôte détecté : ${parsedWeb.host} · Port ${parsedWeb.port}`
+              : "Préfixe https:// ajouté automatiquement si absent"}
+          </p>
+        </div>
         <div className="flex items-center gap-4 text-xs">
           <label className="flex items-center gap-2 cursor-pointer">
             <input
@@ -357,7 +372,7 @@ export function ProtocolFields({
     <div className="flex flex-col gap-3 rounded-lg bg-[var(--bg-input)] border border-[var(--border-subtle)] p-3">
       <div className="grid grid-cols-2 gap-2.5">
         <Input
-          label="ID distant AnyDesk / RustDesk"
+          label={protocol === "anydesk" ? "ID distant AnyDesk" : "ID distant RustDesk"}
           mono
           value={config.remote_id}
           onChange={(e) => onChange({ ...config, remote_id: e.target.value })}

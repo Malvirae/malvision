@@ -20,8 +20,8 @@ pub use models::{
     VaultProtection, WebConfig,
 };
 pub use validation::{
-    format_mac_address, parse_mac_address, sanitize_remote_id, validate_host,
-    validate_non_empty_name, validate_port, validate_web_url,
+    format_mac_address, normalize_and_parse_web_url, parse_mac_address, sanitize_remote_id,
+    validate_host, validate_non_empty_name, validate_port, validate_web_url,
 };
 pub use wol::{
     DEFAULT_WOL_PORT, MAGIC_PACKET_LEN, WolConfig, build_magic_packet, send_magic_packet,

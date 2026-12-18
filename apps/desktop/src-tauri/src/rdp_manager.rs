@@ -261,10 +261,62 @@ pub fn sync_host_bounds_on_main(
 ) -> Result<Option<(u32, u32)>, String> {
     with_main_host_mut(session_id, |host| {
         if let Some(hwnd) = new_parent_hwnd {
-            let _ = host.reparent(hwnd, bounds, visible);
-            None
+            host.reparent(hwnd, bounds, visible)
+                .map_err(|e| e.to_string())?;
+            Ok(None)
         } else {
-            host.set_bounds(bounds, visible)
+            Ok(host.set_bounds(bounds, visible))
         }
-    })
+    })?
+}
+
+/// Transfère un hôte ActiveX RDP actif vers une autre fenêtre Tauri sans déconnecter la session.
+pub async fn reparent_rdp_session(
+    app: &AppHandle,
+    session_id: Uuid,
+    target_window_label: &str,
+    visible: bool,
+) -> Result<(), String> {
+    let exists = {
+        let state = app.state::<crate::state::AppState>();
+        let mut reg = state.lock_rdp()?;
+        if reg.snapshot(session_id).is_some() {
+            reg.set_window_label(session_id, target_window_label.to_string());
+            true
+        } else {
+            false
+        }
+    };
+    if !exists {
+        return Ok(());
+    }
+
+    #[cfg(windows)]
+    {
+        let app_clone = app.clone();
+        let target_label = target_window_label.to_string();
+        run_on_main_async(app, move || {
+            let new_hwnd = resolve_parent_hwnd_raw(&app_clone, &target_label)?;
+            with_main_hosts_mut(|map| {
+                if let Some(host) = map.get_mut(&session_id) {
+                    let _ = host.reparent(
+                        new_hwnd,
+                        RdpHostBounds {
+                            x: 0,
+                            y: 0,
+                            width: 100,
+                            height: 100,
+                        },
+                        visible,
+                    );
+                }
+            });
+            Ok(())
+        })
+        .await?;
+    }
+    #[cfg(not(windows))]
+    let _ = (target_window_label, visible);
+
+    Ok(())
 }

@@ -84,9 +84,15 @@ pub async fn web_open(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<WebSessionSnapshotDto, String> {
-    if let Some(entry) = state.lock_web()?.get(session_id)
-        && app.get_webview(&entry.webview_label).is_some()
-    {
+    if let Some(mut entry) = state.lock_web()?.get(session_id) {
+        if entry.window_label == window_label && app.get_webview(&entry.webview_label).is_some() {
+            return Ok(entry.snapshot());
+        }
+        entry.window_label = window_label.clone();
+        build_child_webview(&app, session_id, &entry, bounds, visible)?;
+        state
+            .lock_web()?
+            .update_window_label(session_id, window_label);
         return Ok(entry.snapshot());
     }
 
@@ -164,6 +170,17 @@ pub async fn web_sync_bounds(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<(), String> {
+    let owner_label = state
+        .lock_sessions()?
+        .get(session_id)
+        .map(|s| s.window_label.clone());
+    if owner_label.as_deref() != Some(window_label.as_str()) {
+        return Ok(());
+    }
+    if visible && (bounds.width < 50.0 || bounds.height < 50.0) {
+        return Ok(());
+    }
+
     let Some(mut entry) = state.lock_web()?.get(session_id) else {
         return Ok(());
     };
@@ -191,6 +208,8 @@ pub async fn web_sync_bounds(
         } else {
             let _ = wv.hide();
         }
+    } else if visible {
+        build_child_webview(&app, session_id, &entry, bounds, true)?;
     }
     Ok(())
 }

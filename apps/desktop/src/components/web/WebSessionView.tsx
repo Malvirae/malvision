@@ -36,16 +36,18 @@ export function WebSessionView({
   const onNotifyRef = useRef(onNotify);
   onNotifyRef.current = onNotify;
   const openAttemptedForRef = useRef<string | null>(null);
+  const pendingOpenRef = useRef(false);
   const rafRef = useRef<number | null>(null);
 
   const [urlInput, setUrlInput] = useState(initialUrl);
   const [opened, setOpened] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const measureLogicalBounds = useCallback((): WebBounds => {
+  const measureLogicalBounds = useCallback((): WebBounds | null => {
     const el = surfaceRef.current;
-    if (!el) return { x: 0, y: 80, width: 800, height: 600 };
+    if (!el) return null;
     const rect = el.getBoundingClientRect();
+    if (rect.width < 50 || rect.height < 50) return null;
     return {
       x: Math.round(rect.left),
       y: Math.round(rect.top),
@@ -60,13 +62,31 @@ export function WebSessionView({
       rafRef.current = requestAnimationFrame(() => {
         rafRef.current = null;
         const b = measureLogicalBounds();
-        void api
-          .webSyncBounds(sessionId, windowLabel, b, visible && b.width > 0 && b.height > 0)
-          .catch(() => {});
+        if (!b) return;
+        void api.webSyncBounds(sessionId, windowLabel, b, visible).catch(() => {});
       });
     },
     [measureLogicalBounds, sessionId, windowLabel],
   );
+
+  const openWeb = useCallback(async () => {
+    const bounds = measureLogicalBounds();
+    if (!bounds) {
+      pendingOpenRef.current = true;
+      return;
+    }
+    pendingOpenRef.current = false;
+    try {
+      const created = await api.webOpen(sessionId, windowLabel, bounds, !isObscured);
+      setUrlInput(created.current_url);
+      setOpened(true);
+      setErrorMsg(null);
+      syncBounds(!isObscured);
+    } catch (err) {
+      setErrorMsg(String(err));
+      onNotifyRef.current?.("Impossible d'ouvrir la page Web", "error", String(err));
+    }
+  }, [isObscured, measureLogicalBounds, sessionId, syncBounds, windowLabel]);
 
   useEffect(() => {
     let mounted = true;
@@ -83,22 +103,7 @@ export function WebSessionView({
         syncBounds(!isObscured);
       } else if (openAttemptedForRef.current !== sessionId) {
         openAttemptedForRef.current = sessionId;
-        try {
-          const created = await api.webOpen(
-            sessionId,
-            windowLabel,
-            measureLogicalBounds(),
-            !isObscured,
-          );
-          if (!mounted) return;
-          setUrlInput(created.current_url);
-          setOpened(true);
-          setErrorMsg(null);
-        } catch (err) {
-          if (!mounted) return;
-          setErrorMsg(String(err));
-          onNotifyRef.current?.("Impossible d'ouvrir la page Web", "error", String(err));
-        }
+        await openWeb();
       }
     })();
 
@@ -106,9 +111,10 @@ export function WebSessionView({
       mounted = false;
       void uNav.then((fn) => fn());
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
-      void api
-        .webSyncBounds(sessionId, windowLabel, measureLogicalBounds(), false)
-        .catch(() => {});
+      const lastBounds = measureLogicalBounds();
+      if (lastBounds) {
+        void api.webSyncBounds(sessionId, windowLabel, lastBounds, false).catch(() => {});
+      }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId]);
@@ -121,8 +127,16 @@ export function WebSessionView({
 
   useEffect(() => {
     const el = surfaceRef.current;
-    if (!el || !opened) return;
-    const trigger = () => syncBounds(!isObscured);
+    if (!el) return;
+    const trigger = () => {
+      if (pendingOpenRef.current && measureLogicalBounds()) {
+        void openWeb();
+        return;
+      }
+      if (opened) {
+        syncBounds(!isObscured);
+      }
+    };
     const ro = new ResizeObserver(trigger);
     ro.observe(el);
     window.addEventListener("resize", trigger);
@@ -130,7 +144,7 @@ export function WebSessionView({
       ro.disconnect();
       window.removeEventListener("resize", trigger);
     };
-  }, [isObscured, opened, syncBounds]);
+  }, [isObscured, measureLogicalBounds, openWeb, opened, syncBounds]);
 
   const navigate = async () => {
     try {

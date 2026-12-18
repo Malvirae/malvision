@@ -207,6 +207,49 @@ pub fn validate_web_url(raw: &str) -> CoreResult<String> {
     Ok(trimmed.to_string())
 }
 
+/// Normalise une URL cible (`https://` ajouté par défaut si absent) et extrait `(url, host, port)`.
+pub fn normalize_and_parse_web_url(raw: &str) -> CoreResult<(String, String, u16)> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err(CoreError::InvalidUrl {
+            url: raw.to_string(),
+            reason: "l'URL ne peut pas être vide".to_string(),
+        });
+    }
+
+    let has_non_port_scheme = trimmed.split_once(':').is_some_and(|(prefix, suffix)| {
+        !prefix.is_empty()
+            && prefix.bytes().all(|b| b.is_ascii_alphabetic())
+            && !suffix.chars().next().is_some_and(|c| c.is_ascii_digit())
+    });
+
+    let candidate = if trimmed.starts_with("https://")
+        || trimmed.starts_with("http://")
+        || trimmed.contains("://")
+        || has_non_port_scheme
+    {
+        trimmed.to_string()
+    } else {
+        format!("https://{trimmed}")
+    };
+
+    let valid_url = validate_web_url(&candidate)?;
+    let rest = valid_url
+        .strip_prefix("https://")
+        .or_else(|| valid_url.strip_prefix("http://"))
+        .unwrap_or(&valid_url);
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host_port = authority.rsplit('@').next().unwrap_or("");
+    let (host_raw, port_opt) = split_url_authority(&valid_url, host_port)?;
+    let host = validate_host(host_raw)?;
+    let port = port_opt.unwrap_or(if valid_url.starts_with("http://") {
+        80
+    } else {
+        443
+    });
+    Ok((valid_url, host, port))
+}
+
 fn split_url_authority<'a>(
     raw_url: &str,
     authority: &'a str,

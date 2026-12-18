@@ -3,8 +3,8 @@ use std::time::Duration;
 
 use malvision_core::{
     CoreError, DEFAULT_WOL_PORT, MAGIC_PACKET_LEN, WolConfig, build_magic_packet,
-    format_mac_address, parse_mac_address, sanitize_remote_id, send_magic_packet, validate_host,
-    validate_non_empty_name, validate_port, validate_web_url,
+    format_mac_address, normalize_and_parse_web_url, parse_mac_address, sanitize_remote_id,
+    send_magic_packet, validate_host, validate_non_empty_name, validate_port, validate_web_url,
 };
 
 #[test]
@@ -170,4 +170,66 @@ fn mac_parsing_formats_and_magic_packet_udp_roundtrip() {
     let (n, _) = sock.recv_from(&mut buf).expect("receive magic packet");
     assert_eq!(n, MAGIC_PACKET_LEN);
     assert_eq!(&buf[..MAGIC_PACKET_LEN], &pkt);
+}
+
+#[test]
+fn web_url_normalization_and_host_port_extraction() {
+    assert_eq!(
+        normalize_and_parse_web_url("https://192.168.1.249").unwrap(),
+        (
+            "https://192.168.1.249".to_string(),
+            "192.168.1.249".to_string(),
+            443
+        )
+    );
+    assert_eq!(
+        normalize_and_parse_web_url("http://192.168.1.1").unwrap(),
+        (
+            "http://192.168.1.1".to_string(),
+            "192.168.1.1".to_string(),
+            80
+        )
+    );
+    assert_eq!(
+        normalize_and_parse_web_url("https://192.168.1.249:8006/pve").unwrap(),
+        (
+            "https://192.168.1.249:8006/pve".to_string(),
+            "192.168.1.249".to_string(),
+            8006
+        )
+    );
+    assert_eq!(
+        normalize_and_parse_web_url("192.168.1.249").unwrap(),
+        (
+            "https://192.168.1.249".to_string(),
+            "192.168.1.249".to_string(),
+            443
+        )
+    );
+    assert_eq!(
+        normalize_and_parse_web_url("proxmox.lan:8006").unwrap(),
+        (
+            "https://proxmox.lan:8006".to_string(),
+            "proxmox.lan".to_string(),
+            8006
+        )
+    );
+    assert_eq!(
+        normalize_and_parse_web_url("http://[::1]:8080/ui").unwrap(),
+        ("http://[::1]:8080/ui".to_string(), "::1".to_string(), 8080)
+    );
+
+    for bad in [
+        "",
+        "   ",
+        "https://",
+        "javascript:alert(1)",
+        "ftp://example.com",
+        "file:///C:/Windows/win.ini",
+    ] {
+        assert!(
+            normalize_and_parse_web_url(bad).is_err(),
+            "url '{bad}' should fail"
+        );
+    }
 }

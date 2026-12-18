@@ -1,6 +1,7 @@
 use chrono::Utc;
 use malvision_core::{
-    Connection, ConnectionId, Folder, FolderId, OverrideTarget, PersonalOverride,
+    Connection, ConnectionId, Folder, FolderId, OverrideTarget, PersonalOverride, Protocol,
+    ProtocolConfig, normalize_and_parse_web_url,
 };
 use malvision_crypto::SecretString;
 use malvision_vault::SecretUpdate;
@@ -94,11 +95,51 @@ pub fn delete_folder(
     build_workspace_snapshot(&mgr)
 }
 
+fn normalize_connection_fields(
+    protocol: Protocol,
+    host: &mut String,
+    port: &mut Option<u16>,
+    config: &mut ProtocolConfig,
+) -> Result<(), String> {
+    if protocol == Protocol::Web
+        && let ProtocolConfig::Web(web) = config
+    {
+        let target = if web.url.trim().is_empty() {
+            host.trim().to_string()
+        } else {
+            web.url.trim().to_string()
+        };
+        let (norm_url, parsed_host, parsed_port) =
+            normalize_and_parse_web_url(&target).map_err(|e| e.to_string())?;
+        web.url = norm_url;
+        *host = parsed_host;
+        *port = Some(parsed_port);
+    } else if matches!(protocol, Protocol::AnyDesk | Protocol::RustDesk)
+        && let ProtocolConfig::ExternalApp(ext) = config
+    {
+        let remote_id = if ext.remote_id.trim().is_empty() {
+            host.trim().to_string()
+        } else {
+            ext.remote_id.trim().to_string()
+        };
+        ext.remote_id = remote_id.clone();
+        *host = remote_id;
+        *port = None;
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub fn create_connection(
-    req: CreateConnectionRequest,
+    mut req: CreateConnectionRequest,
     state: State<'_, AppState>,
 ) -> Result<WorkspaceSnapshotDto, String> {
+    normalize_connection_fields(
+        req.protocol,
+        &mut req.host,
+        &mut req.port,
+        &mut req.protocol_config,
+    )?;
     let mut mgr = state.lock_manager()?;
     let now = Utc::now();
     let inline = req
@@ -132,9 +173,15 @@ pub fn create_connection(
 
 #[tauri::command]
 pub fn update_connection(
-    req: UpdateConnectionRequest,
+    mut req: UpdateConnectionRequest,
     state: State<'_, AppState>,
 ) -> Result<WorkspaceSnapshotDto, String> {
+    normalize_connection_fields(
+        req.protocol,
+        &mut req.host,
+        &mut req.port,
+        &mut req.protocol_config,
+    )?;
     let mut mgr = state.lock_manager()?;
     let vault_id = mgr
         .find_connection_vault(req.id)

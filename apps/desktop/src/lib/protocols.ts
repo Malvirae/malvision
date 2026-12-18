@@ -118,7 +118,7 @@ export function createDefaultProtocolConfig(protocol: Protocol): ProtocolConfig 
     case "web":
       return {
         type: "web",
-        url: "https://",
+        url: "",
         ignore_cert_errors: false,
         isolated_session: true,
         custom_user_agent: null,

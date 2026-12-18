@@ -8,8 +8,7 @@ use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder
 use uuid::Uuid;
 
 use crate::dto::{WorkspaceSnapshotDto, build_workspace_snapshot};
-use crate::rdp_manager::destroy_all_rdp_sessions;
-use crate::rdp_manager::destroy_rdp_session;
+use crate::rdp_manager::{destroy_all_rdp_sessions, destroy_rdp_session, reparent_rdp_session};
 use crate::sessions::{SessionStatus, SessionTabDto};
 use crate::state::{AppState, UiThemeMode};
 use crate::tray::show_main_window;
@@ -235,6 +234,10 @@ pub async fn detach_session_to_window(
         (updated, list)
     };
 
+    if existing.protocol == Protocol::Rdp {
+        let _ = reparent_rdp_session(&app, session_id, &label, false).await;
+    }
+
     emit_sessions_changed(&app, &all_sessions);
     Ok(updated)
 }
@@ -245,18 +248,22 @@ pub async fn reattach_session_to_main(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<SessionTabDto, String> {
-    let (old_label, updated, all_sessions) = {
+    let (old_label, protocol, updated, all_sessions) = {
         let mut reg = state.lock_sessions()?;
-        let old_label = reg
+        let (old_label, protocol) = reg
             .get(session_id)
-            .map(|s| s.window_label.clone())
+            .map(|s| (s.window_label.clone(), s.protocol))
             .ok_or_else(|| "Session introuvable".to_string())?;
         let updated = reg
             .set_window_label(session_id, "main")
             .ok_or_else(|| "Session introuvable".to_string())?;
         let list = reg.list_sessions();
-        (old_label, updated, list)
+        (old_label, protocol, updated, list)
     };
+
+    if protocol == Protocol::Rdp {
+        let _ = reparent_rdp_session(&app, session_id, "main", false).await;
+    }
 
     show_main_window(&app);
     emit_sessions_changed(&app, &all_sessions);

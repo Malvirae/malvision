@@ -34,6 +34,9 @@ pub(crate) async fn handle_rdp_host_event(
             if let Ok(mut reg) = state.lock_rdp() {
                 reg.update_status(session_id, SessionStatus::Connected, None, None);
             }
+            let _ = app.run_on_main_thread(move || {
+                let _ = with_main_host_mut(session_id, |h| h.restore_embedded_view());
+            });
             let detail = Some(format!("RDP actif · {endpoint}"));
             update_session_status(app, session_id, SessionStatus::Connected, detail.clone());
             emit_rdp_status(
@@ -64,6 +67,11 @@ pub(crate) async fn handle_rdp_host_event(
         RdpHostEvent::FullscreenChanged(fs) => {
             if let Ok(mut reg) = state.lock_rdp() {
                 reg.set_fullscreen(session_id, fs);
+            }
+            if !fs {
+                let _ = app.run_on_main_thread(move || {
+                    let _ = with_main_host_mut(session_id, |h| h.restore_embedded_view());
+                });
             }
             let detail = state
                 .lock_rdp()

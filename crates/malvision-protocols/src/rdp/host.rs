@@ -8,9 +8,8 @@ use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress, Lo
 use windows::Win32::System::Ole::{IOleObject, OLEIVERB_UIACTIVATE};
 use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DestroyWindow, GW_CHILD, GetClientRect, GetWindow, HWND_TOP, SW_HIDE, SW_SHOW,
-    SWP_NOACTIVATE, SetParent, SetWindowPos, ShowWindow, WINDOW_EX_STYLE, WS_CHILD,
-    WS_CLIPCHILDREN, WS_CLIPSIBLINGS,
+    CreateWindowExW, DestroyWindow, GW_CHILD, GetClientRect, GetWindow, SetParent, WINDOW_EX_STYLE,
+    WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_VISIBLE,
 };
 use windows_core::{HRESULT, IUnknown, Interface, PCWSTR, s, w};
 
@@ -20,6 +19,9 @@ use crate::rdp::events::{DIID_IMS_TSC_AX_EVENTS, RdpEventSink};
 use crate::rdp::vtable::{
     IID_IMS_RDP_CLIENT_9, IID_IMS_RDP_CLIENT_NON_SCRIPTABLE_3, apply_rdp_configuration, put_hwnd,
     put_i32, query_interface, vtable_entry,
+};
+use crate::rdp::win32_layer::{
+    ensure_parent_clipping, hide_rdp_hwnd, is_valid_hwnd, position_and_show_rdp_hwnd,
 };
 
 type AtlAxWinInitFn = unsafe extern "system" fn() -> i32;
@@ -65,8 +67,8 @@ fn ensure_atl_initialized() -> ProtocolResult<AtlProcs> {
 }
 
 pub struct RdpNativeHost {
-    parent_hwnd: HWND,
-    ax_hwnd: HWND,
+    pub(crate) parent_hwnd: HWND,
+    pub(crate) ax_hwnd: HWND,
     pub(crate) rdp_client: IUnknown,
     connection_point: Option<IConnectionPoint>,
     advise_cookie: u32,
@@ -74,6 +76,8 @@ pub struct RdpNativeHost {
     dynamic_resolution: bool,
     custom_resolution: Option<(u32, u32)>,
     last_display_size: Option<(u32, u32)>,
+    last_bounds: RdpHostBounds,
+    last_visible: bool,
 }
 
 impl RdpNativeHost {
@@ -86,6 +90,7 @@ impl RdpNativeHost {
         let parent_hwnd = HWND(parent_hwnd_raw as *mut c_void);
 
         unsafe {
+            ensure_parent_clipping(parent_hwnd);
             let hinstance = GetModuleHandleW(None)
                 .map_err(|e| ProtocolError::Rdp(format!("GetModuleHandleW : {e}")))?;
 
@@ -97,7 +102,7 @@ impl RdpNativeHost {
                     WINDOW_EX_STYLE(0),
                     w!("AtlAxWin"),
                     progid,
-                    WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS,
+                    WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS,
                     bounds.x,
                     bounds.y,
                     bounds.width.max(100),
@@ -139,6 +144,8 @@ impl RdpNativeHost {
                 .Advise(&sink_unk)
                 .map_err(|e| ProtocolError::Rdp(format!("IConnectionPoint::Advise : {e}")))?;
 
+            position_and_show_rdp_hwnd(parent_hwnd, created_hwnd, bounds, true);
+
             Ok(Self {
                 parent_hwnd,
                 ax_hwnd: created_hwnd,
@@ -149,7 +156,19 @@ impl RdpNativeHost {
                 dynamic_resolution: true,
                 custom_resolution: None,
                 last_display_size: None,
+                last_bounds: bounds,
+                last_visible: true,
             })
+        }
+    }
+
+    pub fn apply_configuration(&mut self, config: &RdpSessionConfig) -> ProtocolResult<()> {
+        self.dynamic_resolution = config.dynamic_resolution;
+        self.custom_resolution = config.custom_resolution;
+        self.last_display_size = None;
+        unsafe {
+            apply_rdp_configuration(&self.rdp_client, self.parent_hwnd, config)
+                .map_err(ProtocolError::Rdp)
         }
     }
 
@@ -157,14 +176,9 @@ impl RdpNativeHost {
         if self.is_active() {
             return Err(ProtocolError::Rdp("Session RDP déjà active".into()));
         }
-        self.dynamic_resolution = config.dynamic_resolution;
-        self.custom_resolution = config.custom_resolution;
-        self.last_display_size = None;
+        self.apply_configuration(config)?;
 
         unsafe {
-            apply_rdp_configuration(&self.rdp_client, self.parent_hwnd, config)
-                .map_err(ProtocolError::Rdp)?;
-
             type ConnectFn = unsafe extern "system" fn(*mut c_void) -> HRESULT;
             let connect_fn: ConnectFn = std::mem::transmute(vtable_entry(&self.rdp_client, 264));
             let hr = connect_fn(self.rdp_client.as_raw());
@@ -174,6 +188,7 @@ impl RdpNativeHost {
                     hr.0 as u32
                 )));
             }
+            position_and_show_rdp_hwnd(self.parent_hwnd, self.ax_hwnd, self.last_bounds, true);
             self.focus();
             Ok(())
         }
@@ -205,19 +220,19 @@ impl RdpNativeHost {
 
     /// Positionne le HWND enfant sans bloquer et indique si un appel `UpdateSessionDisplaySettings` est souhaité.
     pub fn set_bounds(&mut self, bounds: RdpHostBounds, visible: bool) -> Option<(u32, u32)> {
-        let w = bounds.width.max(100);
-        let h = bounds.height.max(100);
+        self.last_bounds = bounds;
+        self.last_visible = visible;
         unsafe {
-            let _ = SetWindowPos(
-                self.ax_hwnd,
-                Some(HWND_TOP),
-                bounds.x,
-                bounds.y,
-                w,
-                h,
-                SWP_NOACTIVATE,
-            );
-            let _ = ShowWindow(self.ax_hwnd, if visible { SW_SHOW } else { SW_HIDE });
+            if !is_valid_hwnd(self.ax_hwnd) {
+                return None;
+            }
+            let w = bounds.width.max(100);
+            let h = bounds.height.max(100);
+            if visible {
+                position_and_show_rdp_hwnd(self.parent_hwnd, self.ax_hwnd, bounds, false);
+            } else {
+                hide_rdp_hwnd(self.ax_hwnd);
+            }
 
             let state = self.connection_state();
             if state == 0 && self.custom_resolution.is_none() {
@@ -271,8 +286,14 @@ impl RdpNativeHost {
         visible: bool,
     ) -> ProtocolResult<()> {
         let new_parent = HWND(new_parent_hwnd_raw as *mut c_void);
-        if self.parent_hwnd != new_parent {
-            unsafe {
+        unsafe {
+            if !is_valid_hwnd(self.ax_hwnd) {
+                return Err(ProtocolError::Rdp(
+                    "Fenêtre ActiveX RDP invalide ou détruite".into(),
+                ));
+            }
+            ensure_parent_clipping(new_parent);
+            if self.parent_hwnd != new_parent {
                 let _ = SetParent(self.ax_hwnd, Some(new_parent));
                 self.parent_hwnd = new_parent;
                 if let Some(ns3) =
@@ -281,9 +302,31 @@ impl RdpNativeHost {
                     put_hwnd(&ns3, 120, new_parent);
                 }
             }
+            self.last_bounds = bounds;
+            self.last_visible = visible;
+            if visible {
+                position_and_show_rdp_hwnd(self.parent_hwnd, self.ax_hwnd, bounds, true);
+                self.focus();
+            } else {
+                hide_rdp_hwnd(self.ax_hwnd);
+            }
         }
-        let _ = self.set_bounds(bounds, visible);
         Ok(())
+    }
+
+    /// Réapplique le clipping, la visibilité et le Z-order `HWND_TOP` après connexion ou sortie de plein écran.
+    pub fn restore_embedded_view(&mut self) {
+        unsafe {
+            if !is_valid_hwnd(self.ax_hwnd) {
+                return;
+            }
+            if self.last_visible {
+                position_and_show_rdp_hwnd(self.parent_hwnd, self.ax_hwnd, self.last_bounds, true);
+                self.focus();
+            } else {
+                hide_rdp_hwnd(self.ax_hwnd);
+            }
+        }
     }
 
     pub fn focus(&self) {

@@ -40,7 +40,8 @@ fn mstscax_com_host_instantiates_resizes_and_destroys_cleanly() {
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::System::Ole::{OleInitialize, OleUninitialize};
     use windows::Win32::UI::WindowsAndMessaging::{
-        CW_USEDEFAULT, CreateWindowExW, DestroyWindow, WINDOW_EX_STYLE, WS_OVERLAPPEDWINDOW,
+        CW_USEDEFAULT, CreateWindowExW, DestroyWindow, GWL_STYLE, GetWindowLongPtrW,
+        WINDOW_EX_STYLE, WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_OVERLAPPEDWINDOW,
     };
     use windows_core::w;
 
@@ -63,6 +64,23 @@ fn mstscax_com_host_instantiates_resizes_and_destroys_cleanly() {
         )
         .expect("parent window");
 
+        // Simule le conteneur frère WRY_WEBVIEW créé sans WS_CLIPSIBLINGS
+        let sibling_webview = CreateWindowExW(
+            WINDOW_EX_STYLE(0),
+            w!("STATIC"),
+            w!("SimulatedWryWebview"),
+            WS_CHILD,
+            0,
+            0,
+            960,
+            600,
+            Some(parent),
+            None,
+            Some(hinstance.into()),
+            None,
+        )
+        .expect("sibling webview window");
+
         let (tx, _rx) = mpsc::unbounded_channel();
         let mut host = RdpNativeHost::create(
             parent.0 as isize,
@@ -78,6 +96,41 @@ fn mstscax_com_host_instantiates_resizes_and_destroys_cleanly() {
 
         assert_ne!(host.hwnd_raw(), 0);
         assert_eq!(host.connection_state(), 0);
+        assert_ne!(
+            GetWindowLongPtrW(parent, GWL_STYLE) & (WS_CLIPCHILDREN.0 as isize),
+            0,
+            "parent HWND must have WS_CLIPCHILDREN enabled"
+        );
+        assert_ne!(
+            GetWindowLongPtrW(sibling_webview, GWL_STYLE) & (WS_CLIPSIBLINGS.0 as isize),
+            0,
+            "sibling WRY_WEBVIEW child must have WS_CLIPSIBLINGS enabled"
+        );
+
+        let cfg = RdpSessionConfig {
+            host: "10.0.0.10".into(),
+            port: 3389,
+            username: "admin".into(),
+            domain: "CORP".into(),
+            password: Some(SecretString::new("TestSecret!".into())),
+            dynamic_resolution: true,
+            custom_resolution: None,
+            redirect_clipboard: true,
+            redirect_drives: true,
+            redirect_audio: true,
+            redirect_printers: false,
+            multi_monitor: false,
+            gateway_host: Some("rdgw.corp.local".into()),
+            keyboard_hook_mode: KeyboardHookMode::InFullScreenOnly,
+            width: 1024,
+            height: 768,
+        };
+        host.apply_configuration(&cfg)
+            .expect("apply full RDP COM configuration");
+        host.set_fullscreen(false)
+            .expect("put_FullScreen(false) must succeed without E_POINTER");
+        assert!(!host.is_full_screen());
+
         let _ = host.set_bounds(
             RdpHostBounds {
                 x: 10,
@@ -105,6 +158,22 @@ fn mstscax_com_host_instantiates_resizes_and_destroys_cleanly() {
             None,
         )
         .expect("second parent window");
+        let sibling2 = CreateWindowExW(
+            WINDOW_EX_STYLE(0),
+            w!("STATIC"),
+            w!("SimulatedDetachedWryWebview"),
+            WS_CHILD,
+            0,
+            0,
+            800,
+            500,
+            Some(parent2),
+            None,
+            Some(hinstance.into()),
+            None,
+        )
+        .expect("second sibling webview");
+
         host.reparent(
             parent2.0 as isize,
             RdpHostBounds {
@@ -113,13 +182,25 @@ fn mstscax_com_host_instantiates_resizes_and_destroys_cleanly() {
                 width: 800,
                 height: 500,
             },
-            false,
+            true,
         )
         .expect("reparent MsTscAx");
+        assert_ne!(
+            GetWindowLongPtrW(parent2, GWL_STYLE) & (WS_CLIPCHILDREN.0 as isize),
+            0
+        );
+        assert_ne!(
+            GetWindowLongPtrW(sibling2, GWL_STYLE) & (WS_CLIPSIBLINGS.0 as isize),
+            0
+        );
+        host.set_fullscreen(false)
+            .expect("put_FullScreen(false) after reparent must succeed");
 
         host.disconnect_and_destroy();
         drop(host);
+        let _ = DestroyWindow(sibling2);
         let _ = DestroyWindow(parent2);
+        let _ = DestroyWindow(sibling_webview);
         let _ = DestroyWindow(parent);
         OleUninitialize();
     }

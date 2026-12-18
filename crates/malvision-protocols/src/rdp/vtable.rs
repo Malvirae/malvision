@@ -164,7 +164,8 @@ pub(crate) unsafe fn apply_rdp_configuration(
         if let Some(adv) = query_subobject(client, 472)
             .or_else(|| query_interface(client, &IID_IMS_RDP_CLIENT_ADVANCED_SETTINGS_8))
         {
-            let _ = put_i32(&adv, 280, i32::from(config.port));
+            put_i32(&adv, 280, i32::from(config.port))
+                .map_err(|hr| format!("Erreur configuration port RDP ({hr:?})"))?;
             let _ = put_bool(
                 &adv,
                 832,
@@ -194,6 +195,7 @@ pub(crate) unsafe fn apply_rdp_configuration(
                 KeyboardHookMode::OnRemote => 1,
                 KeyboardHookMode::InFullScreenOnly => 2,
             };
+            let _ = put_i32(&secured, 88, i32::from(config.multi_monitor));
             let _ = put_i32(&secured, 104, mode_val);
             let _ = put_i32(&secured, 120, if config.redirect_audio { 0 } else { 2 });
         }
@@ -218,11 +220,17 @@ pub(crate) unsafe fn apply_rdp_configuration(
             }
         }
 
-        if config.multi_monitor
-            && let Some(ns5) = query_interface(client, &IID_IMS_RDP_CLIENT_NON_SCRIPTABLE_5)
-        {
-            let _ = put_bool(&ns5, 424, true);
+        if let Some(ns5) = query_interface(client, &IID_IMS_RDP_CLIENT_NON_SCRIPTABLE_5) {
+            let _ = put_bool(&ns5, 424, config.multi_monitor);
         }
+
+        // Sans multi-écrans explicite, forcer le mode embarqué (VARIANT_FALSE) avant Connect()
+        put_bool(client, 336, config.multi_monitor).map_err(|hr| {
+            format!(
+                "Erreur configuration FullScreen RDP (HRESULT 0x{:08X})",
+                hr.0 as u32
+            )
+        })?;
 
         if let Some(gw) = config
             .gateway_host

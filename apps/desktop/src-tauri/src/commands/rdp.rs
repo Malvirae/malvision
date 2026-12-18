@@ -104,9 +104,24 @@ pub async fn rdp_connect(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<RdpSessionSnapshotDto, String> {
-    if let Some(existing) = state.lock_rdp()?.snapshot(session_id)
+    let existing_opt = state.lock_rdp()?.snapshot(session_id);
+    if let Some(mut existing) = existing_opt
         && existing.active
     {
+        if existing.window_label != window_label {
+            state
+                .lock_rdp()?
+                .set_window_label(session_id, window_label.clone());
+            let app_clone = app.clone();
+            let label_clone = window_label.clone();
+            let _ = run_on_main_async(&app, move || {
+                let hwnd = resolve_parent_hwnd_raw(&app_clone, &label_clone)?;
+                let _ = sync_host_bounds_on_main(session_id, Some(hwnd), bounds, true);
+                Ok(())
+            })
+            .await;
+            existing.window_label = window_label;
+        }
         return Ok(existing);
     }
 
@@ -194,6 +209,17 @@ pub async fn rdp_sync_bounds(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<(), String> {
+    let owner_label = state
+        .lock_sessions()?
+        .get(session_id)
+        .map(|s| s.window_label.clone());
+    if owner_label.as_deref() != Some(window_label.as_str()) {
+        return Ok(());
+    }
+    if visible && (bounds.width < 50 || bounds.height < 50) {
+        return Ok(());
+    }
+
     let prev_label = state.lock_rdp()?.window_label(session_id);
     let reparent_label = if prev_label.as_deref() != Some(window_label.as_str()) {
         state
@@ -243,27 +269,37 @@ pub async fn rdp_send_action(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<(), String> {
-    let currently_fs = state
-        .lock_rdp()?
-        .snapshot(session_id)
-        .map(|s| s.fullscreen)
-        .unwrap_or(false);
-
-    run_on_main_async(&app, move || {
+    let fs_state = run_on_main_async(&app, move || {
         with_main_host_mut(session_id, |host| match action.as_str() {
-            "ctrl_alt_del" => host.send_ctrl_alt_del().map_err(|e| e.to_string()),
-            "ctrl_alt_end" => host.send_ctrl_alt_end().map_err(|e| e.to_string()),
-            "fullscreen" => host
-                .set_fullscreen(!currently_fs)
+            "ctrl_alt_del" => host
+                .send_ctrl_alt_del()
+                .map(|()| None)
                 .map_err(|e| e.to_string()),
+            "ctrl_alt_end" => host
+                .send_ctrl_alt_end()
+                .map(|()| None)
+                .map_err(|e| e.to_string()),
+            "fullscreen" => {
+                let next_fs = !host.is_full_screen();
+                host.set_fullscreen(next_fs)
+                    .map(|()| Some(next_fs))
+                    .map_err(|e| e.to_string())
+            }
             "focus" => {
                 host.focus();
-                Ok(())
+                Ok(None)
             }
             _ => Err(format!("Action RDP inconnue : {action}")),
         })?
     })
-    .await
+    .await?;
+
+    if let Some(fs) = fs_state
+        && let Ok(mut reg) = state.lock_rdp()
+    {
+        reg.set_fullscreen(session_id, fs);
+    }
+    Ok(())
 }
 
 #[tauri::command]

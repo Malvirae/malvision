@@ -8,7 +8,7 @@ import {
 } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { EyeOff, Monitor, RefreshCw } from "lucide-react";
+import { EyeOff, Maximize2, Monitor, RefreshCw } from "lucide-react";
 import { api } from "../../lib/api";
 import type { RdpBounds, RdpStatusEvent, SessionStatus } from "../../types/models";
 import { Button } from "../ui/Button";
@@ -31,17 +31,21 @@ export const RdpSessionView = forwardRef<RdpSessionHandle, RdpSessionViewProps>(
     const onNotifyRef = useRef(onNotify);
     onNotifyRef.current = onNotify;
     const autoConnectAttemptedForRef = useRef<string | null>(null);
+    const pendingConnectRef = useRef(false);
     const inFlightConnectRef = useRef(false);
     const rafRef = useRef<number | null>(null);
 
     const [status, setStatus] = useState<SessionStatus>("connecting");
     const [statusDetail, setStatusDetail] = useState<string | null>("Connexion RDP…");
     const [disconnectCode, setDisconnectCode] = useState<number | null>(null);
+    const [isFullscreen, setIsFullscreen] = useState(false);
+    const [restoreTick, setRestoreTick] = useState(0);
 
-    const measurePhysicalBounds = useCallback((): RdpBounds => {
+    const measurePhysicalBounds = useCallback((): RdpBounds | null => {
       const el = surfaceRef.current;
-      if (!el) return { x: 0, y: 0, width: 800, height: 600 };
+      if (!el) return null;
       const rect = el.getBoundingClientRect();
+      if (rect.width < 50 || rect.height < 50) return null;
       const dpr = window.devicePixelRatio || 1;
       return {
         x: Math.round(rect.left * dpr),
@@ -57,10 +61,8 @@ export const RdpSessionView = forwardRef<RdpSessionHandle, RdpSessionViewProps>(
         rafRef.current = requestAnimationFrame(() => {
           rafRef.current = null;
           const b = measurePhysicalBounds();
-          const activeVisible = visible && b.width > 0 && b.height > 0;
-          void api
-            .rdpSyncBounds(sessionId, windowLabel, b, activeVisible)
-            .catch(() => {});
+          if (!b) return;
+          void api.rdpSyncBounds(sessionId, windowLabel, b, visible).catch(() => {});
         });
       },
       [measurePhysicalBounds, sessionId, windowLabel],
@@ -68,17 +70,23 @@ export const RdpSessionView = forwardRef<RdpSessionHandle, RdpSessionViewProps>(
 
     const connectRdp = useCallback(async () => {
       if (inFlightConnectRef.current) return;
+      const bounds = measurePhysicalBounds();
+      if (!bounds) {
+        pendingConnectRef.current = true;
+        return;
+      }
+      pendingConnectRef.current = false;
       inFlightConnectRef.current = true;
       setStatus("connecting");
       setStatusDetail("Ouverture de la session RDP…");
       setDisconnectCode(null);
       try {
-        const bounds = measurePhysicalBounds();
         const snap = await api.rdpConnect(sessionId, windowLabel, bounds);
         setStatus(snap.status);
         setStatusDetail(snap.last_error);
         setDisconnectCode(snap.disconnect_code);
-        syncBounds(!isObscured);
+        setIsFullscreen(snap.fullscreen);
+        syncBounds(!isObscured && snap.status === "connected" && !snap.fullscreen);
       } catch (err) {
         setStatus("error");
         setStatusDetail(String(err));
@@ -115,6 +123,10 @@ export const RdpSessionView = forwardRef<RdpSessionHandle, RdpSessionViewProps>(
         setStatus(ev.payload.status);
         setStatusDetail(ev.payload.detail);
         setDisconnectCode(ev.payload.disconnect_code);
+        setIsFullscreen(ev.payload.fullscreen);
+        if (ev.payload.status === "connected" || !ev.payload.fullscreen) {
+          setRestoreTick((n) => n + 1);
+        }
       });
 
       void (async () => {
@@ -124,11 +136,14 @@ export const RdpSessionView = forwardRef<RdpSessionHandle, RdpSessionViewProps>(
           setStatus(snap.status);
           setStatusDetail(snap.last_error);
           setDisconnectCode(snap.disconnect_code);
-          syncBounds(!isObscured);
+          setIsFullscreen(snap.fullscreen);
+          setRestoreTick((n) => n + 1);
+          syncBounds(!isObscured && snap.status === "connected" && !snap.fullscreen);
         } else if (snap && (snap.status === "error" || snap.status === "disconnected")) {
           setStatus(snap.status);
           setStatusDetail(snap.last_error);
           setDisconnectCode(snap.disconnect_code);
+          setIsFullscreen(false);
         } else if (autoConnectAttemptedForRef.current !== sessionId) {
           autoConnectAttemptedForRef.current = sessionId;
           await connectRdp();
@@ -139,33 +154,44 @@ export const RdpSessionView = forwardRef<RdpSessionHandle, RdpSessionViewProps>(
         mounted = false;
         void uStatus.then((fn) => fn());
         if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
-        void api
-          .rdpSyncBounds(sessionId, windowLabel, measurePhysicalBounds(), false)
-          .catch(() => {});
+        const lastBounds = measurePhysicalBounds();
+        if (lastBounds) {
+          void api.rdpSyncBounds(sessionId, windowLabel, lastBounds, false).catch(() => {});
+        }
       };
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [sessionId]);
 
     useEffect(() => {
-      syncBounds(!isObscured && status === "connected");
-    }, [isObscured, status, syncBounds, windowLabel]);
+      syncBounds(!isObscured && status === "connected" && !isFullscreen);
+    }, [isObscured, isFullscreen, restoreTick, status, syncBounds, windowLabel]);
 
     useEffect(() => {
       const el = surfaceRef.current;
       if (!el) return;
-      const trigger = () => syncBounds(!isObscured && status === "connected");
+      const trigger = () => {
+        if (pendingConnectRef.current && measurePhysicalBounds()) {
+          void connectRdp();
+          return;
+        }
+        syncBounds(!isObscured && status === "connected" && !isFullscreen);
+      };
       const ro = new ResizeObserver(trigger);
       ro.observe(el);
       window.addEventListener("resize", trigger);
-      const unlistenMove = getCurrentWindow().onMoved(trigger);
+      const win = getCurrentWindow();
+      const unlistenMove = win.onMoved(trigger);
+      const unlistenFocus = win.onFocusChanged(trigger);
       return () => {
         ro.disconnect();
         window.removeEventListener("resize", trigger);
         void unlistenMove.then((fn) => fn());
+        void unlistenFocus.then((fn) => fn());
       };
-    }, [isObscured, status, syncBounds]);
+    }, [connectRdp, isObscured, isFullscreen, measurePhysicalBounds, status, syncBounds]);
 
-    const showPausedOverlay = isObscured && status === "connected";
+    const showPausedOverlay = isObscured && status === "connected" && !isFullscreen;
+    const showFullscreenOverlay = isFullscreen && status === "connected";
     const showStatusOverlay = status !== "connected";
 
     return (
@@ -177,6 +203,20 @@ export const RdpSessionView = forwardRef<RdpSessionHandle, RdpSessionViewProps>(
           <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-[#090A0D] text-xs text-[var(--text-secondary)]">
             <EyeOff className="w-5 h-5 text-[var(--accent-hover)]" />
             <span>Session RDP en pause visuelle — fermez le panneau pour reprendre</span>
+          </div>
+        )}
+
+        {showFullscreenOverlay && (
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-[#090A0D] text-xs text-[var(--text-secondary)]">
+            <Maximize2 className="w-5 h-5 text-[var(--accent-hover)]" />
+            <span>Session RDP affichée en plein écran natif Windows</span>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => void api.rdpSendAction(sessionId, "fullscreen").catch(() => {})}
+            >
+              Quitter le plein écran
+            </Button>
           </div>
         )}
 

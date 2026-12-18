@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { isConnectionFormValid, parseWebTargetUrl } from "../../lib/connectionForm";
 import { createDefaultProtocolConfig, getProtocolMeta } from "../../lib/protocols";
 import type {
   Credential,
@@ -17,6 +18,7 @@ import type {
 import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
 import { Modal } from "../ui/Modal";
+import { ConnectionCredentialsRow } from "./ConnectionCredentialsRow";
 import { ConnectionExtrasSection } from "./ConnectionExtrasSection";
 import { ConnectionHeaderFields } from "./ConnectionHeaderFields";
 import { ProtocolFields } from "./ProtocolFields";
@@ -104,7 +106,19 @@ export function ConnectionModal({
       setCredentialId(c.credential_id ?? "");
       setInlineSecret("");
       setClearSecret(false);
-      setProtocolConfig(c.protocol_config);
+      if (c.protocol === "web" && c.protocol_config.type === "web" && !c.protocol_config.url.trim() && c.host) {
+        const suffix = c.port && c.port !== 443 ? `:${c.port}` : "";
+        setProtocolConfig({ ...c.protocol_config, url: `https://${c.host}${suffix}` });
+      } else if (
+        (c.protocol === "anydesk" || c.protocol === "rustdesk") &&
+        c.protocol_config.type === "external_app" &&
+        !c.protocol_config.remote_id.trim() &&
+        c.host
+      ) {
+        setProtocolConfig({ ...c.protocol_config, remote_id: c.host });
+      } else {
+        setProtocolConfig(c.protocol_config);
+      }
       setWolOpen(Boolean(c.wol));
       setWolHost(c.wol?.host ?? "");
       setWolMac(c.wol?.mac ?? "");
@@ -138,16 +152,47 @@ export function ConnectionModal({
     setProtocol(next);
     const meta = getProtocolMeta(next);
     setPortText(meta.defaultPort ? String(meta.defaultPort) : "");
-    setProtocolConfig(createDefaultProtocolConfig(next));
+    const nextCfg = createDefaultProtocolConfig(next);
+    if (next === "web" && nextCfg.type === "web" && host.trim()) {
+      nextCfg.url = host.trim().includes("://") ? host.trim() : `https://${host.trim()}`;
+    } else if (
+      (next === "anydesk" || next === "rustdesk") &&
+      nextCfg.type === "external_app" &&
+      host.trim()
+    ) {
+      nextCfg.remote_id = host.trim();
+    }
+    setProtocolConfig(nextCfg);
   };
 
   const targetVault = vaults.find((v) => v.id === targetVaultId);
   const isPersonalTarget = targetVaultId === personalVaultId || targetVault?.kind === "personal";
+  const hideHostAndPort = protocol === "web" || protocol === "anydesk" || protocol === "rustdesk";
+  const canSubmit = isConnectionFormValid(protocol, name, host, protocolConfig);
 
   const handleSubmit = async () => {
     setBusy(true);
     try {
-      const parsedPort = portText.trim() ? Number(portText.trim()) : null;
+      let resolvedHost = host.trim();
+      let resolvedPort = portText.trim() ? Number(portText.trim()) : null;
+      let resolvedConfig = protocolConfig;
+
+      if (protocol === "web" && protocolConfig.type === "web") {
+        const parsed = parseWebTargetUrl(protocolConfig.url);
+        if (!parsed) return;
+        resolvedHost = parsed.host;
+        resolvedPort = parsed.port;
+        resolvedConfig = { ...protocolConfig, url: parsed.url };
+      } else if (
+        (protocol === "anydesk" || protocol === "rustdesk") &&
+        protocolConfig.type === "external_app"
+      ) {
+        const rid = protocolConfig.remote_id.trim();
+        resolvedHost = rid;
+        resolvedPort = null;
+        resolvedConfig = { ...protocolConfig, remote_id: rid };
+      }
+
       const wol =
         wolHost.trim() && wolMac.trim()
           ? { host: wolHost.trim(), mac: wolMac.trim(), port: Number(wolPort) || 9 }
@@ -168,11 +213,11 @@ export function ConnectionModal({
           credential_id: credentialId || null,
           name: name.trim(),
           protocol,
-          host: host.trim(),
-          port: parsedPort,
+          host: resolvedHost,
+          port: resolvedPort,
           username: username.trim() || null,
           secret_patch,
-          protocol_config: protocolConfig,
+          protocol_config: resolvedConfig,
           wol,
           tags: selectedTags,
           icon: null,
@@ -187,11 +232,11 @@ export function ConnectionModal({
           credential_id: credentialId || null,
           name: name.trim(),
           protocol,
-          host: host.trim(),
-          port: parsedPort,
+          host: resolvedHost,
+          port: resolvedPort,
           username: username.trim() || null,
           inline_secret: inlineSecret || null,
-          protocol_config: protocolConfig,
+          protocol_config: resolvedConfig,
           wol,
           tags: selectedTags,
           icon: null,
@@ -221,7 +266,7 @@ export function ConnectionModal({
           </Button>
           <Button
             variant="primary"
-            disabled={busy || !name.trim() || !host.trim()}
+            disabled={busy || !canSubmit}
             onClick={() => void handleSubmit()}
           >
             {editing ? "Enregistrer" : "Créer la connexion"}
@@ -263,30 +308,27 @@ export function ConnectionModal({
           </label>
         </div>
 
-        <div className="grid grid-cols-3 gap-3">
-          <div className="col-span-2">
+        {!hideHostAndPort && (
+          <div className="grid grid-cols-3 gap-3">
+            <div className="col-span-2">
+              <Input
+                label="Hôte / IP"
+                mono
+                value={host}
+                onChange={(e) => setHost(e.target.value)}
+                placeholder="10.10.1.25"
+              />
+            </div>
             <Input
-              label="Hôte / IP / ID distant"
+              label="Port"
+              type="number"
               mono
-              value={host}
-              onChange={(e) => {
-                setHost(e.target.value);
-                if (protocolConfig.type === "external_app" && !protocolConfig.remote_id) {
-                  setProtocolConfig({ ...protocolConfig, remote_id: e.target.value });
-                }
-              }}
-              placeholder="10.10.1.25"
+              value={portText}
+              onChange={(e) => setPortText(e.target.value)}
+              placeholder="Auto"
             />
           </div>
-          <Input
-            label="Port"
-            type="number"
-            mono
-            value={portText}
-            onChange={(e) => setPortText(e.target.value)}
-            placeholder="Auto"
-          />
-        </div>
+        )}
 
         <ProtocolFields
           protocol={protocol}
@@ -295,55 +337,21 @@ export function ConnectionModal({
           onChange={setProtocolConfig}
         />
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <Input
-            label="Utilisateur"
-            mono
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            placeholder="administrator"
-          />
-          <label className="flex flex-col gap-1 text-xs">
-            <span className="font-medium text-[var(--text-secondary)]">Identifiant lié</span>
-            <select
-              value={credentialId}
-              onChange={(e) => setCredentialId(e.target.value)}
-              className="h-8 px-2 rounded-md bg-[var(--bg-input)] border border-[var(--border-strong)] text-xs text-[var(--text-primary)]"
-            >
-              <option value="">Aucun (secret inline)</option>
-              {credentials.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} ({c.username})
-                </option>
-              ))}
-            </select>
-          </label>
-          <Input
-            label={
-              editing?.has_inline_secret
-                ? "Mot de passe inline (vide = inchangé)"
-                : "Mot de passe inline"
-            }
-            type="password"
-            value={inlineSecret}
-            onChange={(e) => {
-              setInlineSecret(e.target.value);
-              setClearSecret(false);
-            }}
-            placeholder={editing?.has_inline_secret ? "••••••••" : ""}
-          />
-        </div>
-
-        {editing?.has_inline_secret && (
-          <label className="flex items-center gap-2 text-xs text-rose-400 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={clearSecret}
-              onChange={(e) => setClearSecret(e.target.checked)}
-            />
-            Supprimer le mot de passe inline existant
-          </label>
-        )}
+        <ConnectionCredentialsRow
+          username={username}
+          onUsernameChange={setUsername}
+          credentialId={credentialId}
+          onCredentialIdChange={setCredentialId}
+          credentials={credentials}
+          inlineSecret={inlineSecret}
+          onInlineSecretChange={(v) => {
+            setInlineSecret(v);
+            setClearSecret(false);
+          }}
+          hasExistingSecret={Boolean(editing?.has_inline_secret)}
+          clearSecret={clearSecret}
+          onClearSecretChange={setClearSecret}
+        />
 
         <ConnectionExtrasSection
           availableTags={availableTags}

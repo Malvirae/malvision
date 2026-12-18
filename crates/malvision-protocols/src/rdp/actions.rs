@@ -4,42 +4,65 @@ use windows::Win32::Foundation::S_OK;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     VIRTUAL_KEY, VK_CONTROL, VK_DELETE, VK_END, VK_MENU,
 };
+use windows::Win32::UI::WindowsAndMessaging::{SW_SHOW, ShowWindow};
 use windows_core::{BSTR, HRESULT, Interface};
 
 use crate::error::{ProtocolError, ProtocolResult};
 use crate::rdp::config::fallback_disconnect_reason;
 use crate::rdp::host::RdpNativeHost;
 use crate::rdp::vtable::{
-    IID_IMS_RDP_CLIENT_NON_SCRIPTABLE_3, put_bstr, query_interface, virtual_key_to_scan_code,
-    vtable_entry,
+    IID_IMS_RDP_CLIENT_NON_SCRIPTABLE_3, put_bool, put_bstr, put_hwnd, query_interface,
+    virtual_key_to_scan_code, vtable_entry,
 };
+use crate::rdp::win32_layer::is_valid_hwnd;
 
 impl RdpNativeHost {
-    pub fn set_fullscreen(&self, full_screen: bool) -> ProtocolResult<()> {
-        if self.connection_state() != 1 {
+    #[must_use]
+    pub fn is_full_screen(&self) -> bool {
+        unsafe {
+            type GetFullScreenFn = unsafe extern "system" fn(*mut c_void, *mut i16) -> HRESULT;
+            let func: GetFullScreenFn = std::mem::transmute(vtable_entry(&self.rdp_client, 344));
+            let mut val: i16 = 0;
+            if func(self.rdp_client.as_raw(), &mut val) == S_OK {
+                val != 0
+            } else {
+                false
+            }
+        }
+    }
+
+    pub fn set_fullscreen(&mut self, full_screen: bool) -> ProtocolResult<()> {
+        if full_screen && self.connection_state() != 1 {
             return Err(ProtocolError::Rdp(
                 "La session RDP n'est pas connectée".into(),
             ));
         }
         unsafe {
+            if !is_valid_hwnd(self.ax_hwnd) {
+                return Err(ProtocolError::Rdp(
+                    "Fenêtre ActiveX RDP invalide ou détruite".into(),
+                ));
+            }
             if let Some(ns3) =
                 query_interface(&self.rdp_client, &IID_IMS_RDP_CLIENT_NON_SCRIPTABLE_3)
             {
+                put_hwnd(&ns3, 120, self.parent_hwnd);
                 let _ = put_bstr(&ns3, 280, "Malvision 2.0 — Bureau à distance");
             }
-            self.focus();
-            type PutFullScreenFn = unsafe extern "system" fn(*mut c_void, i16) -> HRESULT;
-            let func: PutFullScreenFn = std::mem::transmute(vtable_entry(&self.rdp_client, 336));
-            let val: i16 = if full_screen { -1 } else { 0 };
-            let hr = func(self.rdp_client.as_raw(), val);
-            if hr == S_OK {
-                Ok(())
-            } else {
-                Err(ProtocolError::Rdp(format!(
+            if full_screen {
+                let _ = ShowWindow(self.ax_hwnd, SW_SHOW);
+                self.focus();
+            }
+            put_bool(&self.rdp_client, 336, full_screen).map_err(|hr| {
+                ProtocolError::Rdp(format!(
                     "put_FullScreen({full_screen}) HRESULT 0x{:08X}",
                     hr.0 as u32
-                )))
+                ))
+            })?;
+            if !full_screen && self.connection_state() == 1 {
+                self.restore_embedded_view();
             }
+            Ok(())
         }
     }
 
