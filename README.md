@@ -41,3 +41,10 @@ Gestionnaire de connexions système et réseau **Zero-Trust** pour Windows 11 x6
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\build-release.ps1
 ```
+
+Artefacts générés dans `dist-release/` (et validés par smoke test automatique isolé du pack portable) :
+- `Malvision-2.0.0-win-x64-standalone.zip` (`Malvision.exe` + `WebView2Loader.dll` + `LISEZMOI.txt`, mode standard `%LOCALAPPDATA%\MalvisionV2\`)
+- `Malvision-2.0.0-win-x64-portable.zip` (`Malvision.exe` + `WebView2Loader.dll` + `portable.flag` + `LISEZMOI.txt`, mode portable `<exe_dir>\data\`)
+- `SHA256SUMS.txt`
+
+> Conservez toujours `WebView2Loader.dll` dans le même dossier que `Malvision.exe`.
