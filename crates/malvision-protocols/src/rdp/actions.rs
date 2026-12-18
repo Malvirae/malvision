@@ -1,22 +1,116 @@
 use std::ffi::c_void;
 
 use windows::Win32::Foundation::S_OK;
+use windows::Win32::System::Ole::{IOleObject, OLEIVERB_UIACTIVATE};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    VIRTUAL_KEY, VK_CONTROL, VK_DELETE, VK_END, VK_MENU,
+    SetFocus, VIRTUAL_KEY, VK_CONTROL, VK_DELETE, VK_END, VK_MENU,
 };
-use windows::Win32::UI::WindowsAndMessaging::{SW_SHOW, ShowWindow};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GW_CHILD, GetClientRect, GetWindow, SW_SHOW, ShowWindow,
+};
 use windows_core::{BSTR, HRESULT, Interface};
 
 use crate::error::{ProtocolError, ProtocolResult};
 use crate::rdp::config::fallback_disconnect_reason;
 use crate::rdp::host::RdpNativeHost;
 use crate::rdp::vtable::{
-    IID_IMS_RDP_CLIENT_NON_SCRIPTABLE_3, put_bool, put_bstr, put_hwnd, query_interface,
-    virtual_key_to_scan_code, vtable_entry,
+    IID_IMS_RDP_CLIENT_NON_SCRIPTABLE_3, IID_IMS_RDP_CLIENT_NON_SCRIPTABLE_5, put_bool, put_bstr,
+    put_hwnd, query_interface, virtual_key_to_scan_code, vtable_entry,
 };
 use crate::rdp::win32_layer::is_valid_hwnd;
 
 impl RdpNativeHost {
+    pub fn set_use_multimon(&self, enabled: bool) -> ProtocolResult<()> {
+        unsafe {
+            let ns5 = query_interface(&self.rdp_client, &IID_IMS_RDP_CLIENT_NON_SCRIPTABLE_5)
+                .ok_or_else(|| {
+                    ProtocolError::Rdp("IMsRdpClientNonScriptable5 indisponible".into())
+                })?;
+            put_bool(&ns5, 424, enabled).map_err(|hr| {
+                ProtocolError::Rdp(format!(
+                    "put_UseMultimon({enabled}) HRESULT 0x{:08X}",
+                    hr.0 as u32
+                ))
+            })
+        }
+    }
+
+    pub fn use_multimon(&self) -> ProtocolResult<bool> {
+        unsafe {
+            let ns5 = query_interface(&self.rdp_client, &IID_IMS_RDP_CLIENT_NON_SCRIPTABLE_5)
+                .ok_or_else(|| {
+                    ProtocolError::Rdp("IMsRdpClientNonScriptable5 indisponible".into())
+                })?;
+            type GetBoolFn = unsafe extern "system" fn(*mut c_void, *mut i16) -> HRESULT;
+            let func: GetBoolFn = std::mem::transmute(vtable_entry(&ns5, 432));
+            let mut val: i16 = 0;
+            let hr = func(ns5.as_raw(), &mut val);
+            if hr == S_OK {
+                Ok(val != 0)
+            } else {
+                Err(ProtocolError::Rdp(format!(
+                    "get_UseMultimon() HRESULT 0x{:08X}",
+                    hr.0 as u32
+                )))
+            }
+        }
+    }
+
+    pub fn focus(&self) {
+        unsafe {
+            if is_valid_hwnd(self.ax_hwnd) {
+                let _ = SetFocus(Some(self.ax_hwnd));
+                if let Ok(child) = GetWindow(self.ax_hwnd, GW_CHILD)
+                    && is_valid_hwnd(child)
+                {
+                    let _ = SetFocus(Some(child));
+                }
+            }
+            if let Ok(ole_obj) = self.rdp_client.cast::<IOleObject>() {
+                let mut rect = Default::default();
+                let _ = GetClientRect(self.ax_hwnd, &mut rect);
+                let _ = ole_obj.DoVerb(
+                    OLEIVERB_UIACTIVATE.0,
+                    std::ptr::null_mut(),
+                    None,
+                    0,
+                    self.ax_hwnd,
+                    &rect,
+                );
+            }
+        }
+    }
+
+    pub fn apply_display_settings(&mut self, width: u32, height: u32) {
+        if self.connection_state() != 1
+            || self.multi_monitor
+            || !self.dynamic_resolution
+            || self.custom_resolution.is_some()
+            || width < 640
+            || height < 480
+        {
+            return;
+        }
+        let uw = width.clamp(640, 4096);
+        let uh = height.clamp(480, 2160);
+        unsafe {
+            type UpdateDisplayFn = unsafe extern "system" fn(
+                *mut c_void,
+                u32,
+                u32,
+                u32,
+                u32,
+                u32,
+                u32,
+                u32,
+            ) -> HRESULT;
+            let update_fn: UpdateDisplayFn =
+                std::mem::transmute(vtable_entry(&self.rdp_client, 552));
+            if update_fn(self.rdp_client.as_raw(), uw, uh, uw, uh, 0, 100, 100) == S_OK {
+                self.last_display_size = Some((uw, uh));
+            }
+        }
+    }
     #[must_use]
     pub fn is_full_screen(&self) -> bool {
         unsafe {

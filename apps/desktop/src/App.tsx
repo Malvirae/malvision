@@ -226,11 +226,17 @@ export function App() {
               onSplitMode={tabs.splitWithMode}
               onToggleSplitHorizontal={tabs.toggleSplitHorizontal}
               onToggleSplitVertical={tabs.toggleSplitVertical}
+              onSwapPanes={tabs.swapPanes}
+              onSwitchOrientation={tabs.switchSplitOrientation}
+              onOpenSplitPicker={tabs.openSplitPickerInPane1}
               onCloseSplit={tabs.closeSplit}
               onOpenPalette={() => overlays.setPaletteOpen(true)}
               onClearFolderFilter={() => setSelectedFolderId(null)}
               onSelectConnection={setSelectedConnectionId}
               onLaunchConnection={(item) => void tabs.openSessionForConnection(item)}
+              onLaunchConnectionInPane={(item, pane) =>
+                void tabs.openSessionForConnection(item, pane)
+              }
               onToggleFavorite={(id, cur) =>
                 void actions.handleToggleOverrideFlag("connection", id, "is_favorite", cur)
               }

@@ -43,6 +43,7 @@ export function SplitContainer({
       draggingRef.current = false;
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseup", onUp);
+      requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
     };
     window.addEventListener("mousemove", onMove);
     window.addEventListener("mouseup", onUp);
@@ -67,7 +68,10 @@ export function SplitContainer({
 
       <div
         onMouseDown={startResize}
-        onDoubleClick={() => onRatioChange(0.5)}
+        onDoubleClick={() => {
+          onRatioChange(0.5);
+          requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
+        }}
         title="Glisser pour redimensionner — Double-clic pour 50/50"
         className={`shrink-0 bg-[var(--border-subtle)] hover:bg-[var(--accent)] transition-colors ${
           isHorizontal ? "w-1 cursor-col-resize h-full" : "h-1 cursor-row-resize w-full"

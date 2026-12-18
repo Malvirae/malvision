@@ -34,6 +34,7 @@ export const RdpSessionView = forwardRef<RdpSessionHandle, RdpSessionViewProps>(
     const pendingConnectRef = useRef(false);
     const inFlightConnectRef = useRef(false);
     const rafRef = useRef<number | null>(null);
+    const lastBoundsRef = useRef<RdpBounds>({ x: 0, y: 0, width: 100, height: 100 });
 
     const [status, setStatus] = useState<SessionStatus>("connecting");
     const [statusDetail, setStatusDetail] = useState<string | null>("Connexion RDP…");
@@ -47,12 +48,14 @@ export const RdpSessionView = forwardRef<RdpSessionHandle, RdpSessionViewProps>(
       const rect = el.getBoundingClientRect();
       if (rect.width < 50 || rect.height < 50) return null;
       const dpr = window.devicePixelRatio || 1;
-      return {
+      const measured: RdpBounds = {
         x: Math.round(rect.left * dpr),
         y: Math.round(rect.top * dpr),
         width: Math.max(100, Math.round(rect.width * dpr)),
         height: Math.max(100, Math.round(rect.height * dpr)),
       };
+      lastBoundsRef.current = measured;
+      return measured;
     }, []);
 
     const syncBounds = useCallback(
@@ -154,10 +157,7 @@ export const RdpSessionView = forwardRef<RdpSessionHandle, RdpSessionViewProps>(
         mounted = false;
         void uStatus.then((fn) => fn());
         if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
-        const lastBounds = measurePhysicalBounds();
-        if (lastBounds) {
-          void api.rdpSyncBounds(sessionId, windowLabel, lastBounds, false).catch(() => {});
-        }
+        void api.rdpSyncBounds(sessionId, windowLabel, lastBoundsRef.current, false).catch(() => {});
       };
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [sessionId]);

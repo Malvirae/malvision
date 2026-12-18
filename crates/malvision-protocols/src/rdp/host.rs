@@ -5,11 +5,9 @@ use tokio::sync::mpsc::UnboundedSender;
 use windows::Win32::Foundation::{HWND, S_OK};
 use windows::Win32::System::Com::{IConnectionPoint, IConnectionPointContainer};
 use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress, LoadLibraryW};
-use windows::Win32::System::Ole::{IOleObject, OLEIVERB_UIACTIVATE};
-use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DestroyWindow, GW_CHILD, GetClientRect, GetWindow, SetParent, WINDOW_EX_STYLE,
-    WS_CHILD, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_VISIBLE,
+    CreateWindowExW, DestroyWindow, SetParent, WINDOW_EX_STYLE, WS_CHILD, WS_CLIPCHILDREN,
+    WS_CLIPSIBLINGS, WS_VISIBLE,
 };
 use windows_core::{HRESULT, IUnknown, Interface, PCWSTR, s, w};
 
@@ -73,9 +71,10 @@ pub struct RdpNativeHost {
     connection_point: Option<IConnectionPoint>,
     advise_cookie: u32,
     event_sink: Option<IUnknown>,
-    dynamic_resolution: bool,
-    custom_resolution: Option<(u32, u32)>,
-    last_display_size: Option<(u32, u32)>,
+    pub(crate) dynamic_resolution: bool,
+    pub(crate) custom_resolution: Option<(u32, u32)>,
+    pub(crate) multi_monitor: bool,
+    pub(crate) last_display_size: Option<(u32, u32)>,
     last_bounds: RdpHostBounds,
     last_visible: bool,
 }
@@ -155,6 +154,7 @@ impl RdpNativeHost {
                 event_sink: Some(sink_unk),
                 dynamic_resolution: true,
                 custom_resolution: None,
+                multi_monitor: false,
                 last_display_size: None,
                 last_bounds: bounds,
                 last_visible: true,
@@ -165,6 +165,7 @@ impl RdpNativeHost {
     pub fn apply_configuration(&mut self, config: &RdpSessionConfig) -> ProtocolResult<()> {
         self.dynamic_resolution = config.dynamic_resolution;
         self.custom_resolution = config.custom_resolution;
+        self.multi_monitor = config.multi_monitor;
         self.last_display_size = None;
         unsafe {
             apply_rdp_configuration(&self.rdp_client, self.parent_hwnd, config)
@@ -188,7 +189,9 @@ impl RdpNativeHost {
                     hr.0 as u32
                 )));
             }
-            position_and_show_rdp_hwnd(self.parent_hwnd, self.ax_hwnd, self.last_bounds, true);
+            if !config.multi_monitor {
+                position_and_show_rdp_hwnd(self.parent_hwnd, self.ax_hwnd, self.last_bounds, true);
+            }
             self.focus();
             Ok(())
         }
@@ -218,6 +221,19 @@ impl RdpNativeHost {
         self.ax_hwnd.0 as isize
     }
 
+    #[must_use]
+    pub fn parent_hwnd_raw(&self) -> isize {
+        self.parent_hwnd.0 as isize
+    }
+
+    /// Masque immédiatement le contrôle Win32 sans interrompre la session RDP.
+    pub fn hide(&mut self) {
+        self.last_visible = false;
+        unsafe {
+            hide_rdp_hwnd(self.ax_hwnd);
+        }
+    }
+
     /// Positionne le HWND enfant sans bloquer et indique si un appel `UpdateSessionDisplaySettings` est souhaité.
     pub fn set_bounds(&mut self, bounds: RdpHostBounds, visible: bool) -> Option<(u32, u32)> {
         self.last_bounds = bounds;
@@ -226,8 +242,8 @@ impl RdpNativeHost {
             if !is_valid_hwnd(self.ax_hwnd) {
                 return None;
             }
-            let w = bounds.width.max(100);
-            let h = bounds.height.max(100);
+            let w = bounds.width.max(50);
+            let h = bounds.height.max(50);
             if visible {
                 position_and_show_rdp_hwnd(self.parent_hwnd, self.ax_hwnd, bounds, false);
             } else {
@@ -235,12 +251,18 @@ impl RdpNativeHost {
             }
 
             let state = self.connection_state();
-            if state == 0 && self.custom_resolution.is_none() {
+            if state == 0 && self.custom_resolution.is_none() && !self.multi_monitor {
                 let _ = put_i32(&self.rdp_client, 144, w.clamp(640, 4096));
                 let _ = put_i32(&self.rdp_client, 160, h.clamp(480, 2160));
                 return None;
             }
-            if visible && state == 1 && self.dynamic_resolution && self.custom_resolution.is_none()
+            if visible
+                && state == 1
+                && !self.multi_monitor
+                && self.dynamic_resolution
+                && self.custom_resolution.is_none()
+                && w >= 640
+                && h >= 480
             {
                 let target = ((w as u32).clamp(640, 4096), (h as u32).clamp(480, 2160));
                 if self.last_display_size != Some(target) {
@@ -248,34 +270,6 @@ impl RdpNativeHost {
                 }
             }
             None
-        }
-    }
-
-    pub fn apply_display_settings(&mut self, width: u32, height: u32) {
-        if self.connection_state() != 1
-            || !self.dynamic_resolution
-            || self.custom_resolution.is_some()
-        {
-            return;
-        }
-        let uw = width.clamp(640, 4096);
-        let uh = height.clamp(480, 2160);
-        unsafe {
-            type UpdateDisplayFn = unsafe extern "system" fn(
-                *mut c_void,
-                u32,
-                u32,
-                u32,
-                u32,
-                u32,
-                u32,
-                u32,
-            ) -> HRESULT;
-            let update_fn: UpdateDisplayFn =
-                std::mem::transmute(vtable_entry(&self.rdp_client, 552));
-            if update_fn(self.rdp_client.as_raw(), uw, uh, uw, uh, 0, 100, 100) == S_OK {
-                self.last_display_size = Some((uw, uh));
-            }
         }
     }
 
@@ -325,31 +319,6 @@ impl RdpNativeHost {
                 self.focus();
             } else {
                 hide_rdp_hwnd(self.ax_hwnd);
-            }
-        }
-    }
-
-    pub fn focus(&self) {
-        unsafe {
-            if !self.ax_hwnd.is_invalid() {
-                let _ = SetFocus(Some(self.ax_hwnd));
-                if let Ok(child) = GetWindow(self.ax_hwnd, GW_CHILD)
-                    && !child.is_invalid()
-                {
-                    let _ = SetFocus(Some(child));
-                }
-            }
-            if let Ok(ole_obj) = self.rdp_client.cast::<IOleObject>() {
-                let mut rect = Default::default();
-                let _ = GetClientRect(self.ax_hwnd, &mut rect);
-                let _ = ole_obj.DoVerb(
-                    OLEIVERB_UIACTIVATE.0,
-                    std::ptr::null_mut(),
-                    None,
-                    0,
-                    self.ax_hwnd,
-                    &rect,
-                );
             }
         }
     }

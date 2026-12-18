@@ -115,6 +115,13 @@ impl RdpStateRegistry {
             .map(|e| e.window_label.clone())
     }
 
+    pub fn sessions_in_window(&self, window_label: &str) -> Vec<Uuid> {
+        self.entries
+            .iter()
+            .filter_map(|(id, meta)| (meta.window_label == window_label).then_some(*id))
+            .collect()
+    }
+
     pub fn bump_display_gen(&mut self, session_id: Uuid) -> u64 {
         let next = self
             .display_gen
@@ -317,6 +324,45 @@ pub async fn reparent_rdp_session(
     }
     #[cfg(not(windows))]
     let _ = (target_window_label, visible);
+
+    Ok(())
+}
+
+/// Masque tous les hôtes RDP natifs attachés à `window_label` absents de `visible_ids`.
+pub async fn set_visible_rdp_sessions(
+    app: &AppHandle,
+    window_label: &str,
+    visible_ids: Vec<Uuid>,
+) -> Result<(), String> {
+    let tracked: HashSet<Uuid> = app
+        .state::<crate::state::AppState>()
+        .lock_rdp()?
+        .sessions_in_window(window_label)
+        .into_iter()
+        .collect();
+    let visible_set: HashSet<Uuid> = visible_ids.into_iter().collect();
+
+    #[cfg(windows)]
+    {
+        let app_clone = app.clone();
+        let label_owned = window_label.to_string();
+        run_on_main_async(app, move || {
+            let target_parent = resolve_parent_hwnd_raw(&app_clone, &label_owned).ok();
+            with_main_hosts_mut(|map| {
+                for (&sid, host) in map.iter_mut() {
+                    let in_window = tracked.contains(&sid)
+                        || target_parent.is_some_and(|p| p == host.parent_hwnd_raw());
+                    if in_window && !visible_set.contains(&sid) {
+                        host.hide();
+                    }
+                }
+            });
+            Ok(())
+        })
+        .await?;
+    }
+    #[cfg(not(windows))]
+    let _ = (tracked, visible_set);
 
     Ok(())
 }

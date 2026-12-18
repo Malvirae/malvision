@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Columns2, Home, Plus, Rows2, X } from "lucide-react";
+import { ArrowLeftRight, Columns2, Home, Plus, Rows2, X } from "lucide-react";
 import type { LayoutMode } from "../../hooks/useWorkspaceTabs";
 import { HOME_TAB_ID } from "../../hooks/useWorkspaceTabs";
 import { getProtocolMeta } from "../../lib/protocols";
@@ -18,6 +18,9 @@ interface TabBarProps {
   onDropTabFromOtherPane: (tabId: string) => void;
   onSplitHorizontal: () => void;
   onSplitVertical: () => void;
+  onSwapPanes?: () => void;
+  onSwitchOrientation?: () => void;
+  onOpenSplitPicker?: () => void;
   onCloseSplit?: () => void;
   onOpenPalette: () => void;
 }
@@ -35,6 +38,9 @@ export function TabBar({
   onDropTabFromOtherPane,
   onSplitHorizontal,
   onSplitVertical,
+  onSwapPanes,
+  onSwitchOrientation,
+  onOpenSplitPicker,
   onCloseSplit,
   onOpenPalette,
 }: TabBarProps) {
@@ -158,6 +164,34 @@ export function TabBar({
       <div className="flex items-center gap-0.5 shrink-0">
         {paneIndex === 0 && (
           <>
+            {layoutMode !== "single" && onSwapPanes && (
+              <button
+                type="button"
+                onClick={onSwapPanes}
+                title="Inverser les panneaux"
+                className="motion-fast h-6 w-6 rounded inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
+              >
+                <ArrowLeftRight className="w-3.5 h-3.5" />
+              </button>
+            )}
+            {layoutMode !== "single" && onSwitchOrientation && (
+              <button
+                type="button"
+                onClick={onSwitchOrientation}
+                title={
+                  layoutMode === "split-horizontal"
+                    ? "Passer en split haut / bas"
+                    : "Passer en split côte à côte"
+                }
+                className="motion-fast h-6 w-6 rounded inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
+              >
+                {layoutMode === "split-horizontal" ? (
+                  <Rows2 className="w-3.5 h-3.5" />
+                ) : (
+                  <Columns2 className="w-3.5 h-3.5" />
+                )}
+              </button>
+            )}
             <button
               type="button"
               onClick={onSplitHorizontal}
@@ -186,8 +220,12 @@ export function TabBar({
         )}
         <button
           type="button"
-          onClick={onOpenPalette}
-          title="Ouvrir rapidement (Ctrl+K)"
+          onClick={paneIndex === 1 && onOpenSplitPicker ? onOpenSplitPicker : onOpenPalette}
+          title={
+            paneIndex === 1
+              ? "Choisir quoi afficher dans ce panneau"
+              : "Ouvrir rapidement (Ctrl+K)"
+          }
           className="motion-fast h-6 w-6 rounded inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />

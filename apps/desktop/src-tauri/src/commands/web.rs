@@ -13,6 +13,7 @@ use crate::sessions::SessionStatus;
 use crate::state::AppState;
 use crate::web_manager::{
     WebBoundsDto, WebNavEventDto, WebSessionEntry, WebSessionSnapshotDto, close_web_session,
+    set_visible_web_sessions,
 };
 
 fn build_child_webview(
@@ -298,4 +299,14 @@ pub fn web_get_snapshot(
     state: State<'_, AppState>,
 ) -> Result<Option<WebSessionSnapshotDto>, String> {
     Ok(state.lock_web()?.get(session_id).map(|e| e.snapshot()))
+}
+
+#[tauri::command]
+pub async fn web_set_visible_sessions(
+    window_label: String,
+    visible_session_ids: Vec<Uuid>,
+    app: AppHandle,
+) -> Result<(), String> {
+    set_visible_web_sessions(&app, &window_label, &visible_session_ids);
+    Ok(())
 }

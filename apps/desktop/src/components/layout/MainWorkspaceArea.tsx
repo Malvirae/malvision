@@ -1,7 +1,7 @@
-import { useMemo, useState } from "react";
-import { Columns2, Plus, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import type { LayoutMode, PaneState } from "../../hooks/useWorkspaceTabs";
 import { HOME_TAB_ID } from "../../hooks/useWorkspaceTabs";
+import { api } from "../../lib/api";
 import type {
   MergedConnection,
   SessionTab,
@@ -9,8 +9,8 @@ import type {
   VaultSummary,
   WorkspaceSnapshot,
 } from "../../types/models";
-import { Button } from "../ui/Button";
 import { SplitContainer } from "../tabs/SplitContainer";
+import { SplitPickerPane } from "../tabs/SplitPickerPane";
 import { TabBar } from "../tabs/TabBar";
 import { TabContextMenu, type TabContextMenuState } from "../tabs/TabContextMenu";
 import { SessionViewport } from "../tabs/SessionViewport";
@@ -41,14 +41,22 @@ interface MainWorkspaceAreaProps {
   onReconnectSession: (sessionId: string) => void;
   onDetachSession: (sessionId: string) => void;
   onMoveTabToPane: (tabId: string, targetPane: 0 | 1) => void;
-  onSplitMode: (mode: "split-horizontal" | "split-vertical", tabId?: string) => void;
+  onSplitMode: (
+    mode: "split-horizontal" | "split-vertical",
+    primaryTabId?: string,
+    secondaryTabId?: string,
+  ) => void;
   onToggleSplitHorizontal: () => void;
   onToggleSplitVertical: () => void;
+  onSwapPanes: () => void;
+  onSwitchOrientation: () => void;
+  onOpenSplitPicker: () => void;
   onCloseSplit: () => void;
   onOpenPalette: () => void;
   onClearFolderFilter: () => void;
   onSelectConnection: (id: string | null) => void;
   onLaunchConnection: (item: MergedConnection) => void;
+  onLaunchConnectionInPane: (item: MergedConnection, paneIndex: 0 | 1) => void;
   onToggleFavorite: (id: string, current: boolean) => void;
   onCopyHost: (host: string) => void;
   onCopyPassword: (connId: string) => void;
@@ -94,11 +102,15 @@ export function MainWorkspaceArea({
   onSplitMode,
   onToggleSplitHorizontal,
   onToggleSplitVertical,
+  onSwapPanes,
+  onSwitchOrientation,
+  onOpenSplitPicker,
   onCloseSplit,
   onOpenPalette,
   onClearFolderFilter,
   onSelectConnection,
   onLaunchConnection,
+  onLaunchConnectionInPane,
   onToggleFavorite,
   onCopyHost,
   onCopyPassword,
@@ -123,6 +135,29 @@ export function MainWorkspaceArea({
     [sessions],
   );
 
+  const pane0Active = panes[0].activeTabId;
+  const pane1Active = layoutMode !== "single" ? panes[1].activeTabId : "";
+  const effectiveObscured = isObscured || Boolean(tabMenu);
+
+  // Réconciliation centralisée : garantit que tout hôte RDP/Web inactif ou recouvert est immédiatement masqué.
+  useEffect(() => {
+    if (effectiveObscured) {
+      void api.rdpSetVisibleSessions("main", []).catch(() => {});
+      void api.webSetVisibleSessions("main", []).catch(() => {});
+      return;
+    }
+    const visibleIds = [pane0Active, pane1Active].filter((id) => id && id !== HOME_TAB_ID);
+    const visibleRdpIds = visibleIds.filter((id) => sessionsMap.get(id)?.protocol === "rdp");
+    const visibleWebIds = visibleIds.filter((id) => sessionsMap.get(id)?.protocol === "web");
+    void api.rdpSetVisibleSessions("main", visibleRdpIds).catch(() => {});
+    void api.webSetVisibleSessions("main", visibleWebIds).catch(() => {});
+  }, [effectiveObscured, pane0Active, pane1Active, sessionsMap]);
+
+  const pickerSessions = useMemo(
+    () => sessions.filter((s) => s.window_label === "main" && s.session_id !== pane0Active),
+    [pane0Active, sessions],
+  );
+
   const renderPane = (paneIndex: 0 | 1) => {
     const pane = panes[paneIndex];
     const activeTabId = pane.activeTabId;
@@ -144,14 +179,23 @@ export function MainWorkspaceArea({
           onDropTabFromOtherPane={(tabId) => onMoveTabToPane(tabId, paneIndex)}
           onSplitHorizontal={onToggleSplitHorizontal}
           onSplitVertical={onToggleSplitVertical}
+          onSwapPanes={onSwapPanes}
+          onSwitchOrientation={onSwitchOrientation}
+          onOpenSplitPicker={onOpenSplitPicker}
           onCloseSplit={paneIndex === 1 ? onCloseSplit : undefined}
           onOpenPalette={onOpenPalette}
         />
 
         {paneIndex === 1 && !activeSession ? (
-          <EmptySplitDropzone
+          <SplitPickerPane
+            layoutMode={layoutMode}
+            openSessions={pickerSessions}
+            connections={workspace.connections}
+            hasPane1Tabs={pane.tabs.length > 0}
+            onPickExistingSession={(sid) => onMoveTabToPane(sid, 1)}
+            onOpenConnectionInPane={(item) => onLaunchConnectionInPane(item, 1)}
             onDropTab={(tabId) => onMoveTabToPane(tabId, 1)}
-            onOpenPalette={onOpenPalette}
+            onCancelPicker={pane.tabs[0] ? () => onSelectTab(1, pane.tabs[0]) : undefined}
             onCloseSplit={onCloseSplit}
           />
         ) : activeTabId === HOME_TAB_ID || !activeSession ? (
@@ -209,7 +253,7 @@ export function MainWorkspaceArea({
             snippets={workspace.snippets}
             personalVaultId={personalVaultId}
             clipboardClearSecs={clipboardClearSecs}
-            isObscured={isObscured || Boolean(tabMenu)}
+            isObscured={effectiveObscured}
             onCopyHost={onCopyHost}
             onCopyPassword={onCopyPassword}
             onSendWol={onSendWol}
@@ -243,69 +287,16 @@ export function MainWorkspaceArea({
       <TabContextMenu
         menu={tabMenu}
         layoutMode={layoutMode}
+        openSessions={sessions}
         onClose={() => setTabMenu(null)}
         onDuplicate={onDuplicateSession}
         onMoveToOtherPane={onMoveTabToPane}
-        onSplitMode={(mode, tabId) => onSplitMode(mode, tabId)}
+        onSplitWithSession={(mode, p, s) => onSplitMode(mode, p, s)}
+        onSplitWithPicker={(mode, p) => onSplitMode(mode, p)}
         onDetach={onDetachSession}
         onCloseOthers={onCloseOtherTabs}
         onCloseTab={onCloseTab}
       />
     </>
-  );
-}
-
-function EmptySplitDropzone({
-  onDropTab,
-  onOpenPalette,
-  onCloseSplit,
-}: {
-  onDropTab: (tabId: string) => void;
-  onOpenPalette: () => void;
-  onCloseSplit: () => void;
-}) {
-  const [dragOver, setDragOver] = useState(false);
-
-  return (
-    <div
-      onDragOver={(e) => {
-        if (e.dataTransfer.types.includes("application/malvision-tab")) {
-          e.preventDefault();
-          setDragOver(true);
-        }
-      }}
-      onDragLeave={() => setDragOver(false)}
-      onDrop={(e) => {
-        setDragOver(false);
-        const raw = e.dataTransfer.getData("application/malvision-tab");
-        if (!raw) return;
-        try {
-          const parsed = JSON.parse(raw) as { tabId?: string };
-          if (parsed.tabId) onDropTab(parsed.tabId);
-        } catch {
-          // ignore
-        }
-      }}
-      className={`flex-1 min-h-0 flex flex-col items-center justify-center p-6 text-center transition-colors ${
-        dragOver ? "bg-[var(--accent-soft)]/50 ring-2 ring-inset ring-[var(--accent)]" : ""
-      }`}
-    >
-      <div className="max-w-sm rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)]/70 p-6 flex flex-col items-center gap-3">
-        <div className="w-9 h-9 rounded-lg bg-[var(--accent-soft)] text-[var(--accent-hover)] flex items-center justify-center">
-          <Columns2 className="w-4 h-4" />
-        </div>
-        <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-          Glissez un onglet de session ici ou lancez une connexion dans ce panneau
-        </p>
-        <div className="flex items-center gap-2 mt-1">
-          <Button size="xs" variant="primary" icon={<Plus className="w-3 h-3" />} onClick={onOpenPalette}>
-            Ouvrir (Ctrl+K)
-          </Button>
-          <Button size="xs" variant="ghost" icon={<X className="w-3 h-3" />} onClick={onCloseSplit}>
-            Fermer le split
-          </Button>
-        </div>
-      </div>
-    </div>
   );
 }

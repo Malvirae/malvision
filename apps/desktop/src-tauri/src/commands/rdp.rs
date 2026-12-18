@@ -11,8 +11,8 @@ use crate::commands::cred_resolver::{resolve_session_connection, update_session_
 use crate::commands::rdp_events::{emit_rdp_status, handle_rdp_host_event};
 use crate::rdp_manager::{
     RdpSessionSnapshotDto, RdpStateRegistry, RdpStatusEventDto, destroy_rdp_session,
-    insert_host_on_main, resolve_parent_hwnd_raw, run_on_main_async, sync_host_bounds_on_main,
-    with_main_host_mut, with_main_hosts_mut,
+    insert_host_on_main, resolve_parent_hwnd_raw, run_on_main_async, set_visible_rdp_sessions,
+    sync_host_bounds_on_main, with_main_host_mut, with_main_hosts_mut,
 };
 use crate::sessions::SessionStatus;
 use crate::state::AppState;
@@ -323,4 +323,13 @@ pub fn rdp_get_snapshot(
     state: State<'_, AppState>,
 ) -> Result<Option<RdpSessionSnapshotDto>, String> {
     Ok(state.lock_rdp()?.snapshot(session_id))
+}
+
+#[tauri::command]
+pub async fn rdp_set_visible_sessions(
+    window_label: String,
+    visible_session_ids: Vec<Uuid>,
+    app: AppHandle,
+) -> Result<(), String> {
+    set_visible_rdp_sessions(&app, &window_label, visible_session_ids).await
 }

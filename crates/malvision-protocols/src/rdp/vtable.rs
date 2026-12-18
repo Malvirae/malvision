@@ -6,6 +6,9 @@ use windows::Win32::Foundation::{
     HWND, S_OK, SysAllocStringLen, SysFreeString, VARIANT_BOOL, VARIANT_TRUE,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetSystemMetrics, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN,
+};
 use windows_core::{BSTR, GUID, HRESULT, IUnknown, Interface};
 use zeroize::Zeroize;
 
@@ -147,11 +150,25 @@ pub(crate) unsafe fn apply_rdp_configuration(
         put_bstr(client, 88, &config.username)
             .map_err(|hr| format!("Erreur configuration utilisateur RDP ({hr:?})"))?;
 
-        let (cw, ch) = config
-            .custom_resolution
-            .unwrap_or((config.width, config.height));
-        let _ = put_i32(client, 144, cw.clamp(640, 4096) as i32);
-        let _ = put_i32(client, 160, ch.clamp(480, 2160) as i32);
+        let (cw, ch) = if config.multi_monitor {
+            let vx = GetSystemMetrics(SM_CXVIRTUALSCREEN);
+            let vy = GetSystemMetrics(SM_CYVIRTUALSCREEN);
+            if vx > 0 && vy > 0 {
+                ((vx as u32).clamp(640, 7680), (vy as u32).clamp(480, 4320))
+            } else {
+                (
+                    config.width.clamp(640, 7680),
+                    config.height.clamp(480, 4320),
+                )
+            }
+        } else {
+            let (raw_w, raw_h) = config
+                .custom_resolution
+                .unwrap_or((config.width, config.height));
+            (raw_w.clamp(640, 4096), raw_h.clamp(480, 2160))
+        };
+        let _ = put_i32(client, 144, cw as i32);
+        let _ = put_i32(client, 160, ch as i32);
         let _ = put_i32(client, 296, 32);
 
         let _ = put_bstr(
@@ -166,11 +183,9 @@ pub(crate) unsafe fn apply_rdp_configuration(
         {
             put_i32(&adv, 280, i32::from(config.port))
                 .map_err(|hr| format!("Erreur configuration port RDP ({hr:?})"))?;
-            let _ = put_bool(
-                &adv,
-                832,
-                config.dynamic_resolution || config.custom_resolution.is_some(),
-            );
+            // Toujours activer SmartSizing en mode embarqué (pour éviter le rognage en split haut/bas < 480px)
+            // et le désactiver en mode multi-écrans natif.
+            let _ = put_bool(&adv, 832, !config.multi_monitor);
             let _ = put_bool(&adv, 1192, config.redirect_clipboard);
             let _ = put_bool(&adv, 968, config.redirect_drives);
             let _ = put_bool(&adv, 984, config.redirect_printers);
@@ -221,7 +236,17 @@ pub(crate) unsafe fn apply_rdp_configuration(
         }
 
         if let Some(ns5) = query_interface(client, &IID_IMS_RDP_CLIENT_NON_SCRIPTABLE_5) {
-            let _ = put_bool(&ns5, 424, config.multi_monitor);
+            put_bool(&ns5, 424, config.multi_monitor).map_err(|hr| {
+                format!(
+                    "Erreur configuration UseMultimon RDP (HRESULT 0x{:08X})",
+                    hr.0 as u32
+                )
+            })?;
+        } else if config.multi_monitor {
+            return Err(
+                "Interface IMsRdpClientNonScriptable5 indisponible pour le mode multi-écrans"
+                    .to_string(),
+            );
         }
 
         // Sans multi-écrans explicite, forcer le mode embarqué (VARIANT_FALSE) avant Connect()

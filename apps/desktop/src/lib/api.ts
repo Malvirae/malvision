@@ -228,6 +228,8 @@ export const api = {
     invoke<void>("rdp_disconnect", { sessionId }),
   rdpGetSnapshot: (sessionId: string) =>
     invoke<RdpSessionSnapshot | null>("rdp_get_snapshot", { sessionId }),
+  rdpSetVisibleSessions: (windowLabel: string, visibleSessionIds: string[]) =>
+    invoke<void>("rdp_set_visible_sessions", { windowLabel, visibleSessionIds }),
 
   webOpen: (
     sessionId: string,
@@ -250,6 +252,8 @@ export const api = {
   webClose: (sessionId: string) => invoke<void>("web_close", { sessionId }),
   webGetSnapshot: (sessionId: string) =>
     invoke<WebSessionSnapshot | null>("web_get_snapshot", { sessionId }),
+  webSetVisibleSessions: (windowLabel: string, visibleSessionIds: string[]) =>
+    invoke<void>("web_set_visible_sessions", { windowLabel, visibleSessionIds }),
 
   detectExternalApps: () => invoke<DetectedExternalApps>("detect_external_apps"),
   externalLaunch: (sessionId: string) =>

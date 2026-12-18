@@ -1,12 +1,12 @@
 use std::ffi::c_void;
 
-use windows::Win32::Foundation::{HWND, LPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, RECT};
 use windows::Win32::Graphics::Gdi::{RDW_ALLCHILDREN, RDW_INVALIDATE, RDW_UPDATENOW, RedrawWindow};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumChildWindows, GW_CHILD, GWL_STYLE, GetParent, GetWindow, GetWindowLongPtrW, HWND_TOP,
-    IsWindow, SET_WINDOW_POS_FLAGS, SW_HIDE, SW_SHOW, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
-    SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SetWindowLongPtrW, SetWindowPos, ShowWindow,
-    WS_CLIPCHILDREN, WS_CLIPSIBLINGS,
+    EnumChildWindows, GW_CHILD, GWL_STYLE, GetClientRect, GetParent, GetWindow, GetWindowLongPtrW,
+    HWND_TOP, IsWindow, SET_WINDOW_POS_FLAGS, SW_HIDE, SW_SHOW, SWP_FRAMECHANGED, SWP_NOACTIVATE,
+    SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SetWindowLongPtrW, SetWindowPos,
+    ShowWindow, WS_CLIPCHILDREN, WS_CLIPSIBLINGS,
 };
 use windows_core::BOOL;
 
@@ -83,8 +83,25 @@ pub(crate) unsafe fn position_and_show_rdp_hwnd(
         }
         ensure_parent_clipping(parent_hwnd);
 
-        let w = bounds.width.max(100);
-        let h = bounds.height.max(100);
+        let mut x = bounds.x.max(0);
+        let mut y = bounds.y.max(0);
+        let mut w = bounds.width.max(50);
+        let mut h = bounds.height.max(50);
+
+        let mut parent_rect = RECT::default();
+        if is_valid_hwnd(parent_hwnd)
+            && GetClientRect(parent_hwnd, &mut parent_rect).is_ok()
+            && parent_rect.right > 0
+            && parent_rect.bottom > 0
+        {
+            x = bounds.x.clamp(0, (parent_rect.right - 1).max(0));
+            y = bounds.y.clamp(0, (parent_rect.bottom - 1).max(0));
+            let max_w = (parent_rect.right - x).max(1);
+            let max_h = (parent_rect.bottom - y).max(1);
+            w = bounds.width.clamp(50.min(max_w), max_w);
+            h = bounds.height.clamp(50.min(max_h), max_h);
+        }
+
         let mut flags = SWP_SHOWWINDOW | SWP_NOACTIVATE;
         if frame_changed {
             flags |= SWP_FRAMECHANGED;
@@ -92,7 +109,7 @@ pub(crate) unsafe fn position_and_show_rdp_hwnd(
             flags |= SET_WINDOW_POS_FLAGS(0);
         }
 
-        let _ = SetWindowPos(ax_hwnd, Some(HWND_TOP), bounds.x, bounds.y, w, h, flags);
+        let _ = SetWindowPos(ax_hwnd, Some(HWND_TOP), x, y, w, h, flags);
 
         if let Ok(inner) = GetWindow(ax_hwnd, GW_CHILD)
             && is_valid_hwnd(inner)

@@ -206,6 +206,94 @@ fn mstscax_com_host_instantiates_resizes_and_destroys_cleanly() {
     }
 }
 
+#[cfg(windows)]
+#[test]
+fn mstscax_use_multimon_com_roundtrip() {
+    use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+    use windows::Win32::System::Ole::{OleInitialize, OleUninitialize};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        CW_USEDEFAULT, CreateWindowExW, DestroyWindow, WINDOW_EX_STYLE, WS_OVERLAPPEDWINDOW,
+    };
+    use windows_core::w;
+
+    unsafe {
+        let _ = OleInitialize(None);
+        let hinstance = GetModuleHandleW(None).expect("GetModuleHandleW");
+        let parent = CreateWindowExW(
+            WINDOW_EX_STYLE(0),
+            w!("STATIC"),
+            w!("MalvisionV2MultimonTest"),
+            WS_OVERLAPPEDWINDOW,
+            CW_USEDEFAULT,
+            CW_USEDEFAULT,
+            800,
+            600,
+            None,
+            None,
+            Some(hinstance.into()),
+            None,
+        )
+        .expect("parent window");
+
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let mut host = RdpNativeHost::create(
+            parent.0 as isize,
+            RdpHostBounds {
+                x: 0,
+                y: 0,
+                width: 800,
+                height: 600,
+            },
+            tx,
+        )
+        .expect("MsTscAx ActiveX instantiation");
+
+        host.set_use_multimon(true).expect("put_UseMultimon(true)");
+        assert!(
+            host.use_multimon().expect("get_UseMultimon()"),
+            "UseMultimon must read back true after setting true"
+        );
+
+        host.set_use_multimon(false)
+            .expect("put_UseMultimon(false)");
+        assert!(
+            !host.use_multimon().expect("get_UseMultimon()"),
+            "UseMultimon must read back false after setting false"
+        );
+
+        let mm_cfg = RdpSessionConfig {
+            host: "10.0.0.10".into(),
+            port: 3389,
+            username: "admin".into(),
+            domain: "".into(),
+            password: None,
+            dynamic_resolution: true,
+            custom_resolution: None,
+            redirect_clipboard: true,
+            redirect_drives: false,
+            redirect_audio: false,
+            redirect_printers: false,
+            multi_monitor: true,
+            gateway_host: None,
+            keyboard_hook_mode: KeyboardHookMode::OnRemote,
+            width: 800,
+            height: 600,
+        };
+        host.apply_configuration(&mm_cfg)
+            .expect("apply multi_monitor configuration");
+        assert!(
+            host.use_multimon().expect("get_UseMultimon after config"),
+            "UseMultimon must stay enabled when multi_monitor=true"
+        );
+        host.hide();
+
+        host.disconnect_and_destroy();
+        drop(host);
+        let _ = DestroyWindow(parent);
+        OleUninitialize();
+    }
+}
+
 #[test]
 fn external_command_builders_protect_passwords_and_block_injection() {
     let any_exe = Path::new(r"C:\Program Files (x86)\AnyDesk\AnyDesk.exe");

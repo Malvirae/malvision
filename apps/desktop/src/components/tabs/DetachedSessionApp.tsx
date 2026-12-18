@@ -83,6 +83,14 @@ export function DetachedSessionApp({ sessionId }: DetachedSessionAppProps) {
     workspace?.connections.find((c) => c.connection.id === session?.connection_id) ?? null;
   const vault = workspace?.vaults.find((v) => v.id === session?.vault_id);
   const appWindow = getCurrentWindow();
+  const windowLabel = appWindow.label;
+
+  useEffect(() => {
+    const rdpIds = session?.protocol === "rdp" ? [session.session_id] : [];
+    const webIds = session?.protocol === "web" ? [session.session_id] : [];
+    void api.rdpSetVisibleSessions(windowLabel, rdpIds).catch(() => {});
+    void api.webSetVisibleSessions(windowLabel, webIds).catch(() => {});
+  }, [session?.protocol, session?.session_id, windowLabel]);
 
   return (
     <div className="h-screen w-screen flex flex-col bg-[var(--bg-app)] text-[var(--text-primary)] overflow-hidden">

@@ -1,17 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { api } from "../lib/api";
+import {
+  HOME_TAB_ID,
+  type LayoutMode,
+  type PaneState,
+  closeSplitState,
+  openSplitWithPickerState,
+  placeTabInPane,
+  splitWithExplicitPairState,
+  swapPanesState,
+  syncPanesWithMainSessions,
+} from "../lib/paneLayout";
 import type { MergedConnection, SessionTab, WorkspaceSnapshot } from "../types/models";
 import type { ToastTone } from "./useToasts";
 
-export const HOME_TAB_ID = "home";
-
-export type LayoutMode = "single" | "split-horizontal" | "split-vertical";
-
-export interface PaneState {
-  tabs: string[];
-  activeTabId: string;
-}
+export { HOME_TAB_ID, type LayoutMode, type PaneState };
 
 interface UseWorkspaceTabsArgs {
   applyWorkspace: (ws: WorkspaceSnapshot) => void;
@@ -33,36 +37,7 @@ export function useWorkspaceTabs({ applyWorkspace, pushToast }: UseWorkspaceTabs
     const mainIds = new Set(
       nextSessions.filter((s) => s.window_label === "main").map((s) => s.session_id),
     );
-    setPanes((prev) => {
-      const filterTabs = (tabs: string[], includeHome: boolean) => {
-        const cleaned = tabs.filter((t) => (t === HOME_TAB_ID ? includeHome : mainIds.has(t)));
-        if (includeHome && !cleaned.includes(HOME_TAB_ID)) {
-          cleaned.unshift(HOME_TAB_ID);
-        }
-        return cleaned;
-      };
-      const p0Tabs = filterTabs(prev[0].tabs, true);
-      const p1Tabs = filterTabs(prev[1].tabs, false);
-
-      // Ensure any newly arrived main-window session not in either pane is appended to pane 0.
-      for (const id of mainIds) {
-        if (!p0Tabs.includes(id) && !p1Tabs.includes(id)) {
-          p0Tabs.push(id);
-        }
-      }
-
-      const p0Active = p0Tabs.includes(prev[0].activeTabId)
-        ? prev[0].activeTabId
-        : p0Tabs[p0Tabs.length - 1] ?? HOME_TAB_ID;
-      const p1Active = p1Tabs.includes(prev[1].activeTabId)
-        ? prev[1].activeTabId
-        : p1Tabs[p1Tabs.length - 1] ?? "";
-
-      return [
-        { tabs: p0Tabs, activeTabId: p0Active },
-        { tabs: p1Tabs, activeTabId: p1Active },
-      ];
-    });
+    setPanes((prev) => syncPanesWithMainSessions(prev, mainIds));
   }, []);
 
   useEffect(() => {
@@ -74,13 +49,13 @@ export function useWorkspaceTabs({ applyWorkspace, pushToast }: UseWorkspaceTabs
     const unlistenFocus = listen<string>("session:focus", (ev) => {
       const targetId = ev.payload;
       setPanes((prev) => {
-        const p0Has = prev[0].tabs.includes(targetId);
-        const p1Has = prev[1].tabs.includes(targetId);
-        if (p1Has) {
+        if (prev[1].tabs.includes(targetId)) {
           setFocusedPaneIndex(1);
           return [prev[0], { ...prev[1], activeTabId: targetId }];
         }
-        const nextTabs = p0Has ? prev[0].tabs : [...prev[0].tabs, targetId];
+        const nextTabs = prev[0].tabs.includes(targetId)
+          ? prev[0].tabs
+          : [...prev[0].tabs, targetId];
         setFocusedPaneIndex(0);
         return [{ tabs: nextTabs, activeTabId: targetId }, prev[1]];
       });
@@ -93,12 +68,13 @@ export function useWorkspaceTabs({ applyWorkspace, pushToast }: UseWorkspaceTabs
   }, [syncWithSessions]);
 
   const openSessionForConnection = useCallback(
-    async (item: MergedConnection) => {
+    async (item: MergedConnection, explicitTargetPane?: 0 | 1) => {
       try {
         const res = await api.openSession(item.connection.id);
         applyWorkspace(res.snapshot);
         const newId = res.session.session_id;
-        const targetPane = layoutMode === "single" ? 0 : focusedPaneIndex;
+        const targetPane =
+          explicitTargetPane ?? (layoutMode === "single" ? 0 : focusedPaneIndex);
         setSessions((prev) => [...prev.filter((s) => s.session_id !== newId), res.session]);
         setPanes((prev) => {
           const next: [PaneState, PaneState] = [
@@ -197,22 +173,19 @@ export function useWorkspaceTabs({ applyWorkspace, pushToast }: UseWorkspaceTabs
     [pushToast, syncWithSessions],
   );
 
-  const focusTab = useCallback(
-    (paneIndex: 0 | 1, tabId: string) => {
-      setFocusedPaneIndex(paneIndex);
-      setPanes((prev) => {
-        const next: [PaneState, PaneState] = [
-          { ...prev[0], tabs: [...prev[0].tabs] },
-          { ...prev[1], tabs: [...prev[1].tabs] },
-        ];
-        if (next[paneIndex].tabs.includes(tabId)) {
-          next[paneIndex].activeTabId = tabId;
-        }
-        return next;
-      });
-    },
-    [],
-  );
+  const focusTab = useCallback((paneIndex: 0 | 1, tabId: string) => {
+    setFocusedPaneIndex(paneIndex);
+    setPanes((prev) => {
+      const next: [PaneState, PaneState] = [
+        { ...prev[0], tabs: [...prev[0].tabs] },
+        { ...prev[1], tabs: [...prev[1].tabs] },
+      ];
+      if (next[paneIndex].tabs.includes(tabId)) {
+        next[paneIndex].activeTabId = tabId;
+      }
+      return next;
+    });
+  }, []);
 
   const focusSessionById = useCallback((sessionId: string) => {
     setPanes((prev) => {
@@ -229,75 +202,41 @@ export function useWorkspaceTabs({ applyWorkspace, pushToast }: UseWorkspaceTabs
   }, []);
 
   const moveTabToPane = useCallback((tabId: string, targetPane: 0 | 1) => {
-    if (tabId === HOME_TAB_ID && targetPane === 1) return;
-    setPanes((prev) => {
-      const otherPane = targetPane === 0 ? 1 : 0;
-      const sourceTabs = prev[otherPane].tabs.filter((t) => t !== tabId);
-      const targetTabs = prev[targetPane].tabs.includes(tabId)
-        ? [...prev[targetPane].tabs]
-        : [...prev[targetPane].tabs, tabId];
-      const sourceActive = sourceTabs.includes(prev[otherPane].activeTabId)
-        ? prev[otherPane].activeTabId
-        : sourceTabs[sourceTabs.length - 1] ?? (otherPane === 0 ? HOME_TAB_ID : "");
-      const next: [PaneState, PaneState] = [
-        { tabs: [], activeTabId: "" },
-        { tabs: [], activeTabId: "" },
-      ];
-      next[otherPane] = { tabs: sourceTabs, activeTabId: sourceActive };
-      next[targetPane] = { tabs: targetTabs, activeTabId: tabId };
-      return next;
-    });
+    setPanes((prev) => placeTabInPane(prev, tabId, targetPane));
     setFocusedPaneIndex(targetPane);
   }, []);
 
   const splitWithMode = useCallback(
-    (mode: "split-horizontal" | "split-vertical", tabId?: string) => {
+    (
+      mode: "split-horizontal" | "split-vertical",
+      primaryTabId?: string,
+      secondaryTabId?: string,
+    ) => {
       setLayoutMode(mode);
       setPanes((prev) => {
-        if (tabId && tabId !== HOME_TAB_ID) {
-          const p0Tabs = prev[0].tabs.filter((t) => t !== tabId);
-          const p1Tabs = prev[1].tabs.includes(tabId) ? [...prev[1].tabs] : [...prev[1].tabs, tabId];
-          const p0Active = p0Tabs.includes(prev[0].activeTabId)
-            ? prev[0].activeTabId
-            : p0Tabs[p0Tabs.length - 1] ?? HOME_TAB_ID;
-          return [
-            { tabs: p0Tabs, activeTabId: p0Active },
-            { tabs: p1Tabs, activeTabId: tabId },
-          ];
+        if (secondaryTabId) {
+          return splitWithExplicitPairState(prev, primaryTabId, secondaryTabId);
         }
-        // If splitting without specifying a tab, keep pane 1 as-is if non-empty or move last session.
-        if (prev[1].tabs.length > 0) return prev;
-        const movable = prev[0].tabs.find((t) => t !== HOME_TAB_ID && t === prev[0].activeTabId)
-          ?? prev[0].tabs.find((t) => t !== HOME_TAB_ID);
-        if (!movable) return prev;
-        const p0Tabs = prev[0].tabs.filter((t) => t !== movable);
-        return [
-          { tabs: p0Tabs, activeTabId: p0Tabs[p0Tabs.length - 1] ?? HOME_TAB_ID },
-          { tabs: [movable], activeTabId: movable },
-        ];
+        return openSplitWithPickerState(prev, primaryTabId, !primaryTabId && layoutMode !== "single");
       });
+      if (!secondaryTabId) {
+        setFocusedPaneIndex(1);
+      }
     },
-    [],
+    [layoutMode],
   );
 
   const closeSplit = useCallback(() => {
     setLayoutMode("single");
     setFocusedPaneIndex(0);
-    setPanes((prev) => {
-      const merged = [...prev[0].tabs];
-      for (const t of prev[1].tabs) {
-        if (!merged.includes(t)) merged.push(t);
-      }
-      return [
-        { tabs: merged, activeTabId: prev[0].activeTabId || HOME_TAB_ID },
-        { tabs: [], activeTabId: "" },
-      ];
-    });
+    setPanes((prev) => closeSplitState(prev));
   }, []);
 
   const toggleSplitHorizontal = useCallback(() => {
     if (layoutMode === "split-horizontal") {
       closeSplit();
+    } else if (layoutMode === "split-vertical") {
+      setLayoutMode("split-horizontal");
     } else {
       splitWithMode("split-horizontal");
     }
@@ -306,10 +245,27 @@ export function useWorkspaceTabs({ applyWorkspace, pushToast }: UseWorkspaceTabs
   const toggleSplitVertical = useCallback(() => {
     if (layoutMode === "split-vertical") {
       closeSplit();
+    } else if (layoutMode === "split-horizontal") {
+      setLayoutMode("split-vertical");
     } else {
       splitWithMode("split-vertical");
     }
   }, [closeSplit, layoutMode, splitWithMode]);
+
+  const switchSplitOrientation = useCallback(() => {
+    setLayoutMode((prev) =>
+      prev === "split-horizontal" ? "split-vertical" : "split-horizontal",
+    );
+  }, []);
+
+  const swapPanes = useCallback(() => {
+    setPanes((prev) => swapPanesState(prev));
+  }, []);
+
+  const openSplitPickerInPane1 = useCallback(() => {
+    setFocusedPaneIndex(1);
+    setPanes((prev) => [prev[0], { ...prev[1], activeTabId: "" }]);
+  }, []);
 
   const cycleActiveTab = useCallback(
     (delta: 1 | -1) => {
@@ -352,6 +308,9 @@ export function useWorkspaceTabs({ applyWorkspace, pushToast }: UseWorkspaceTabs
     closeSplit,
     toggleSplitHorizontal,
     toggleSplitVertical,
+    switchSplitOrientation,
+    swapPanes,
+    openSplitPickerInPane1,
     cycleActiveTab,
     selectTabByNumber,
   };

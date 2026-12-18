@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
@@ -85,6 +85,14 @@ impl WebSessionManager {
     pub fn drain_all(&mut self) -> Vec<WebSessionEntry> {
         self.entries.drain().map(|(_, v)| v).collect()
     }
+
+    pub fn entries_in_window(&self, window_label: &str) -> Vec<(Uuid, String)> {
+        self.entries
+            .iter()
+            .filter(|&(_, entry)| entry.window_label == window_label)
+            .map(|(id, entry)| (*id, entry.webview_label.clone()))
+            .collect()
+    }
 }
 
 pub fn close_web_session(app: &AppHandle, session_id: Uuid) {
@@ -109,6 +117,22 @@ pub fn close_all_web_sessions(app: &AppHandle) {
     for entry in entries {
         if let Some(wv) = app.get_webview(&entry.webview_label) {
             let _ = wv.close();
+        }
+    }
+}
+
+pub fn set_visible_web_sessions(app: &AppHandle, window_label: &str, visible_ids: &[Uuid]) {
+    let visible_set: HashSet<Uuid> = visible_ids.iter().copied().collect();
+    let entries = app
+        .state::<crate::state::AppState>()
+        .lock_web()
+        .map(|w| w.entries_in_window(window_label))
+        .unwrap_or_default();
+    for (sid, wv_label) in entries {
+        if !visible_set.contains(&sid)
+            && let Some(wv) = app.get_webview(&wv_label)
+        {
+            let _ = wv.hide();
         }
     }
 }
