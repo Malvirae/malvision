@@ -155,6 +155,10 @@ export interface UiSettings {
   start_minimized: boolean;
   clipboard_clear_secs: number;
   confirm_exit_active_sessions: boolean;
+  anydesk_path: string | null;
+  rustdesk_path: string | null;
+  allow_rustdesk_cli_password: boolean;
+  rdp_default_keyboard_hook: "local" | "remote" | "fullscreen_only";
 }
 
 export interface VaultSummary {
@@ -299,80 +303,4 @@ export interface SshSessionSnapshot {
   pending_host_key: HostKeyPromptInfo | null;
 }
 
-export type FileTransferProtocol = "sftp" | "ftps" | "ftp";
-
-export interface FileEntry {
-  name: string;
-  path: string;
-  is_dir: boolean;
-  is_symlink: boolean;
-  size: number;
-  modified_at: string | null;
-  permissions: string | null;
-}
-
-export type TransferDirection = "upload" | "download";
-
-export type TransferStatus =
-  | "queued"
-  | "running"
-  | "completed"
-  | "cancelled"
-  | "failed";
-
-export interface TransferProgressEvent {
-  transfer_id: string;
-  file_name: string;
-  direction: TransferDirection;
-  transferred_bytes: number;
-  total_bytes: number | null;
-  bytes_per_sec: number;
-  status: TransferStatus;
-  error: string | null;
-}
-
-export type FileLogLevel = "info" | "warn" | "error";
-
-export interface FileLogEntry {
-  timestamp: string;
-  level: FileLogLevel;
-  message: string;
-}
-
-export interface FileConnectResult {
-  initial_remote_path: string;
-  initial_local_path: string;
-  is_encrypted: boolean;
-  protocol: FileTransferProtocol;
-}
-
-export interface FileStatusEvent {
-  status: SessionStatus;
-  detail: string | null;
-  needs_passphrase: boolean;
-  needs_password: boolean;
-}
-
-export interface FileSessionSnapshot {
-  connected: boolean;
-  status: SessionStatus;
-  last_error: string | null;
-  needs_passphrase: boolean;
-  needs_password: boolean;
-  is_encrypted: boolean;
-  protocol: FileTransferProtocol;
-  initial_remote_path: string;
-  initial_local_path: string;
-  pending_host_key: HostKeyPromptInfo | null;
-  logs: FileLogEntry[];
-}
-
-export interface RemoteDownloadEntry {
-  path: string;
-  is_dir: boolean;
-}
-
-export interface ExternalEditUploadedEvent {
-  remote_path: string;
-  file_name: string;
-}
+export * from "./sessions";

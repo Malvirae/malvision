@@ -4,6 +4,7 @@ import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
 import { Modal } from "../ui/Modal";
 import { SegmentedControl } from "../ui/SegmentedControl";
+import { SettingsProtocolsSection } from "./SettingsProtocolsSection";
 
 interface SettingsModalProps {
   open: boolean;
@@ -165,6 +166,8 @@ export function SettingsModal({
           />
           Démarrer réduit dans la zone de notification
         </label>
+
+        <SettingsProtocolsSection draft={draft} onChange={setDraft} />
 
         <div className="rounded-lg bg-[var(--bg-input)] border border-[var(--border-subtle)] p-3 text-[11px]">
           <div className="text-[var(--text-muted)]">Répertoire local v2 (isolé de la v1)</div>

@@ -2,11 +2,15 @@ import { invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import type {
   BootstrapState,
+  DetectedExternalApps,
+  ExternalLaunchResult,
   FileConnectResult,
   FileEntry,
   FileLogEntry,
   FileSessionSnapshot,
   OpenSessionResult,
+  RdpBounds,
+  RdpSessionSnapshot,
   RemoteDownloadEntry,
   SessionTab,
   SshSessionSnapshot,
@@ -14,6 +18,8 @@ import type {
   UiSettings,
   V1ImportReport,
   VaultSummary,
+  WebBounds,
+  WebSessionSnapshot,
   WorkspaceSnapshot,
 } from "../types/models";
 import type {
@@ -205,6 +211,49 @@ export const api = {
     invoke<void>("files_write_remote_text", { sessionId, remotePath, content }),
   filesOpenExternalEditor: (sessionId: string, remotePath: string) =>
     invoke<string>("files_open_external_editor", { sessionId, remotePath }),
+
+  rdpConnect: (sessionId: string, windowLabel: string, bounds: RdpBounds) =>
+    invoke<RdpSessionSnapshot>("rdp_connect", { sessionId, windowLabel, bounds }),
+  rdpSyncBounds: (
+    sessionId: string,
+    windowLabel: string,
+    bounds: RdpBounds,
+    visible: boolean,
+  ) => invoke<void>("rdp_sync_bounds", { sessionId, windowLabel, bounds, visible }),
+  rdpSendAction: (
+    sessionId: string,
+    action: "ctrl_alt_del" | "ctrl_alt_end" | "fullscreen" | "focus",
+  ) => invoke<void>("rdp_send_action", { sessionId, action }),
+  rdpDisconnect: (sessionId: string) =>
+    invoke<void>("rdp_disconnect", { sessionId }),
+  rdpGetSnapshot: (sessionId: string) =>
+    invoke<RdpSessionSnapshot | null>("rdp_get_snapshot", { sessionId }),
+
+  webOpen: (
+    sessionId: string,
+    windowLabel: string,
+    bounds: WebBounds,
+    visible: boolean,
+  ) => invoke<WebSessionSnapshot>("web_open", { sessionId, windowLabel, bounds, visible }),
+  webSyncBounds: (
+    sessionId: string,
+    windowLabel: string,
+    bounds: WebBounds,
+    visible: boolean,
+  ) => invoke<void>("web_sync_bounds", { sessionId, windowLabel, bounds, visible }),
+  webNavigate: (sessionId: string, url: string) =>
+    invoke<string>("web_navigate", { sessionId, url }),
+  webAction: (
+    sessionId: string,
+    action: "back" | "forward" | "reload" | "open_external",
+  ) => invoke<void>("web_action", { sessionId, action }),
+  webClose: (sessionId: string) => invoke<void>("web_close", { sessionId }),
+  webGetSnapshot: (sessionId: string) =>
+    invoke<WebSessionSnapshot | null>("web_get_snapshot", { sessionId }),
+
+  detectExternalApps: () => invoke<DetectedExternalApps>("detect_external_apps"),
+  externalLaunch: (sessionId: string) =>
+    invoke<ExternalLaunchResult>("external_launch", { sessionId }),
 };
 
 export async function pickVaultToOpen(): Promise<string | null> {
@@ -238,6 +287,15 @@ export async function pickPrivateKeyFile(): Promise<string | null> {
   const res = await open({
     title: "Sélectionner une clé privée SSH",
     multiple: false,
+  });
+  return typeof res === "string" ? res : null;
+}
+
+export async function pickExecutableFile(title: string): Promise<string | null> {
+  const res = await open({
+    title,
+    multiple: false,
+    filters: [{ name: "Exécutable Windows", extensions: ["exe"] }],
   });
   return typeof res === "string" ? res : null;
 }

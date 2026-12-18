@@ -8,9 +8,12 @@ use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder
 use uuid::Uuid;
 
 use crate::dto::{WorkspaceSnapshotDto, build_workspace_snapshot};
+use crate::rdp_manager::destroy_all_rdp_sessions;
+use crate::rdp_manager::destroy_rdp_session;
 use crate::sessions::{SessionStatus, SessionTabDto};
 use crate::state::{AppState, UiThemeMode};
 use crate::tray::show_main_window;
+use crate::web_manager::{close_all_web_sessions, close_web_session};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct OpenSessionResultDto {
@@ -74,6 +77,8 @@ pub async fn close_session(
 ) -> Result<Vec<SessionTabDto>, String> {
     state.disconnect_ssh_session(session_id);
     state.disconnect_file_session(session_id);
+    destroy_rdp_session(&app, session_id);
+    close_web_session(&app, session_id);
 
     let (removed, all_sessions) = {
         let mut reg = state.lock_sessions()?;
@@ -122,7 +127,12 @@ pub fn reconnect_session(
             .ok_or_else(|| "Session introuvable".to_string())?;
         let st = if matches!(
             existing.protocol,
-            Protocol::Ssh | Protocol::Sftp | Protocol::Ftps | Protocol::Ftp
+            Protocol::Ssh
+                | Protocol::Sftp
+                | Protocol::Ftps
+                | Protocol::Ftp
+                | Protocol::Rdp
+                | Protocol::Web
         ) {
             SessionStatus::Connecting
         } else {
@@ -137,6 +147,10 @@ pub fn reconnect_session(
         Protocol::Sftp | Protocol::Ftps | Protocol::Ftp
     ) {
         state.disconnect_file_session(session_id);
+    } else if existing.protocol == Protocol::Rdp {
+        destroy_rdp_session(&app, session_id);
+    } else if existing.protocol == Protocol::Web {
+        close_web_session(&app, session_id);
     }
 
     let (updated, all_sessions) = {
@@ -262,6 +276,8 @@ pub async fn reattach_session_to_main(
 pub fn confirm_quit_app(app: AppHandle, state: State<'_, AppState>) {
     state.disconnect_all_ssh_sessions();
     state.disconnect_all_file_sessions();
+    destroy_all_rdp_sessions(&app);
+    close_all_web_sessions(&app);
     state.quitting_confirmed.store(true, Ordering::SeqCst);
     app.exit(0);
 }

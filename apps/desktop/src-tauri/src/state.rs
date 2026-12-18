@@ -9,8 +9,10 @@ use malvision_vault::fs_util::{atomic_write_file, default_v2_data_dir};
 use serde::{Deserialize, Serialize};
 
 use crate::file_manager::FileSessionManager;
+use crate::rdp_manager::RdpStateRegistry;
 use crate::sessions::SessionRegistry;
 use crate::ssh_manager::SshSessionManager;
+use crate::web_manager::WebSessionManager;
 
 const UI_SETTINGS_FILE: &str = "ui_settings.json";
 
@@ -49,6 +51,14 @@ pub struct UiSettings {
     pub clipboard_clear_secs: u64,
     #[serde(default = "default_confirm_exit_active_sessions")]
     pub confirm_exit_active_sessions: bool,
+    #[serde(default)]
+    pub anydesk_path: Option<String>,
+    #[serde(default)]
+    pub rustdesk_path: Option<String>,
+    #[serde(default)]
+    pub allow_rustdesk_cli_password: bool,
+    #[serde(default = "default_rdp_keyboard_hook")]
+    pub rdp_default_keyboard_hook: String,
 }
 
 const fn default_sidebar_width() -> u16 {
@@ -63,6 +73,10 @@ const fn default_confirm_exit_active_sessions() -> bool {
     true
 }
 
+fn default_rdp_keyboard_hook() -> String {
+    "fullscreen_only".to_string()
+}
+
 impl Default for UiSettings {
     fn default() -> Self {
         Self {
@@ -74,6 +88,10 @@ impl Default for UiSettings {
             start_minimized: false,
             clipboard_clear_secs: default_clipboard_clear_secs(),
             confirm_exit_active_sessions: default_confirm_exit_active_sessions(),
+            anydesk_path: None,
+            rustdesk_path: None,
+            allow_rustdesk_cli_password: false,
+            rdp_default_keyboard_hook: default_rdp_keyboard_hook(),
         }
     }
 }
@@ -82,6 +100,12 @@ impl UiSettings {
     pub fn clamped(mut self) -> Self {
         self.sidebar_width = self.sidebar_width.clamp(240, 460);
         self.clipboard_clear_secs = self.clipboard_clear_secs.clamp(5, 300);
+        if !matches!(
+            self.rdp_default_keyboard_hook.as_str(),
+            "local" | "remote" | "fullscreen_only"
+        ) {
+            self.rdp_default_keyboard_hook = default_rdp_keyboard_hook();
+        }
         self
     }
 }
@@ -92,6 +116,8 @@ pub struct AppState {
     pub sessions: Mutex<SessionRegistry>,
     pub ssh: Arc<Mutex<SshSessionManager>>,
     pub files: Arc<Mutex<FileSessionManager>>,
+    pub rdp: Arc<Mutex<RdpStateRegistry>>,
+    pub web: Arc<Mutex<WebSessionManager>>,
     pub quitting_confirmed: AtomicBool,
     pub data_dir: PathBuf,
     pub clipboard_gen: Arc<AtomicU64>,
@@ -110,6 +136,8 @@ impl AppState {
             sessions: Mutex::new(SessionRegistry::default()),
             ssh: Arc::new(Mutex::new(SshSessionManager::default())),
             files: Arc::new(Mutex::new(FileSessionManager::default())),
+            rdp: Arc::new(Mutex::new(RdpStateRegistry::default())),
+            web: Arc::new(Mutex::new(WebSessionManager::default())),
             quitting_confirmed: AtomicBool::new(false),
             data_dir,
             clipboard_gen: Arc::new(AtomicU64::new(0)),
@@ -168,6 +196,18 @@ impl AppState {
         if let Ok(mut files) = self.files.lock() {
             files.disconnect_all();
         }
+    }
+
+    pub fn lock_rdp(&self) -> Result<MutexGuard<'_, RdpStateRegistry>, String> {
+        self.rdp
+            .lock()
+            .map_err(|_| "verrou interne RdpStateRegistry corrompu".to_string())
+    }
+
+    pub fn lock_web(&self) -> Result<MutexGuard<'_, WebSessionManager>, String> {
+        self.web
+            .lock()
+            .map_err(|_| "verrou interne WebSessionManager corrompu".to_string())
     }
 
     pub fn save_settings(&self, settings: &UiSettings) -> Result<(), String> {

@@ -28,10 +28,13 @@ chrono.workspace = true
 tokio.workspace = true
 thiserror.workspace = true
 uuid.workspace = true
-tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri = { version = "2", features = ["tray-icon", "image-png", "unstable"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"
 arboard = "3"
+
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

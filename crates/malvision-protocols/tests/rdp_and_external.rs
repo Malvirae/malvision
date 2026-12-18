@@ -1,0 +1,158 @@
+use std::path::Path;
+
+use malvision_core::KeyboardHookMode;
+use malvision_crypto::SecretString;
+use malvision_protocols::external::{
+    ExternalPasswordMode, build_anydesk_command_line, build_rustdesk_command_line,
+};
+use malvision_protocols::rdp::{RdpHostBounds, RdpNativeHost, RdpSessionConfig};
+use tokio::sync::mpsc;
+
+#[test]
+fn rdp_session_config_debug_redacts_password() {
+    let cfg = RdpSessionConfig {
+        host: "10.0.0.10".into(),
+        port: 3389,
+        username: "admin".into(),
+        domain: "CORP".into(),
+        password: Some(SecretString::new("SuperSecretRdpPass!".into())),
+        dynamic_resolution: true,
+        custom_resolution: None,
+        redirect_clipboard: true,
+        redirect_drives: false,
+        redirect_audio: true,
+        redirect_printers: false,
+        multi_monitor: false,
+        gateway_host: Some("rdgw.corp.local".into()),
+        keyboard_hook_mode: KeyboardHookMode::InFullScreenOnly,
+        width: 1280,
+        height: 720,
+    };
+
+    let dbg = format!("{cfg:?}");
+    assert!(!dbg.contains("SuperSecretRdpPass!"));
+    assert!(dbg.contains("[REDACTED]"));
+}
+
+#[cfg(windows)]
+#[test]
+fn mstscax_com_host_instantiates_resizes_and_destroys_cleanly() {
+    use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+    use windows::Win32::System::Ole::{OleInitialize, OleUninitialize};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        CW_USEDEFAULT, CreateWindowExW, DestroyWindow, WINDOW_EX_STYLE, WS_OVERLAPPEDWINDOW,
+    };
+    use windows_core::w;
+
+    unsafe {
+        let _ = OleInitialize(None);
+        let hinstance = GetModuleHandleW(None).expect("GetModuleHandleW");
+        let parent = CreateWindowExW(
+            WINDOW_EX_STYLE(0),
+            w!("STATIC"),
+            w!("MalvisionV2TestParent"),
+            WS_OVERLAPPEDWINDOW,
+            CW_USEDEFAULT,
+            CW_USEDEFAULT,
+            960,
+            600,
+            None,
+            None,
+            Some(hinstance.into()),
+            None,
+        )
+        .expect("parent window");
+
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let mut host = RdpNativeHost::create(
+            parent.0 as isize,
+            RdpHostBounds {
+                x: 0,
+                y: 0,
+                width: 960,
+                height: 600,
+            },
+            tx,
+        )
+        .expect("MsTscAx ActiveX instantiation");
+
+        assert_ne!(host.hwnd_raw(), 0);
+        assert_eq!(host.connection_state(), 0);
+        let _ = host.set_bounds(
+            RdpHostBounds {
+                x: 10,
+                y: 20,
+                width: 1024,
+                height: 768,
+            },
+            true,
+        );
+        let desc = host.describe_disconnect(516);
+        assert!(!desc.is_empty());
+
+        let parent2 = CreateWindowExW(
+            WINDOW_EX_STYLE(0),
+            w!("STATIC"),
+            w!("MalvisionV2TestParent2"),
+            WS_OVERLAPPEDWINDOW,
+            CW_USEDEFAULT,
+            CW_USEDEFAULT,
+            800,
+            500,
+            None,
+            None,
+            Some(hinstance.into()),
+            None,
+        )
+        .expect("second parent window");
+        host.reparent(
+            parent2.0 as isize,
+            RdpHostBounds {
+                x: 0,
+                y: 0,
+                width: 800,
+                height: 500,
+            },
+            false,
+        )
+        .expect("reparent MsTscAx");
+
+        host.disconnect_and_destroy();
+        drop(host);
+        let _ = DestroyWindow(parent2);
+        let _ = DestroyWindow(parent);
+        OleUninitialize();
+    }
+}
+
+#[test]
+fn external_command_builders_protect_passwords_and_block_injection() {
+    let any_exe = Path::new(r"C:\Program Files (x86)\AnyDesk\AnyDesk.exe");
+    let any_w = build_anydesk_command_line(any_exe, "123 456 789", true).expect("anydesk cmd");
+    let any_str = String::from_utf16_lossy(&any_w[..any_w.len() - 1]);
+    assert!(any_str.contains("--with-password"));
+    assert!(!any_str.contains("MySecret"));
+
+    assert!(build_anydesk_command_line(any_exe, "123 && calc", false).is_err());
+    assert!(build_anydesk_command_line(any_exe, "-oProxyCommand=bad", false).is_err());
+
+    let rust_exe = Path::new(r"C:\Program Files\RustDesk\rustdesk.exe");
+    let secret = SecretString::new("RustDeskSecret!".into());
+
+    let (safe_w, safe_mode) =
+        build_rustdesk_command_line(rust_exe, "987654321", Some(&secret), false)
+            .expect("rustdesk safe mode");
+    let safe_str = String::from_utf16_lossy(&safe_w[..safe_w.len() - 1]);
+    assert_eq!(safe_mode, ExternalPasswordMode::ClipboardRecommended);
+    assert!(!safe_str.contains("--password"));
+    assert!(!safe_str.contains("RustDeskSecret!"));
+
+    let (optin_w, optin_mode) =
+        build_rustdesk_command_line(rust_exe, "987654321", Some(&secret), true)
+            .expect("rustdesk optin mode");
+    let optin_str = String::from_utf16_lossy(&optin_w[..optin_w.len() - 1]);
+    assert_eq!(optin_mode, ExternalPasswordMode::CliOptIn);
+    assert!(optin_str.contains("--password \"RustDeskSecret!\""));
+
+    assert!(build_rustdesk_command_line(rust_exe, "123|evil", None, false).is_err());
+}

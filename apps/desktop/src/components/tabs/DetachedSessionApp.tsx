@@ -26,6 +26,10 @@ export function DetachedSessionApp({ sessionId }: DetachedSessionAppProps) {
     start_minimized: false,
     clipboard_clear_secs: 20,
     confirm_exit_active_sessions: true,
+    anydesk_path: null,
+    rustdesk_path: null,
+    allow_rustdesk_cli_password: false,
+    rdp_default_keyboard_hook: "fullscreen_only",
   });
   const [sessions, setSessions] = useState<SessionTab[]>([]);
   const [workspace, setWorkspace] = useState<WorkspaceSnapshot | null>(null);

@@ -34,6 +34,12 @@ pub enum ProtocolError {
     #[error("erreur transfert de fichiers : {0}")]
     FileTransfer(String),
 
+    #[error("erreur RDP : {0}")]
+    Rdp(String),
+
+    #[error("erreur application externe : {0}")]
+    ExternalApp(String),
+
     #[error("erreur E/S réseau : {0}")]
     Io(#[from] std::io::Error),
 

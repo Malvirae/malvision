@@ -56,6 +56,7 @@ export function useAppOverlayState(selectedFolderId: string | null) {
     credentialsOpen ||
     snippetsOpen ||
     settingsOpen ||
+    Boolean(contextMenu) ||
     Boolean(unlockTarget) ||
     connModalState.open ||
     folderModalState.open ||

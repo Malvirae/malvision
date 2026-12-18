@@ -46,7 +46,12 @@ impl SessionRegistry {
         };
         let live_connect = matches!(
             connection.protocol,
-            Protocol::Ssh | Protocol::Sftp | Protocol::Ftps | Protocol::Ftp
+            Protocol::Ssh
+                | Protocol::Sftp
+                | Protocol::Ftps
+                | Protocol::Ftp
+                | Protocol::Rdp
+                | Protocol::Web
         );
         let initial_status = if live_connect {
             SessionStatus::Connecting

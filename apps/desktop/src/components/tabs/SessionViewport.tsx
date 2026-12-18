@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { formatHostPort } from "../../lib/protocols";
 import type {
   MergedConnection,
@@ -6,14 +7,15 @@ import type {
   Snippet,
   TunnelStatusInfo,
   VaultSummary,
-  ViewportBounds,
 } from "../../types/models";
+import { ExternalSessionView } from "../external/ExternalSessionView";
 import { FileExplorerView, type FileExplorerHandle } from "../files/FileExplorerView";
+import { RdpSessionView, type RdpSessionHandle } from "../rdp/RdpSessionView";
 import { SshSnippetsDrawer } from "../ssh/SshSnippetsDrawer";
 import { SshTerminalView, type SshTerminalHandle } from "../ssh/SshTerminalView";
+import { WebSessionView } from "../web/WebSessionView";
 import { SessionNotesDrawer } from "./SessionNotesDrawer";
 import { SessionToolbar } from "./SessionToolbar";
-import { SessionWorkbenchBody } from "./SessionWorkbenchBody";
 
 interface SessionViewportProps {
   session: SessionTab;
@@ -24,7 +26,6 @@ interface SessionViewportProps {
   clipboardClearSecs: number;
   isObscured: boolean;
   isDetached?: boolean;
-  onBoundsChange?: (sessionId: string, bounds: ViewportBounds) => void;
   onCopyHost: (host: string) => void;
   onCopyPassword: (connId: string) => void;
   onSendWol: (item: MergedConnection) => void;
@@ -35,6 +36,7 @@ interface SessionViewportProps {
   onSavePersonalNotes: (item: MergedConnection, notes: string) => Promise<void>;
   onSaveSharedNotes: (item: MergedConnection, notes: string) => Promise<void>;
   onCreateSshSnippet?: (name: string, command: string) => Promise<void>;
+  onOpenSettings?: () => void;
   onNotify?: (title: string, tone: "info" | "success" | "error", detail?: string) => void;
 }
 
@@ -47,7 +49,6 @@ export function SessionViewport({
   clipboardClearSecs,
   isObscured,
   isDetached = false,
-  onBoundsChange,
   onCopyHost,
   onCopyPassword,
   onSendWol,
@@ -58,19 +59,13 @@ export function SessionViewport({
   onSavePersonalNotes,
   onSaveSharedNotes,
   onCreateSshSnippet,
+  onOpenSettings,
   onNotify,
 }: SessionViewportProps) {
-  const surfaceRef = useRef<HTMLDivElement>(null);
   const sshRef = useRef<SshTerminalHandle>(null);
   const filesRef = useRef<FileExplorerHandle>(null);
+  const rdpRef = useRef<RdpSessionHandle>(null);
 
-  const [bounds, setBounds] = useState<ViewportBounds>({
-    x: 0,
-    y: 0,
-    width: 0,
-    height: 0,
-    visible: !isObscured,
-  });
   const [drawer, setDrawer] = useState<"none" | "notes" | "snippets">("none");
   const [noteTab, setNoteTab] = useState<"personal" | "shared">("personal");
   const [personalDraft, setPersonalDraft] = useState("");
@@ -78,45 +73,28 @@ export function SessionViewport({
   const [savingNotes, setSavingNotes] = useState(false);
   const [tunnels, setTunnels] = useState<TunnelStatusInfo[]>([]);
 
+  const windowLabel = useMemo(() => {
+    try {
+      return getCurrentWindow().label;
+    } catch {
+      return "main";
+    }
+  }, []);
+
   const isSsh = session.protocol === "ssh";
   const isFiles =
     session.protocol === "sftp" ||
     session.protocol === "ftps" ||
     session.protocol === "ftp";
+  const isRdp = session.protocol === "rdp";
+  const isWeb = session.protocol === "web";
+  const isExternal = session.protocol === "anydesk" || session.protocol === "rustdesk";
 
   useEffect(() => {
     if (!connection) return;
     setPersonalDraft(connection.personal_notes_markdown ?? "");
     setSharedDraft(connection.connection.notes_markdown);
   }, [connection]);
-
-  useEffect(() => {
-    if (isSsh || isFiles) return;
-    const el = surfaceRef.current;
-    if (!el) return;
-
-    const measure = () => {
-      const rect = el.getBoundingClientRect();
-      const next: ViewportBounds = {
-        x: Math.round(rect.left),
-        y: Math.round(rect.top),
-        width: Math.round(rect.width),
-        height: Math.round(rect.height),
-        visible: !isObscured && rect.width > 0 && rect.height > 0,
-      };
-      setBounds(next);
-      onBoundsChange?.(session.session_id, next);
-    };
-
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    window.addEventListener("resize", measure);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener("resize", measure);
-    };
-  }, [isFiles, isObscured, isSsh, onBoundsChange, session.session_id]);
 
   const endpoint = formatHostPort(session.host, session.protocol, session.port);
   const isReadOnlyShared = Boolean(vault?.is_read_only);
@@ -135,6 +113,11 @@ export function SessionViewport({
     }
   };
 
+  const webConfig =
+    connection?.connection.protocol_config.type === "web"
+      ? connection.connection.protocol_config
+      : null;
+
   return (
     <div className="flex-1 min-w-0 min-h-0 flex flex-col bg-[var(--bg-app)]">
       <SessionToolbar
@@ -143,6 +126,7 @@ export function SessionViewport({
         endpoint={endpoint}
         isSsh={isSsh}
         isFiles={isFiles}
+        isRdp={isRdp}
         drawer={drawer}
         tunnels={tunnels}
         clipboardClearSecs={clipboardClearSecs}
@@ -152,6 +136,7 @@ export function SessionViewport({
         onClearTerminal={() => sshRef.current?.clear()}
         onRefreshFiles={() => filesRef.current?.refresh()}
         onToggleTransfers={() => filesRef.current?.toggleDrawer()}
+        onRdpAction={(action) => rdpRef.current?.sendAction(action)}
         onCopyHost={onCopyHost}
         onCopyPassword={onCopyPassword}
         onSendWol={onSendWol}
@@ -161,6 +146,8 @@ export function SessionViewport({
             sshRef.current?.reconnect(null);
           } else if (isFiles) {
             filesRef.current?.reconnect();
+          } else if (isRdp) {
+            rdpRef.current?.reconnect();
           } else {
             onReconnect(session.session_id);
           }
@@ -184,16 +171,34 @@ export function SessionViewport({
             isObscured={isObscured}
             onNotify={onNotify}
           />
-        ) : (
-          <SessionWorkbenchBody
-            surfaceRef={surfaceRef}
+        ) : isRdp ? (
+          <RdpSessionView
+            ref={rdpRef}
+            sessionId={session.session_id}
+            windowLabel={windowLabel}
+            isObscured={isObscured}
+            onNotify={onNotify}
+          />
+        ) : isWeb ? (
+          <WebSessionView
+            sessionId={session.session_id}
+            windowLabel={windowLabel}
+            initialUrl={webConfig?.url || `https://${session.host}`}
+            isolatedSession={webConfig?.isolated_session ?? true}
+            ignoreCertErrors={webConfig?.ignore_cert_errors ?? false}
+            isObscured={isObscured}
+            onNotify={onNotify}
+          />
+        ) : isExternal ? (
+          <ExternalSessionView
             session={session}
             connection={connection}
-            vault={vault}
-            endpoint={endpoint}
-            bounds={bounds}
+            clipboardClearSecs={clipboardClearSecs}
+            onCopyPassword={onCopyPassword}
+            onOpenSettings={onOpenSettings}
+            onNotify={onNotify}
           />
-        )}
+        ) : null}
 
         {drawer === "snippets" && isSsh && (
           <SshSnippetsDrawer

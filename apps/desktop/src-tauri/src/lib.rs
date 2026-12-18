@@ -4,18 +4,22 @@ mod commands;
 mod dto;
 mod dto_requests;
 mod file_manager;
+mod rdp_manager;
 mod sessions;
 mod ssh_manager;
 mod state;
 mod tray;
+mod web_manager;
 
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use tauri::{Emitter, Manager, WindowEvent};
 
+use crate::rdp_manager::{destroy_all_rdp_sessions, destroy_rdp_session};
 use crate::state::AppState;
 use crate::tray::{lock_protected_vaults, setup_tray, show_main_window};
+use crate::web_manager::{close_all_web_sessions, close_web_session};
 
 pub fn run() {
     let app_state = match AppState::bootstrap() {
@@ -82,6 +86,8 @@ pub fn run() {
                         for s in &removed {
                             state.disconnect_ssh_session(s.session_id);
                             state.disconnect_file_session(s.session_id);
+                            destroy_rdp_session(app, s.session_id);
+                            close_web_session(app, s.session_id);
                         }
                         if !removed.is_empty() {
                             let _ = app.emit("sessions:changed", all_sessions);
@@ -124,6 +130,8 @@ pub fn run() {
 
                 state.disconnect_all_ssh_sessions();
                 state.disconnect_all_file_sessions();
+                destroy_all_rdp_sessions(app);
+                close_all_web_sessions(app);
                 app.exit(0);
             }
         })
@@ -199,6 +207,19 @@ pub fn run() {
             commands::files_edit::files_read_remote_text,
             commands::files_edit::files_write_remote_text,
             commands::files_edit::files_open_external_editor,
+            commands::rdp::rdp_connect,
+            commands::rdp::rdp_sync_bounds,
+            commands::rdp::rdp_send_action,
+            commands::rdp::rdp_disconnect,
+            commands::rdp::rdp_get_snapshot,
+            commands::web::web_open,
+            commands::web::web_sync_bounds,
+            commands::web::web_navigate,
+            commands::web::web_action,
+            commands::web::web_close,
+            commands::web::web_get_snapshot,
+            commands::external::detect_external_apps,
+            commands::external::external_launch,
         ]);
 
     #[allow(clippy::expect_used)]

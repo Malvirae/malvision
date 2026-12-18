@@ -1,4 +1,5 @@
-use std::sync::atomic::Ordering;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use chrono::Utc;
@@ -178,7 +179,7 @@ pub async fn copy_secret_to_clipboard(
     req: ClipboardTargetRequest,
     state: State<'_, AppState>,
 ) -> Result<ClipboardCopyResultDto, String> {
-    let (secret, clear_secs, generation, gen_counter) = {
+    let (secret, clear_secs, gen_counter) = {
         let mgr = state.lock_manager()?;
         let secret = match req {
             ClipboardTargetRequest::ConnectionSecret { connection_id } => mgr
@@ -194,10 +195,22 @@ pub async fn copy_secret_to_clipboard(
 
         let clear_secs = state.lock_settings()?.clipboard_clear_secs;
         let gen_counter = state.clipboard_gen.clone();
-        let generation = gen_counter.fetch_add(1, Ordering::SeqCst).saturating_add(1);
-        (secret, clear_secs, generation, gen_counter)
+        (secret, clear_secs, gen_counter)
     };
 
+    copy_secret_with_clear(secret, clear_secs, gen_counter).await?;
+
+    Ok(ClipboardCopyResultDto {
+        clear_after_secs: clear_secs,
+    })
+}
+
+pub(crate) async fn copy_secret_with_clear(
+    secret: malvision_crypto::SecretString,
+    clear_secs: u64,
+    gen_counter: Arc<AtomicU64>,
+) -> Result<(), String> {
+    let generation = gen_counter.fetch_add(1, Ordering::SeqCst).saturating_add(1);
     let secret_clone = secret.clone();
     tokio::task::spawn_blocking(move || -> Result<(), String> {
         let mut clipboard = arboard::Clipboard::new().map_err(|e| e.to_string())?;
@@ -224,10 +237,7 @@ pub async fn copy_secret_to_clipboard(
         })
         .await;
     });
-
-    Ok(ClipboardCopyResultDto {
-        clear_after_secs: clear_secs,
-    })
+    Ok(())
 }
 
 #[tauri::command]

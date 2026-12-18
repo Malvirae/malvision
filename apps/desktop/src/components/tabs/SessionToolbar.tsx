@@ -5,8 +5,10 @@ import {
   Copy,
   Eraser,
   ExternalLink,
+  Keyboard,
   KeyRound,
   Lock,
+  Maximize2,
   Power,
   RefreshCw,
   Search,
@@ -29,6 +31,7 @@ interface SessionToolbarProps {
   endpoint: string;
   isSsh: boolean;
   isFiles: boolean;
+  isRdp: boolean;
   drawer: "none" | "notes" | "snippets";
   tunnels: TunnelStatusInfo[];
   clipboardClearSecs: number;
@@ -38,6 +41,7 @@ interface SessionToolbarProps {
   onClearTerminal: () => void;
   onRefreshFiles: () => void;
   onToggleTransfers: () => void;
+  onRdpAction: (action: "ctrl_alt_del" | "ctrl_alt_end" | "fullscreen") => void;
   onCopyHost: (host: string) => void;
   onCopyPassword: (connId: string) => void;
   onSendWol: (item: MergedConnection) => void;
@@ -54,6 +58,7 @@ export function SessionToolbar({
   endpoint,
   isSsh,
   isFiles,
+  isRdp,
   drawer,
   tunnels,
   clipboardClearSecs,
@@ -63,6 +68,7 @@ export function SessionToolbar({
   onClearTerminal,
   onRefreshFiles,
   onToggleTransfers,
+  onRdpAction,
   onCopyHost,
   onCopyPassword,
   onSendWol,
@@ -103,11 +109,11 @@ export function SessionToolbar({
 
         {isFiles && (
           <PillBadge tone={session.protocol === "ftp" ? "amber" : "emerald"}>
-            <span className="inline-flex items-center gap-1">
+            <span className="inline-flex items-center gap-1 whitespace-nowrap shrink-0">
               {session.protocol === "ftp" ? (
-                <ShieldAlert className="w-3 h-3" />
+                <ShieldAlert className="w-3 h-3 shrink-0" />
               ) : (
-                <Lock className="w-3 h-3" />
+                <Lock className="w-3 h-3 shrink-0" />
               )}
               {session.protocol === "sftp"
                 ? "SFTP Chiffré"
@@ -172,6 +178,38 @@ export function SessionToolbar({
           </>
         )}
 
+        {isRdp && (
+          <>
+            <Button
+              size="xs"
+              variant="ghost"
+              icon={<Keyboard className="w-3 h-3 text-sky-400 shrink-0" />}
+              onClick={() => onRdpAction("ctrl_alt_del")}
+              title="Envoyer Ctrl+Alt+Suppr"
+            >
+              Ctrl+Alt+Suppr
+            </Button>
+            <Button
+              size="xs"
+              variant="ghost"
+              icon={<Keyboard className="w-3 h-3 shrink-0" />}
+              onClick={() => onRdpAction("ctrl_alt_end")}
+              title="Envoyer Ctrl+Alt+Fin"
+            >
+              Ctrl+Alt+Fin
+            </Button>
+            <Button
+              size="xs"
+              variant="ghost"
+              icon={<Maximize2 className="w-3 h-3 text-indigo-400 shrink-0" />}
+              onClick={() => onRdpAction("fullscreen")}
+              title="Basculer en plein écran RDP"
+            >
+              Plein écran
+            </Button>
+          </>
+        )}
+
         <Button
           size="xs"
           variant="ghost"
@@ -220,7 +258,9 @@ export function SessionToolbar({
               ? "Reconnecter SSH"
               : isFiles
                 ? "Reconnecter le serveur de fichiers"
-                : "Réinitialiser la session"
+                : isRdp
+                  ? "Reconnecter RDP"
+                  : "Réinitialiser la session"
           }
         />
         {!isDetached && onSplitHorizontal && (

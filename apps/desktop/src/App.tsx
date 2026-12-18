@@ -41,6 +41,10 @@ export function App() {
     start_minimized: false,
     clipboard_clear_secs: 20,
     confirm_exit_active_sessions: true,
+    anydesk_path: null,
+    rustdesk_path: null,
+    allow_rustdesk_cli_password: false,
+    rdp_default_keyboard_hook: "fullscreen_only" as const,
   };
   useTheme(settings.theme_mode, settings.density);
   const writableVaults = useMemo(
@@ -252,6 +256,7 @@ export function App() {
                 pushToast("Snippet SSH créé", "success", name);
               }}
               onNotify={pushToast}
+              onOpenSettings={() => overlays.setSettingsOpen(true)}
               onEditConnection={overlays.openEditConnection}
               onDuplicateConnection={(id) => void actions.handleDuplicateConnection(id)}
               onMoveToVault={(id, targetId) =>

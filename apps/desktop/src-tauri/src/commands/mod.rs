@@ -1,10 +1,14 @@
 pub mod cred_resolver;
+pub mod external;
 pub mod files;
 pub mod files_edit;
 pub mod files_transfer;
+pub mod rdp;
+pub mod rdp_events;
 pub mod secrets_and_tools;
 pub mod sessions;
 pub mod settings;
 pub mod ssh;
 pub mod vaults;
+pub mod web;
 pub mod workspace;
