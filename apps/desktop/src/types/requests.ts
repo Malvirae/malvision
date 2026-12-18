@@ -15,7 +15,8 @@ export interface CreateVaultRequest {
   path: string | null;
   name: string;
   kind: VaultKind;
-  password: string | null;
+  password: string;
+  admin_password?: string | null;
   remember_on_this_pc: boolean;
   color: string | null;
 }
@@ -33,14 +34,28 @@ export interface UnlockVaultRequest {
   password: string;
   remember_on_this_pc: boolean;
   dismiss_app_lock?: boolean;
-  unlock_remembered_others?: boolean;
+  unlock_unprotected_others?: boolean;
 }
 
 export interface ChangeVaultSecurityRequest {
   vault_id: string;
-  mode: "enable" | "change" | "remove";
-  new_password: string | null;
-  remember_on_this_pc: boolean;
+  mode: "enable" | "change";
+  current_password?: string | null;
+  new_password: string;
+  admin_password?: string | null;
+  remember_on_this_pc?: boolean | null;
+}
+
+export interface SetVaultRememberRequest {
+  vault_id: string;
+  remember: boolean;
+}
+
+export interface SetVaultAdminGuardRequest {
+  vault_id: string;
+  current_password: string;
+  current_admin_password?: string | null;
+  new_admin_password: string;
 }
 
 export interface ImportV1Request {

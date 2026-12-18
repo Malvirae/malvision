@@ -40,6 +40,8 @@ import type {
   MoveFolderRequest,
   OpenVaultRequest,
   PersonalOverrideRequest,
+  SetVaultAdminGuardRequest,
+  SetVaultRememberRequest,
   UnlockVaultRequest,
   UpdateConnectionRequest,
   UpdateCredentialRequest,
@@ -60,13 +62,17 @@ export const api = {
   openExistingVault: (req: OpenVaultRequest) =>
     invoke<VaultSummary[]>("open_existing_vault", { req }),
   unlockVault: (req: UnlockVaultRequest) => invoke<WorkspaceSnapshot>("unlock_vault", { req }),
-  unlockRememberedVaults: () => invoke<WorkspaceSnapshot>("unlock_remembered_vaults"),
+  unlockUnprotectedVaults: () => invoke<WorkspaceSnapshot>("unlock_unprotected_vaults"),
   dismissAppLock: () => invoke<WorkspaceSnapshot>("dismiss_app_lock"),
   lockVault: (vaultId: string) => invoke<WorkspaceSnapshot>("lock_vault", { vaultId }),
   lockAllVaults: () => invoke<WorkspaceSnapshot>("lock_all_vaults"),
   removeVault: (vaultId: string) => invoke<WorkspaceSnapshot>("remove_vault", { vaultId }),
   changeVaultSecurity: (req: ChangeVaultSecurityRequest) =>
     invoke<VaultSummary[]>("change_vault_security", { req }),
+  setVaultRememberOnPc: (req: SetVaultRememberRequest) =>
+    invoke<VaultSummary[]>("set_vault_remember_on_pc", { req }),
+  setVaultAdminGuard: (req: SetVaultAdminGuardRequest) =>
+    invoke<VaultSummary[]>("set_vault_admin_guard", { req }),
   importV1Database: (req: ImportV1Request) =>
     invoke<V1ImportReport>("import_v1_database", { req }),
 

@@ -23,7 +23,9 @@ pub struct VaultSummaryDto {
     pub is_read_only: bool,
     pub color: Option<String>,
     pub is_personal: bool,
-    pub can_auto_unlock: bool,
+    pub has_password: bool,
+    pub remembered_on_pc: bool,
+    pub has_admin_guard: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -140,6 +142,9 @@ pub fn build_vault_summaries(manager: &VaultManager) -> Vec<VaultSummaryDto> {
             } else {
                 desc.name.clone()
             };
+            let has_password = desc.protection == VaultProtection::MasterPassword;
+            let remembered_on_pc = manager.is_remembered_on_pc(desc.id);
+            let has_admin_guard = manager.has_admin_guard(desc.id);
             VaultSummaryDto {
                 id: desc.id,
                 name: display_name,
@@ -148,11 +153,13 @@ pub fn build_vault_summaries(manager: &VaultManager) -> Vec<VaultSummaryDto> {
                 protection: desc.protection,
                 status,
                 status_error,
-                remember_on_this_pc: desc.remember_on_this_pc,
+                remember_on_this_pc: remembered_on_pc,
                 is_read_only: desc.is_read_only,
                 color: desc.color.clone(),
                 is_personal,
-                can_auto_unlock: manager.can_auto_unlock(desc.id),
+                has_password,
+                remembered_on_pc,
+                has_admin_guard,
             }
         })
         .collect()

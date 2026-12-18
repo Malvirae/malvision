@@ -48,13 +48,18 @@ const SCENARIOS: {
   },
 ];
 
+function validateRequiredPassword(pw: string, confirm: string, label: string): string | null {
+  if (pw.length < 8) return `${label} : minimum 8 caractères requis.`;
+  if (pw !== confirm) return `${label} : les mots de passe ne correspondent pas.`;
+  return null;
+}
+
 export function OnboardingWizard({ onCompleted, onError, onSuccess }: OnboardingWizardProps) {
   const [scenario, setScenario] = useState<OnboardingScenario | null>(null);
   const [busy, setBusy] = useState(false);
 
   const [solo, setSolo] = useState<SoloFormState>({
     name: "Personnel",
-    protect: false,
     password: "",
     confirmPassword: "",
     rememberPc: true,
@@ -65,27 +70,23 @@ export function OnboardingWizard({ onCompleted, onError, onSuccess }: Onboarding
     password: "",
     rememberPc: true,
     readOnly: false,
-    alsoCreatePersonal: true,
+    alsoCreatePersonal: false,
+    personalPassword: "",
+    personalConfirm: "",
   });
 
   const [createTeam, setCreateTeam] = useState<CreateTeamFormState>({
     name: "",
     path: "",
-    protect: true,
     password: "",
     confirmPassword: "",
     rememberPc: true,
+    adminPassword: "",
+    adminConfirm: "",
   });
 
-  const validatePassword = (protect: boolean, pw: string, confirm: string): string | null => {
-    if (!protect) return null;
-    if (!pw) return "Veuillez saisir un mot de passe.";
-    if (pw !== confirm) return "Les mots de passe ne correspondent pas.";
-    return null;
-  };
-
   const handleSubmitSolo = async () => {
-    const pwErr = validatePassword(solo.protect, solo.password, solo.confirmPassword);
+    const pwErr = validateRequiredPassword(solo.password, solo.confirmPassword, "Mot de passe maître");
     if (pwErr) {
       onError(pwErr);
       return;
@@ -96,8 +97,8 @@ export function OnboardingWizard({ onCompleted, onError, onSuccess }: Onboarding
         path: null,
         name: solo.name.trim() || "Personnel",
         kind: "personal",
-        password: solo.protect ? solo.password : null,
-        remember_on_this_pc: solo.protect ? solo.rememberPc : false,
+        password: solo.password,
+        remember_on_this_pc: solo.rememberPc,
         color: null,
       });
       await api.setOnboardingCompleted(true);
@@ -114,6 +115,17 @@ export function OnboardingWizard({ onCompleted, onError, onSuccess }: Onboarding
     if (!joinTeam.path.trim()) {
       onError("Veuillez sélectionner le fichier du coffre partagé.");
       return;
+    }
+    if (joinTeam.alsoCreatePersonal) {
+      const pErr = validateRequiredPassword(
+        joinTeam.personalPassword,
+        joinTeam.personalConfirm,
+        "Espace personnel",
+      );
+      if (pErr) {
+        onError(pErr);
+        return;
+      }
     }
     setBusy(true);
     try {
@@ -136,8 +148,8 @@ export function OnboardingWizard({ onCompleted, onError, onSuccess }: Onboarding
           path: null,
           name: "Personnel",
           kind: "personal",
-          password: null,
-          remember_on_this_pc: false,
+          password: joinTeam.personalPassword,
+          remember_on_this_pc: joinTeam.rememberPc,
           color: null,
         });
       }
@@ -157,14 +169,25 @@ export function OnboardingWizard({ onCompleted, onError, onSuccess }: Onboarding
       onError("Veuillez renseigner un nom et un emplacement partagé.");
       return;
     }
-    const pwErr = validatePassword(
-      createTeam.protect,
+    const pwErr = validateRequiredPassword(
       createTeam.password,
       createTeam.confirmPassword,
+      "Mot de passe maître",
     );
     if (pwErr) {
       onError(pwErr);
       return;
+    }
+    if (createTeam.adminPassword.trim().length > 0) {
+      const adminErr = validateRequiredPassword(
+        createTeam.adminPassword,
+        createTeam.adminConfirm,
+        "Mot de passe Administrateur",
+      );
+      if (adminErr) {
+        onError(adminErr);
+        return;
+      }
     }
     setBusy(true);
     try {
@@ -172,8 +195,9 @@ export function OnboardingWizard({ onCompleted, onError, onSuccess }: Onboarding
         path: createTeam.path.trim(),
         name: createTeam.name.trim(),
         kind: "shared",
-        password: createTeam.protect ? createTeam.password : null,
-        remember_on_this_pc: createTeam.protect ? createTeam.rememberPc : false,
+        password: createTeam.password,
+        admin_password: createTeam.adminPassword.trim() ? createTeam.adminPassword : null,
+        remember_on_this_pc: createTeam.rememberPc,
         color: null,
       });
       await api.setOnboardingCompleted(true);

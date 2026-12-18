@@ -70,9 +70,24 @@ impl VaultStore {
         password: &SecretString,
         kdf_params: KdfParams,
     ) -> VaultResult<Self> {
+        Self::create_with_password_and_admin(path, name, kind, password, None, kdf_params)
+    }
+
+    /// Creates a new master-password-protected `.mvault` file with optional Argon2id Admin Guard hash.
+    pub fn create_with_password_and_admin(
+        path: impl AsRef<Path>,
+        name: impl Into<String>,
+        kind: VaultKind,
+        password: &SecretString,
+        admin_password_hash: Option<String>,
+        kdf_params: KdfParams,
+    ) -> VaultResult<Self> {
         let vault_id = VaultId::new();
-        let (header, unlocked) =
+        let (mut header, unlocked) =
             VaultKeyHeader::create_with_password(vault_id, password, kdf_params)?;
+        if let Some(hash) = admin_password_hash {
+            header.set_admin_password_hash(hash);
+        }
         let (vault_key, kek) = unlocked.into_parts();
         let session = UnlockedSession { vault_key, kek };
         Self::create_internal(path.as_ref(), vault_id, &name.into(), kind, header, session)
@@ -202,6 +217,10 @@ impl VaultStore {
 
     pub fn key_header(&self) -> &VaultKeyHeader {
         &self.key_header
+    }
+
+    pub fn has_admin_guard(&self) -> bool {
+        self.key_header.has_admin_guard()
     }
 
     pub fn is_unlocked(&self) -> bool {

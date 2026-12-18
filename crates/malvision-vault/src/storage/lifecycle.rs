@@ -1,8 +1,10 @@
 use std::fs;
 use std::path::Path;
 
-use malvision_core::validate_non_empty_name;
-use malvision_crypto::{KdfParams, Key256, SecretString, VaultKeyHeader};
+use malvision_core::{VaultKind, VaultProtection, validate_non_empty_name};
+use malvision_crypto::{
+    KdfParams, Key256, MIN_VAULT_PASSWORD_LEN, SecretString, VaultKeyHeader, hash_password_argon2id,
+};
 use rusqlite::Connection as SqlConnection;
 use uuid::Uuid;
 
@@ -44,18 +46,28 @@ impl VaultStore {
         self.unlocked = None;
     }
 
-    /// Enables master-password protection on an unlocked unprotected vault and returns the new KEK.
+    /// Enables master-password protection on an unlocked legacy unprotected vault (one-way upgrade).
     pub fn enable_password(
         &mut self,
         new_password: &SecretString,
         kdf_params: KdfParams,
     ) -> VaultResult<Key256> {
         self.require_writable()?;
+        if new_password.expose_secret().chars().count() < MIN_VAULT_PASSWORD_LEN {
+            return Err(VaultError::InvalidState(
+                "Le mot de passe maître doit contenir au moins 8 caractères.".into(),
+            ));
+        }
         let current_key = self.require_unlocked()?.clone();
-        let mut updated_header = self.key_header.clone();
-        let new_kek = updated_header.enable_password(&current_key, new_password, kdf_params)?;
+        let mut on_disk_header = self.read_header_from_disk()?;
+        if on_disk_header.protection != VaultProtection::None {
+            return Err(VaultError::InvalidState(
+                "Ce coffre est déjà protégé par un mot de passe maître.".into(),
+            ));
+        }
+        let new_kek = on_disk_header.enable_password(&current_key, new_password, kdf_params)?;
         self.persist_header_and_session(
-            updated_header,
+            on_disk_header,
             UnlockedSession {
                 vault_key: current_key,
                 kek: Some(new_kek.clone()),
@@ -64,39 +76,107 @@ impl VaultStore {
         Ok(new_kek)
     }
 
-    /// Changes the master password without re-encrypting stored secrets, returning the new KEK.
+    /// Changes the master password after verifying `current_password` (and `admin_password` if guarded)
+    /// directly against the on-disk `.mvault` header. Password removal is strictly forbidden.
     pub fn change_password(
         &mut self,
+        current_password: &SecretString,
         new_password: &SecretString,
+        admin_password: Option<&SecretString>,
         kdf_params: KdfParams,
     ) -> VaultResult<Key256> {
         self.require_writable()?;
-        let current_key = self.require_unlocked()?.clone();
-        let mut updated_header = self.key_header.clone();
-        let new_kek = updated_header.change_password(&current_key, new_password, kdf_params)?;
+        if new_password.expose_secret().chars().count() < MIN_VAULT_PASSWORD_LEN {
+            return Err(VaultError::InvalidState(
+                "Impossible de supprimer le mot de passe d'un coffre protégé (minimum 8 caractères requis).".into(),
+            ));
+        }
+        let mut on_disk_header = self.read_header_from_disk()?;
+        if on_disk_header.protection != VaultProtection::MasterPassword {
+            return Err(VaultError::InvalidState(
+                "Ce coffre n'a pas encore de mot de passe maître.".into(),
+            ));
+        }
+        let verified = on_disk_header
+            .unlock_with_password(current_password)
+            .map_err(|_| VaultError::InvalidState("Mot de passe actuel incorrect.".into()))?;
+
+        if on_disk_header.has_admin_guard() {
+            let valid_admin = admin_password
+                .map(|ap| on_disk_header.verify_admin_password(ap))
+                .transpose()?
+                .unwrap_or(false);
+            if !valid_admin {
+                return Err(VaultError::InvalidState(
+                    "Mot de passe Administrateur requis ou incorrect.".into(),
+                ));
+            }
+        }
+
+        let new_kek = on_disk_header.change_password(current_password, new_password, kdf_params)?;
         self.persist_header_and_session(
-            updated_header,
+            on_disk_header,
             UnlockedSession {
-                vault_key: current_key,
+                vault_key: verified.vault_key().clone(),
                 kek: Some(new_kek.clone()),
             },
         )?;
         Ok(new_kek)
     }
 
-    /// Removes master-password protection on an unlocked vault.
-    pub fn remove_password(&mut self) -> VaultResult<()> {
+    /// Enables or rotates the Admin Guard password on a password-protected Shared vault.
+    pub fn set_admin_guard(
+        &mut self,
+        current_master_password: &SecretString,
+        current_admin_password: Option<&SecretString>,
+        new_admin_password: &SecretString,
+        kdf_params: KdfParams,
+    ) -> VaultResult<()> {
         self.require_writable()?;
-        let current_key = self.require_unlocked()?.clone();
-        let mut updated_header = self.key_header.clone();
-        updated_header.remove_password(&current_key)?;
-        self.persist_header_and_session(
-            updated_header,
-            UnlockedSession {
-                vault_key: current_key,
-                kek: None,
-            },
-        )
+        if self.kind != VaultKind::Shared {
+            return Err(VaultError::InvalidState(
+                "Le verrou Administrateur est réservé aux coffres partagés.".into(),
+            ));
+        }
+        if new_admin_password.expose_secret().chars().count() < MIN_VAULT_PASSWORD_LEN {
+            return Err(VaultError::InvalidState(
+                "Le mot de passe Administrateur doit contenir au moins 8 caractères.".into(),
+            ));
+        }
+        let mut on_disk_header = self.read_header_from_disk()?;
+        if on_disk_header.protection != VaultProtection::MasterPassword {
+            return Err(VaultError::InvalidState(
+                "Définissez d'abord un mot de passe maître sur ce coffre.".into(),
+            ));
+        }
+        on_disk_header
+            .unlock_with_password(current_master_password)
+            .map_err(|_| {
+                VaultError::InvalidState("Mot de passe maître actuel incorrect.".into())
+            })?;
+
+        if on_disk_header.has_admin_guard() {
+            let valid_admin = current_admin_password
+                .map(|cap| on_disk_header.verify_admin_password(cap))
+                .transpose()?
+                .unwrap_or(false);
+            if !valid_admin {
+                return Err(VaultError::InvalidState(
+                    "Mot de passe Administrateur actuel requis ou incorrect.".into(),
+                ));
+            }
+        }
+
+        let hash = hash_password_argon2id(new_admin_password, kdf_params)?;
+        on_disk_header.set_admin_password_hash(hash);
+        let header_json = serde_json::to_string(&on_disk_header)?;
+        let tx = self.conn.transaction()?;
+        Self::write_meta(&tx, META_KEY_HEADER, &header_json)?;
+        let rev = Self::bump_revision_tx(&tx)?;
+        tx.commit()?;
+        self.key_header = on_disk_header;
+        self.record_local_revision(rev)?;
+        Ok(())
     }
 
     /// Renames the vault in `vault_meta`.
@@ -130,7 +210,7 @@ impl VaultStore {
     /// Reloads cached revision, `data_version`, name, and key header from SQLite after external changes.
     pub fn refresh_from_disk(&mut self) -> VaultResult<()> {
         self.name = Self::read_meta(&self.conn, META_VAULT_NAME)?;
-        self.key_header = serde_json::from_str(&Self::read_meta(&self.conn, META_KEY_HEADER)?)?;
+        self.key_header = self.read_header_from_disk()?;
         self.last_seen_revision = self.current_revision()?;
         self.last_seen_data_version = query_data_version(&self.conn)?;
         Ok(())
@@ -168,6 +248,13 @@ impl VaultStore {
             let _ = fs::remove_file(&tmp);
         }
         res
+    }
+
+    fn read_header_from_disk(&self) -> VaultResult<VaultKeyHeader> {
+        Ok(serde_json::from_str(&Self::read_meta(
+            &self.conn,
+            META_KEY_HEADER,
+        )?)?)
     }
 
     fn persist_header_and_session(

@@ -3,91 +3,21 @@ use std::path::Path;
 use chrono::{DateTime, Utc};
 use malvision_core::{
     Connection, ConnectionId, Credential, CredentialId, Folder, FolderId, OverrideTarget,
-    PersonalOverride, SnippetId, TagId, VaultId, VaultKind, VaultProtection,
+    PersonalOverride, SnippetId, TagId, VaultId, VaultKind,
 };
-use malvision_crypto::{KdfParams, LocalKeySealer, SecretString};
+use malvision_crypto::SecretString;
 
 use crate::error::{VaultError, VaultResult};
-use crate::manager::{EffectiveSecret, SecretSource, VaultManager, VaultStatus, auto_unlock_store};
+use crate::manager::{EffectiveSecret, SecretSource, VaultManager};
 use crate::merger::{
     MergedConnection, MergedWorkspace, SearchFilter, build_merged_workspace,
     filter_merged_workspace,
 };
 use crate::v1_importer::{V1ImportReport, import_v1_database};
 
-/// Password/protection transition requested for a vault.
-#[derive(Debug)]
-pub enum VaultSecurityChange {
-    Enable(SecretString),
-    Change(SecretString),
-    Remove,
-}
-
 impl VaultManager {
     pub fn set_onboarding_completed(&mut self, completed: bool) -> VaultResult<()> {
         self.registry.set_onboarding_completed(completed)
-    }
-
-    /// Locks all mounted vaults in memory (both protected and unprotected).
-    pub fn lock_all_vaults(&mut self) -> usize {
-        let mut locked = 0usize;
-        for (&id, store) in &mut self.stores {
-            if store.is_unlocked() {
-                store.lock();
-                self.statuses.insert(id, VaultStatus::Locked);
-                locked += 1;
-            }
-        }
-        locked
-    }
-
-    /// Re-opens all locked vaults that are unprotected or have a valid remembered local KEK.
-    pub fn unlock_all_auto_unlockable(&mut self, sealer: &dyn LocalKeySealer) -> usize {
-        let mut unlocked = 0usize;
-        let descriptors = self.registry.vaults().to_vec();
-        for desc in descriptors {
-            if let Some(store) = self.stores.get_mut(&desc.id)
-                && !store.is_unlocked()
-            {
-                let status = auto_unlock_store(store, &desc, &self.registry, sealer);
-                if status == VaultStatus::Unlocked {
-                    unlocked += 1;
-                }
-                self.statuses.insert(desc.id, status);
-            }
-        }
-        unlocked
-    }
-
-    pub fn unlocked_vault_count(&self) -> usize {
-        self.statuses
-            .values()
-            .filter(|s| **s == VaultStatus::Unlocked)
-            .count()
-    }
-
-    pub fn can_auto_unlock(&self, id: VaultId) -> bool {
-        let Some(desc) = self.registry.find_vault(id) else {
-            return false;
-        };
-        if matches!(
-            self.statuses.get(&id),
-            Some(VaultStatus::MissingFile | VaultStatus::Error(_))
-        ) {
-            return false;
-        }
-        desc.protection == VaultProtection::None
-            || (desc.protection == VaultProtection::MasterPassword
-                && desc.remember_on_this_pc
-                && self.registry.has_sealed_kek(id))
-    }
-
-    pub fn first_writable_vault_id(&self) -> Option<VaultId> {
-        self.registry
-            .vaults()
-            .iter()
-            .find(|v| !v.is_read_only && self.statuses.get(&v.id) == Some(&VaultStatus::Unlocked))
-            .map(|v| v.id)
     }
 
     pub fn create_folder(
@@ -116,47 +46,6 @@ impl VaultManager {
     ) -> VaultResult<Credential> {
         self.store_mut(target_vault_id)?
             .create_credential(cred, secret)
-    }
-
-    /// Updates master password protection, persists registry flags, and manages DPAPI KEK sealing.
-    pub fn update_vault_security(
-        &mut self,
-        id: VaultId,
-        change: VaultSecurityChange,
-        kdf_params: KdfParams,
-        remember_on_this_pc: bool,
-        sealer: &dyn LocalKeySealer,
-    ) -> VaultResult<()> {
-        let store = self
-            .stores
-            .get_mut(&id)
-            .ok_or(VaultError::VaultNotFound(id))?;
-        let new_kek = match &change {
-            VaultSecurityChange::Enable(pw) => Some(store.enable_password(pw, kdf_params)?),
-            VaultSecurityChange::Change(pw) => Some(store.change_password(pw, kdf_params)?),
-            VaultSecurityChange::Remove => {
-                store.remove_password()?;
-                None
-            }
-        };
-        let next_protection = store.protection();
-        let effective_remember = new_kek.is_some() && remember_on_this_pc;
-
-        let mut desc = self
-            .registry
-            .find_vault(id)
-            .cloned()
-            .ok_or(VaultError::VaultNotFound(id))?;
-        desc.protection = next_protection;
-        desc.remember_on_this_pc = effective_remember;
-        self.registry.upsert_vault(desc)?;
-
-        if let Some(kek) = new_kek.as_ref().filter(|_| effective_remember) {
-            self.registry.store_sealed_kek(id, kek, sealer)?;
-        } else {
-            self.registry.delete_sealed_kek(id)?;
-        }
-        Ok(())
     }
 
     /// Imports a read-only Malvision v1 database into `target_vault_id`, routing overlays to Personal.

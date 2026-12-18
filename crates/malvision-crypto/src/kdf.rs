@@ -1,7 +1,10 @@
 use argon2::{Algorithm, Argon2, Params, Version};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD as BASE64_STD;
 use rand::RngCore;
 use rand::rngs::OsRng;
 use serde::{Deserialize, Serialize};
+use subtle::ConstantTimeEq;
 use zeroize::Zeroize;
 
 use crate::error::{CryptoError, CryptoResult};
@@ -103,4 +106,72 @@ pub fn derive_kek(
     let key = Key256::from_bytes(raw_key);
     raw_key.zeroize();
     Ok(key)
+}
+
+/// Génère une empreinte Argon2id salée et encodée (pour le verrou Administrateur des coffres partagés).
+pub fn hash_password_argon2id(password: &SecretString, params: KdfParams) -> CryptoResult<String> {
+    if password.is_empty() {
+        return Err(CryptoError::InvalidMasterPassword);
+    }
+    let salt = generate_salt();
+    let derived = derive_kek(password, &salt, &params)?;
+    let salt_b64 = BASE64_STD.encode(salt);
+    let hash_b64 = BASE64_STD.encode(derived.as_bytes());
+    Ok(format!(
+        "mv2-argon2id$m={},t={},p={}${}${}",
+        params.memory_kib, params.iterations, params.parallelism, salt_b64, hash_b64
+    ))
+}
+
+/// Vérifie un mot de passe contre une empreinte produite par `hash_password_argon2id` en temps constant.
+pub fn verify_password_argon2id(password: &SecretString, encoded_hash: &str) -> CryptoResult<bool> {
+    if password.is_empty() {
+        return Ok(false);
+    }
+    let mut parts = encoded_hash.split('$');
+    let scheme = parts.next().ok_or(CryptoError::InvalidFormat)?;
+    if scheme != "mv2-argon2id" {
+        return Err(CryptoError::InvalidFormat);
+    }
+    let params_str = parts.next().ok_or(CryptoError::InvalidFormat)?;
+    let salt_b64 = parts.next().ok_or(CryptoError::InvalidFormat)?;
+    let hash_b64 = parts.next().ok_or(CryptoError::InvalidFormat)?;
+    if parts.next().is_some() {
+        return Err(CryptoError::InvalidFormat);
+    }
+
+    let mut m: Option<u32> = None;
+    let mut t: Option<u32> = None;
+    let mut p: Option<u32> = None;
+    for kv in params_str.split(',') {
+        let (k, v) = kv.split_once('=').ok_or(CryptoError::InvalidFormat)?;
+        let parsed = v.parse::<u32>().map_err(|_| CryptoError::InvalidFormat)?;
+        match k {
+            "m" => m = Some(parsed),
+            "t" => t = Some(parsed),
+            "p" => p = Some(parsed),
+            _ => return Err(CryptoError::InvalidFormat),
+        }
+    }
+    let params = KdfParams {
+        memory_kib: m.ok_or(CryptoError::InvalidFormat)?,
+        iterations: t.ok_or(CryptoError::InvalidFormat)?,
+        parallelism: p.ok_or(CryptoError::InvalidFormat)?,
+    };
+
+    let salt_vec = BASE64_STD
+        .decode(salt_b64)
+        .map_err(|_| CryptoError::InvalidFormat)?;
+    let salt: [u8; SALT_LEN] = salt_vec
+        .try_into()
+        .map_err(|_| CryptoError::InvalidFormat)?;
+    let expected = BASE64_STD
+        .decode(hash_b64)
+        .map_err(|_| CryptoError::InvalidFormat)?;
+    if expected.len() != Key256::LEN {
+        return Err(CryptoError::InvalidFormat);
+    }
+
+    let candidate = derive_kek(password, &salt, &params)?;
+    Ok(bool::from(candidate.as_bytes().ct_eq(&expected)))
 }

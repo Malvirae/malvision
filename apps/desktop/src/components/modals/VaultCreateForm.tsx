@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FolderOpen } from "lucide-react";
+import { FolderOpen, ShieldCheck } from "lucide-react";
 import { api, pickVaultSavePath } from "../../lib/api";
 import type { VaultKind } from "../../types/models";
 import { Button } from "../ui/Button";
@@ -20,6 +20,9 @@ export function VaultCreateForm({ onCreated, onCancel, onToast }: VaultCreateFor
   const [path, setPath] = useState("");
   const [customPersonalPath, setCustomPersonalPath] = useState(false);
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [adminPassword, setAdminPassword] = useState("");
+  const [adminConfirm, setAdminConfirm] = useState("");
   const [rememberPc, setRememberPc] = useState(true);
   const [busy, setBusy] = useState(false);
 
@@ -36,23 +39,48 @@ export function VaultCreateForm({ onCreated, onCancel, onToast }: VaultCreateFor
     if (nextKind === "personal") {
       setCustomPersonalPath(false);
       setPath("");
+      setAdminPassword("");
+      setAdminConfirm("");
     }
   };
 
   const showPathInput = kind === "shared" || customPersonalPath;
   const canSubmit =
-    !busy && name.trim().length > 0 && (kind === "personal" ? !customPersonalPath || path.trim().length > 0 : path.trim().length > 0);
+    !busy &&
+    name.trim().length > 0 &&
+    password.length >= 8 &&
+    (kind === "personal" ? !customPersonalPath || path.trim().length > 0 : path.trim().length > 0);
 
   const handleCreate = async () => {
+    if (password.length < 8) {
+      onToast("Mot de passe trop court", "error", "Minimum 8 caractères requis.");
+      return;
+    }
+    if (password !== confirmPassword) {
+      onToast("Mots de passe différents", "error", "La confirmation ne correspond pas.");
+      return;
+    }
+    if (kind === "shared" && adminPassword.trim().length > 0) {
+      if (adminPassword.length < 8) {
+        onToast("Code admin trop court", "error", "Minimum 8 caractères requis.");
+        return;
+      }
+      if (adminPassword !== adminConfirm) {
+        onToast("Codes admin différents", "error", "La confirmation admin ne correspond pas.");
+        return;
+      }
+    }
     if (!canSubmit) return;
+
     setBusy(true);
     try {
       await api.createVault({
         path: showPathInput ? path.trim() : null,
         name: name.trim(),
         kind,
-        password: password.trim() ? password : null,
-        remember_on_this_pc: password.trim() ? rememberPc : false,
+        password,
+        admin_password: kind === "shared" && adminPassword.trim() ? adminPassword : null,
+        remember_on_this_pc: rememberPc,
         color: null,
       });
       await onCreated();
@@ -78,24 +106,15 @@ export function VaultCreateForm({ onCreated, onCancel, onToast }: VaultCreateFor
         />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-        <Input
-          label="Nom du coffre"
-          value={name}
-          onChange={(e) => {
-            setName(e.target.value);
-            setNameTouched(true);
-          }}
-          placeholder={kind === "shared" ? "Équipe IT" : "Personnel"}
-        />
-        <Input
-          label="Mot de passe maître (optionnel)"
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder="Laisser vide si non protégé"
-        />
-      </div>
+      <Input
+        label="Nom du coffre"
+        value={name}
+        onChange={(e) => {
+          setName(e.target.value);
+          setNameTouched(true);
+        }}
+        placeholder={kind === "shared" ? "Équipe IT" : "Personnel"}
+      />
 
       {showPathInput ? (
         <div className="flex items-end gap-2">
@@ -141,16 +160,61 @@ export function VaultCreateForm({ onCreated, onCancel, onToast }: VaultCreateFor
         </div>
       )}
 
-      {password.trim().length > 0 && (
-        <div className="flex items-center justify-between gap-3 px-1">
-          <span className="text-xs text-[var(--text-secondary)]">Se souvenir sur ce PC</span>
-          <ToggleSwitch
-            checked={rememberPc}
-            ariaLabel="Se souvenir sur ce PC"
-            onChange={setRememberPc}
-          />
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <Input
+          label="Mot de passe maître (min. 8 car.)"
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder="••••••••"
+        />
+        <Input
+          label="Confirmation"
+          type="password"
+          value={confirmPassword}
+          onChange={(e) => setConfirmPassword(e.target.value)}
+          placeholder="••••••••"
+        />
+      </div>
+
+      {kind === "shared" && (
+        <div className="rounded-xl bg-[var(--bg-surface)] border border-indigo-400/20 p-2.5 flex flex-col gap-2">
+          <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-primary)]">
+            <ShieldCheck className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+            Mot de passe Administrateur (garde-fou équipe, recommandé)
+          </div>
+          <p className="text-[10.5px] text-[var(--text-muted)]">
+            Empêche un collègue de modifier le mot de passe du coffre partagé sans ce code admin.
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <Input
+              label="Code admin (optionnel)"
+              type="password"
+              value={adminPassword}
+              onChange={(e) => setAdminPassword(e.target.value)}
+              placeholder="Laisser vide si non souhaité"
+            />
+            <Input
+              label="Confirmation admin"
+              type="password"
+              value={adminConfirm}
+              onChange={(e) => setAdminConfirm(e.target.value)}
+              placeholder="••••••••"
+            />
+          </div>
         </div>
       )}
+
+      <div className="flex items-center justify-between gap-3 px-1">
+        <span className="text-xs text-[var(--text-secondary)]">
+          Se souvenir sur ce PC au démarrage
+        </span>
+        <ToggleSwitch
+          checked={rememberPc}
+          ariaLabel="Se souvenir sur ce PC"
+          onChange={setRememberPc}
+        />
+      </div>
 
       <div className="flex items-center justify-end gap-2">
         <Button size="sm" variant="ghost" onClick={onCancel}>

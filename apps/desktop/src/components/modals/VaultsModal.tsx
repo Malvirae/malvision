@@ -1,13 +1,12 @@
 import { useState } from "react";
-import { Database, FolderOpen, Lock, LockOpen, Plus, Shield, Trash2, Upload } from "lucide-react";
-import { api, pickV1DbFile, pickVaultToOpen } from "../../lib/api";
-import type { V1ImportReport, VaultSummary } from "../../types/models";
+import { Database, FolderOpen, Lock, LockOpen, Plus, Shield, Trash2 } from "lucide-react";
+import { api, pickVaultToOpen } from "../../lib/api";
+import type { VaultSummary } from "../../types/models";
 import { PillBadge } from "../ui/Badge";
 import { Button } from "../ui/Button";
-import { Input } from "../ui/Input";
 import { Modal } from "../ui/Modal";
-import { ToggleSwitch } from "../ui/ToggleSwitch";
 import { VaultCreateForm } from "./VaultCreateForm";
+import { VaultSecurityPanel } from "./VaultSecurityPanel";
 
 interface VaultsModalProps {
   open: boolean;
@@ -27,10 +26,7 @@ export function VaultsModal({
   onToast,
 }: VaultsModalProps) {
   const [secVaultId, setSecVaultId] = useState<string | null>(null);
-  const [secPassword, setSecPassword] = useState("");
-  const [secRemember, setSecRemember] = useState(true);
   const [createOpen, setCreateOpen] = useState(false);
-  const [v1Report, setV1Report] = useState<V1ImportReport | null>(null);
   const [busy, setBusy] = useState(false);
 
   const handleOpenFile = async () => {
@@ -48,49 +44,6 @@ export function VaultsModal({
       onToast("Coffre ouvert", "success", path);
     } catch (err) {
       onToast("Échec ouverture coffre", "error", String(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleImportV1 = async () => {
-    const path = await pickV1DbFile();
-    if (!path) return;
-    setBusy(true);
-    try {
-      const report = await api.importV1Database({ v1_db_path: path, target_vault_id: null });
-      setV1Report(report);
-      await onRefresh();
-      onToast(
-        "Import v1 terminé",
-        "success",
-        `${report.connections_imported} connexions migrées.`,
-      );
-    } catch (err) {
-      onToast("Erreur import v1", "error", String(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleChangeSecurity = async (
-    vault: VaultSummary,
-    mode: "enable" | "change" | "remove",
-  ) => {
-    setBusy(true);
-    try {
-      await api.changeVaultSecurity({
-        vault_id: vault.id,
-        mode,
-        new_password: mode === "remove" ? null : secPassword,
-        remember_on_this_pc: secRemember,
-      });
-      setSecVaultId(null);
-      setSecPassword("");
-      await onRefresh();
-      onToast("Sécurité du coffre mise à jour", "success");
-    } catch (err) {
-      onToast("Erreur modification sécurité", "error", String(err));
     } finally {
       setBusy(false);
     }
@@ -121,14 +74,6 @@ export function VaultsModal({
             >
               Ouvrir un coffre
             </Button>
-            <Button
-              size="sm"
-              disabled={busy}
-              icon={<Upload className="w-3.5 h-3.5" />}
-              onClick={() => void handleImportV1()}
-            >
-              Importer v1
-            </Button>
           </div>
           <Button size="sm" variant="ghost" onClick={onClose}>
             Fermer
@@ -146,14 +91,6 @@ export function VaultsModal({
             }}
             onToast={onToast}
           />
-        )}
-
-        {v1Report && (
-          <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3 text-xs text-emerald-300">
-            Import v1 : {v1Report.folders_imported} dossiers, {v1Report.connections_imported}{" "}
-            connexions, {v1Report.credentials_imported} identifiants, {v1Report.passwords_migrated}{" "}
-            secrets migrés.
-          </div>
         )}
 
         {vaults.map((v) => {
@@ -182,10 +119,14 @@ export function VaultsModal({
                             ? "Fichier introuvable"
                             : "Erreur"}
                     </PillBadge>
-                    {v.is_read_only && <PillBadge tone="neutral">Lecture seule</PillBadge>}
-                    {v.protection === "master_password" && (
-                      <PillBadge>Mot de passe maître</PillBadge>
+                    {v.has_password ? (
+                      <PillBadge tone="emerald">Protégé</PillBadge>
+                    ) : (
+                      <PillBadge tone="amber">Sans mot de passe</PillBadge>
                     )}
+                    {v.has_admin_guard && <PillBadge tone="indigo">Verrou Admin</PillBadge>}
+                    {v.remembered_on_pc && <PillBadge tone="neutral">Mémorisé</PillBadge>}
+                    {v.is_read_only && <PillBadge tone="neutral">Lecture seule</PillBadge>}
                   </div>
                   <div className="font-mono-code text-[11px] text-[var(--text-muted)] mt-1 truncate allow-select">
                     {v.path}
@@ -203,7 +144,7 @@ export function VaultsModal({
                       Déverrouiller
                     </Button>
                   ) : (
-                    v.protection === "master_password" && (
+                    v.has_password && (
                       <Button
                         size="xs"
                         icon={<Lock className="w-3 h-3" />}
@@ -214,9 +155,15 @@ export function VaultsModal({
                     )
                   )}
 
-                  {v.status === "unlocked" && !v.is_read_only && (
+                  {v.status === "unlocked" && (
                     <Button
                       size="xs"
+                      disabled={v.is_read_only}
+                      title={
+                        v.is_read_only
+                          ? "Coffre monté en lecture seule"
+                          : "Configurer la sécurité du coffre"
+                      }
                       icon={<Shield className="w-3 h-3" />}
                       onClick={() => setSecVaultId(isEditingSec ? null : v.id)}
                     >
@@ -237,54 +184,12 @@ export function VaultsModal({
                 </div>
               </div>
 
-              {isEditingSec && (
-                <div className="pt-2.5 border-t border-[var(--border-subtle)] flex items-end gap-3 flex-wrap">
-                  <div className="flex-1 min-w-48">
-                    <Input
-                      label={
-                        v.protection === "none"
-                          ? "Définir un mot de passe maître"
-                          : "Nouveau mot de passe maître"
-                      }
-                      type="password"
-                      value={secPassword}
-                      onChange={(e) => setSecPassword(e.target.value)}
-                    />
-                  </div>
-                  <div className="flex items-center gap-2 h-8">
-                    <ToggleSwitch
-                      checked={secRemember}
-                      ariaLabel="Se souvenir sur ce PC"
-                      onChange={setSecRemember}
-                    />
-                    <span className="text-xs text-[var(--text-secondary)] whitespace-nowrap">
-                      Se souvenir sur ce PC
-                    </span>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    disabled={busy || !secPassword}
-                    onClick={() =>
-                      void handleChangeSecurity(
-                        v,
-                        v.protection === "none" ? "enable" : "change",
-                      )
-                    }
-                  >
-                    Appliquer
-                  </Button>
-                  {v.protection === "master_password" && (
-                    <Button
-                      size="sm"
-                      variant="danger"
-                      disabled={busy}
-                      onClick={() => void handleChangeSecurity(v, "remove")}
-                    >
-                      Retirer MDP
-                    </Button>
-                  )}
-                </div>
+              {isEditingSec && !v.is_read_only && (
+                <VaultSecurityPanel
+                  vault={v}
+                  onUpdated={onRefresh}
+                  onToast={onToast}
+                />
               )}
             </div>
           );

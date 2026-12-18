@@ -8,11 +8,21 @@ use zeroize::{Zeroize, ZeroizeOnDrop};
 
 use crate::aead::{decrypt_aead, encrypt_aead};
 use crate::error::{CryptoError, CryptoResult};
-use crate::kdf::{KdfParams, SALT_LEN, derive_kek, generate_salt};
+use crate::kdf::{KdfParams, SALT_LEN, derive_kek, generate_salt, verify_password_argon2id};
 use crate::secret::{Key256, SecretBytes, SecretString};
 
 /// Version courante de l'enveloppe `VaultKeyHeader`.
 pub const VAULT_HEADER_VERSION: u8 = 1;
+
+/// Longueur minimale obligatoire (en caractères) d'un mot de passe maître ou admin de coffre.
+pub const MIN_VAULT_PASSWORD_LEN: usize = 8;
+
+fn validate_password_strength(password: &SecretString) -> CryptoResult<()> {
+    if password.expose_secret().chars().count() < MIN_VAULT_PASSWORD_LEN {
+        return Err(CryptoError::InvalidMasterPassword);
+    }
+    Ok(())
+}
 
 fn dek_wrap_aad(vault_id: VaultId) -> Vec<u8> {
     let mut aad = Vec::with_capacity(48);
@@ -116,6 +126,8 @@ pub struct VaultKeyHeader {
     pub salt_b64: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wrapped_dek_b64: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub admin_password_hash: Option<String>,
 }
 
 impl fmt::Debug for VaultKeyHeader {
@@ -126,6 +138,7 @@ impl fmt::Debug for VaultKeyHeader {
             .field("protection", &self.protection)
             .field("has_raw_dek", &self.raw_dek_b64.is_some())
             .field("kdf_params", &self.kdf_params)
+            .field("has_admin_guard", &self.admin_password_hash.is_some())
             .finish()
     }
 }
@@ -144,6 +157,7 @@ impl VaultKeyHeader {
             kdf_params: None,
             salt_b64: None,
             wrapped_dek_b64: None,
+            admin_password_hash: None,
         };
         (header, vault_key)
     }
@@ -154,9 +168,7 @@ impl VaultKeyHeader {
         password: &SecretString,
         kdf_params: KdfParams,
     ) -> CryptoResult<(Self, UnlockedVault)> {
-        if password.is_empty() {
-            return Err(CryptoError::InvalidMasterPassword);
-        }
+        validate_password_strength(password)?;
         let vault_key = VaultKey::generate();
         let salt = generate_salt();
         let kek = derive_kek(password, &salt, &kdf_params)?;
@@ -171,6 +183,7 @@ impl VaultKeyHeader {
             kdf_params: Some(kdf_params),
             salt_b64: Some(BASE64_STD.encode(salt)),
             wrapped_dek_b64: Some(BASE64_STD.encode(wrapped)),
+            admin_password_hash: None,
         };
 
         Ok((
@@ -259,6 +272,7 @@ impl VaultKeyHeader {
         kdf_params: KdfParams,
     ) -> CryptoResult<Key256> {
         self.check_version()?;
+        validate_password_strength(new_password)?;
         if self.protection != VaultProtection::None {
             return Err(CryptoError::InvalidFormat);
         }
@@ -270,10 +284,11 @@ impl VaultKeyHeader {
         self.apply_new_password(current_key, new_password, kdf_params)
     }
 
-    /// Change le mot de passe maître d'un coffre déjà protégé sans rechiffrer les données.
+    /// Change le mot de passe maître après vérification cryptographique du mot de passe actuel.
+    /// La suppression du mot de passe est définitivement interdite.
     pub fn change_password(
         &mut self,
-        current_key: &VaultKey,
+        current_password: &SecretString,
         new_password: &SecretString,
         kdf_params: KdfParams,
     ) -> CryptoResult<Key256> {
@@ -281,24 +296,28 @@ impl VaultKeyHeader {
         if self.protection != VaultProtection::MasterPassword {
             return Err(CryptoError::InvalidFormat);
         }
-        self.apply_new_password(current_key, new_password, kdf_params)
+        validate_password_strength(new_password)?;
+        let verified = self.unlock_with_password(current_password)?;
+        self.apply_new_password(verified.vault_key(), new_password, kdf_params)
     }
 
-    /// Retire le mot de passe maître en conservant la DEK existante.
-    pub fn remove_password(&mut self, current_key: &VaultKey) -> CryptoResult<()> {
-        self.check_version()?;
-        if self.protection != VaultProtection::MasterPassword {
-            return Err(CryptoError::InvalidFormat);
-        }
-        if let Some(ref mut old_raw) = self.raw_dek_b64 {
-            old_raw.zeroize();
-        }
-        self.protection = VaultProtection::None;
-        self.raw_dek_b64 = Some(BASE64_STD.encode(current_key.as_key().as_bytes()));
-        self.kdf_params = None;
-        self.salt_b64 = None;
-        self.wrapped_dek_b64 = None;
-        Ok(())
+    /// Indique si ce coffre possède un verrou Administrateur (`admin_password_hash`).
+    #[must_use]
+    pub const fn has_admin_guard(&self) -> bool {
+        self.admin_password_hash.is_some()
+    }
+
+    /// Définit ou remplace l'empreinte Argon2id du mot de passe Administrateur.
+    pub fn set_admin_password_hash(&mut self, hash: String) {
+        self.admin_password_hash = Some(hash);
+    }
+
+    /// Vérifie le mot de passe Administrateur en temps constant contre l'empreinte stockée.
+    pub fn verify_admin_password(&self, admin_password: &SecretString) -> CryptoResult<bool> {
+        let Some(ref encoded) = self.admin_password_hash else {
+            return Ok(false);
+        };
+        verify_password_argon2id(admin_password, encoded)
     }
 
     fn apply_new_password(
@@ -307,9 +326,7 @@ impl VaultKeyHeader {
         new_password: &SecretString,
         kdf_params: KdfParams,
     ) -> CryptoResult<Key256> {
-        if new_password.is_empty() {
-            return Err(CryptoError::InvalidMasterPassword);
-        }
+        validate_password_strength(new_password)?;
         let salt = generate_salt();
         let kek = derive_kek(new_password, &salt, &kdf_params)?;
         let aad = dek_wrap_aad(self.vault_id);

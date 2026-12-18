@@ -2,8 +2,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 
 use malvision_core::{VaultId, VaultKind};
-use malvision_crypto::{KdfParams, SecretString, WindowsDpapiSealer};
-use malvision_vault::{VaultSecurityChange, VaultStatus};
+use malvision_crypto::{KdfParams, MIN_VAULT_PASSWORD_LEN, SecretString, WindowsDpapiSealer};
+use malvision_vault::VaultStatus;
 use tauri::{AppHandle, Emitter, State};
 use uuid::Uuid;
 
@@ -12,8 +12,7 @@ use crate::dto::{
     build_bootstrap_state, build_vault_summaries, build_workspace_snapshot,
 };
 use crate::dto_requests::{
-    ChangeVaultSecurityRequest, CreateVaultRequest, ImportV1Request, OpenVaultRequest,
-    UnlockVaultRequest,
+    CreateVaultRequest, ImportV1Request, OpenVaultRequest, UnlockVaultRequest,
 };
 use crate::rdp_manager::hide_all_rdp_sessions;
 use crate::session_lock::lock_application;
@@ -106,17 +105,41 @@ pub fn create_vault(
         }
     };
 
+    let raw_pw = req
+        .password
+        .filter(|s| s.chars().count() >= MIN_VAULT_PASSWORD_LEN)
+        .ok_or_else(|| {
+            "Un mot de passe maître d'au moins 8 caractères est obligatoire pour créer un coffre."
+                .to_string()
+        })?;
+    let admin_pw = req
+        .admin_password
+        .filter(|s| !s.is_empty())
+        .map(|s| {
+            if req.kind != VaultKind::Shared {
+                return Err(
+                    "Le verrou Administrateur est réservé aux coffres partagés.".to_string()
+                );
+            }
+            if s.chars().count() < MIN_VAULT_PASSWORD_LEN {
+                return Err(
+                    "Le mot de passe Administrateur doit contenir au moins 8 caractères."
+                        .to_string(),
+                );
+            }
+            Ok(SecretString::new(s))
+        })
+        .transpose()?;
+
     let mut mgr = state.lock_manager()?;
     let sealer = WindowsDpapiSealer;
-    let pw = req
-        .password
-        .filter(|s| !s.is_empty())
-        .map(SecretString::new);
-    mgr.register_and_create_vault(
+    let pw = SecretString::new(raw_pw);
+    mgr.register_and_create_vault_with_admin(
         &resolved_path,
         trimmed_name,
         req.kind,
-        pw.as_ref(),
+        Some(&pw),
+        admin_pw.as_ref(),
         KdfParams::default_production(),
         req.remember_on_this_pc,
         req.color,
@@ -181,8 +204,8 @@ pub fn unlock_vault(
     let pw = SecretString::new(req.password);
     mgr.unlock_vault_with_password(req.vault_id, &pw, req.remember_on_this_pc, &sealer)
         .map_err(|e| e.to_string())?;
-    if req.unlock_remembered_others {
-        let _ = mgr.unlock_all_auto_unlockable(&sealer);
+    if req.unlock_unprotected_others {
+        let _ = mgr.unlock_unprotected_vaults();
     }
     let unlocked = mgr.unlocked_vault_count();
     let snapshot = build_workspace_snapshot(&mgr)?;
@@ -196,14 +219,16 @@ pub fn unlock_vault(
 }
 
 #[tauri::command]
-pub fn unlock_remembered_vaults(
+pub fn unlock_unprotected_vaults(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<WorkspaceSnapshotDto, String> {
     let mut mgr = state.lock_manager()?;
-    let sealer = WindowsDpapiSealer;
-    let _ = mgr.unlock_all_auto_unlockable(&sealer);
+    let _ = mgr.unlock_unprotected_vaults();
     let unlocked = mgr.unlocked_vault_count();
+    if unlocked == 0 {
+        return Err("Aucun coffre sans mot de passe disponible.".to_string());
+    }
     let snapshot = build_workspace_snapshot(&mgr)?;
     drop(mgr);
     mark_unlocked_if_ready(&app, &state, unlocked);
@@ -278,42 +303,6 @@ pub fn remove_vault(
         let _ = app.emit("app:unlocked", ());
     }
     Ok(snapshot)
-}
-
-#[tauri::command]
-pub fn change_vault_security(
-    req: ChangeVaultSecurityRequest,
-    state: State<'_, AppState>,
-) -> Result<Vec<VaultSummaryDto>, String> {
-    let mut mgr = state.lock_manager()?;
-    let sealer = WindowsDpapiSealer;
-    let change = match req.mode.as_str() {
-        "enable" => {
-            let pw = req
-                .new_password
-                .filter(|s| !s.is_empty())
-                .ok_or_else(|| "le mot de passe maître ne peut pas être vide".to_string())?;
-            VaultSecurityChange::Enable(SecretString::new(pw))
-        }
-        "change" => {
-            let pw = req
-                .new_password
-                .filter(|s| !s.is_empty())
-                .ok_or_else(|| "le nouveau mot de passe ne peut pas être vide".to_string())?;
-            VaultSecurityChange::Change(SecretString::new(pw))
-        }
-        "remove" => VaultSecurityChange::Remove,
-        other => return Err(format!("mode de sécurité inconnu '{other}'")),
-    };
-    mgr.update_vault_security(
-        req.vault_id,
-        change,
-        KdfParams::default_production(),
-        req.remember_on_this_pc,
-        &sealer,
-    )
-    .map_err(|e| e.to_string())?;
-    Ok(build_vault_summaries(&mgr))
 }
 
 #[tauri::command]

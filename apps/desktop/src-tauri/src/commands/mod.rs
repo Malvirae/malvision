@@ -14,6 +14,7 @@ pub mod secrets_and_tools;
 pub mod sessions;
 pub mod settings;
 pub mod ssh;
+pub mod vault_security;
 pub mod vaults;
 pub mod web;
 pub mod workspace;

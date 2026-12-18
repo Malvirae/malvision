@@ -20,9 +20,14 @@ pub use aead::{AEAD_FORMAT_VERSION, decrypt_aead, encrypt_aead};
 #[cfg(windows)]
 pub use dpapi::WindowsDpapiSealer;
 pub use dpapi::{LocalKeySealer, seal_vault_kek, unseal_vault_kek};
-pub use envelope::{UnlockedVault, VAULT_HEADER_VERSION, VaultKey, VaultKeyHeader};
+pub use envelope::{
+    MIN_VAULT_PASSWORD_LEN, UnlockedVault, VAULT_HEADER_VERSION, VaultKey, VaultKeyHeader,
+};
 pub use error::{CryptoError, CryptoResult};
-pub use kdf::{KdfParams, SALT_LEN, derive_kek, generate_salt};
+pub use kdf::{
+    KdfParams, SALT_LEN, derive_kek, generate_salt, hash_password_argon2id,
+    verify_password_argon2id,
+};
 pub use secret::{Key256, SecretBytes, SecretString};
 pub use signing::{
     PublicKey, Signature, SigningKeyPair, generate_signing_keypair, sha256_bytes, sha256_file,

@@ -1,6 +1,7 @@
 use malvision_core::{VaultId, VaultProtection};
 use malvision_crypto::{
-    CryptoError, KdfParams, SecretString, VaultKeyHeader, seal_vault_kek, unseal_vault_kek,
+    CryptoError, KdfParams, SecretString, VaultKeyHeader, hash_password_argon2id, seal_vault_kek,
+    unseal_vault_kek, verify_password_argon2id,
 };
 
 #[cfg(windows)]
@@ -60,10 +61,19 @@ fn vault_envelope_full_lifecycle_preserves_data_key_across_password_changes() {
         app_secret
     );
 
-    // 3. Changement de mot de passe -> l'ancienne KEK échoue, la DEK et le secret restent intacts
+    // 3. Changement de mot de passe -> mauvais mot de passe actuel ou < 8 car. refusés
     let pass2 = SecretString::new("NouveauMotDePasse#2".to_string());
+    let short_pass = SecretString::new("court1!".to_string());
+    assert_eq!(
+        header.change_password(&wrong_pass, &pass2, kdf),
+        Err(CryptoError::InvalidMasterPassword)
+    );
+    assert_eq!(
+        header.change_password(&pass1, &short_pass, kdf),
+        Err(CryptoError::InvalidMasterPassword)
+    );
     let kek2 = header
-        .change_password(unlocked1.vault_key(), &pass2, kdf)
+        .change_password(&pass1, &pass2, kdf)
         .expect("change password");
     assert_ne!(kek1, kek2);
 
@@ -92,20 +102,23 @@ fn vault_envelope_full_lifecycle_preserves_data_key_across_password_changes() {
         app_secret
     );
 
-    // 4. Suppression du mot de passe -> retour en mode non protégé avec la même DEK
-    header
-        .remove_password(unlocked2.vault_key())
-        .expect("remove password");
-    assert_eq!(header.protection, VaultProtection::None);
-    let key_unprotected = header
-        .unlock_unprotected()
-        .expect("unlock after remove_password");
-    assert_eq!(
-        key_unprotected
-            .decrypt_secret(&encrypted_secret, aad)
-            .expect("decrypt after remove_password")
-            .as_bytes(),
-        app_secret
+    // 4. Verrou Admin Argon2id salé sur l'en-tête
+    let admin_pw = SecretString::new("AdminGuard#2026".to_string());
+    let wrong_admin = SecretString::new("WrongAdmin#2026".to_string());
+    let admin_hash = hash_password_argon2id(&admin_pw, kdf).expect("hash admin");
+    assert!(verify_password_argon2id(&admin_pw, &admin_hash).expect("verify ok"));
+    assert!(!verify_password_argon2id(&wrong_admin, &admin_hash).expect("verify bad"));
+    header.set_admin_password_hash(admin_hash);
+    assert!(header.has_admin_guard());
+    assert!(
+        header
+            .verify_admin_password(&admin_pw)
+            .expect("header admin ok")
+    );
+    assert!(
+        !header
+            .verify_admin_password(&wrong_admin)
+            .expect("header admin bad")
     );
 }
 

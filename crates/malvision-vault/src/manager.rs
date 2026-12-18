@@ -9,9 +9,10 @@ use crate::registry::AppVaultRegistry;
 use crate::storage::VaultStore;
 
 mod ops;
+mod security;
 mod transfer;
 
-pub use ops::VaultSecurityChange;
+pub use security::VaultSecurityChange;
 
 /// Runtime open/lock status of a registered vault.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -190,9 +191,58 @@ impl VaultManager {
         color: Option<String>,
         sealer: &dyn LocalKeySealer,
     ) -> VaultResult<VaultId> {
+        self.register_and_create_vault_with_admin(
+            path,
+            name,
+            kind,
+            password,
+            None,
+            kdf_params,
+            remember_on_this_pc,
+            color,
+            sealer,
+        )
+    }
+
+    /// Creates and registers a new vault with an optional Argon2id Admin Guard password (Shared vaults).
+    #[allow(clippy::too_many_arguments)]
+    pub fn register_and_create_vault_with_admin(
+        &mut self,
+        path: impl AsRef<Path>,
+        name: impl Into<String>,
+        kind: VaultKind,
+        password: Option<&SecretString>,
+        admin_password: Option<&SecretString>,
+        kdf_params: KdfParams,
+        remember_on_this_pc: bool,
+        color: Option<String>,
+        sealer: &dyn LocalKeySealer,
+    ) -> VaultResult<VaultId> {
         let path_ref = path.as_ref();
         let store = match password {
-            Some(pw) => VaultStore::create_with_password(path_ref, name, kind, pw, kdf_params)?,
+            Some(pw) => {
+                let admin_hash = match admin_password {
+                    Some(ap) if !ap.is_empty() => {
+                        if kind != VaultKind::Shared {
+                            return Err(VaultError::InvalidState(
+                                "Le verrou Administrateur est réservé aux coffres partagés.".into(),
+                            ));
+                        }
+                        if ap.expose_secret().chars().count()
+                            < malvision_crypto::MIN_VAULT_PASSWORD_LEN
+                        {
+                            return Err(VaultError::InvalidState(
+                                "Le mot de passe Administrateur doit contenir au moins 8 caractères.".into(),
+                            ));
+                        }
+                        Some(malvision_crypto::hash_password_argon2id(ap, kdf_params)?)
+                    }
+                    _ => None,
+                };
+                VaultStore::create_with_password_and_admin(
+                    path_ref, name, kind, pw, admin_hash, kdf_params,
+                )?
+            }
             None => VaultStore::create_unprotected(path_ref, name, kind)?,
         };
         let id = store.vault_id();

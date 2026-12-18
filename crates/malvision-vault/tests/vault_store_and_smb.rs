@@ -74,7 +74,7 @@ fn vault_lifecycle_password_dpapi_backup_and_schema_guard() {
         // Change master password directly on the vault store (simulating colleague changing password)
         mgr.store_mut(shared_id)
             .expect("mut store")
-            .change_password(&pw2, KdfParams::fast_for_tests())
+            .change_password(&pw1, &pw2, None, KdfParams::fast_for_tests())
             .expect("change password");
         assert_eq!(
             mgr.store(shared_id).expect("store").protection(),

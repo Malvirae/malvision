@@ -1,4 +1,4 @@
-import { FolderOpen } from "lucide-react";
+import { FolderOpen, ShieldCheck } from "lucide-react";
 import { pickVaultSavePath, pickVaultToOpen } from "../../lib/api";
 import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
@@ -6,7 +6,6 @@ import { ToggleSwitch } from "../ui/ToggleSwitch";
 
 export interface SoloFormState {
   name: string;
-  protect: boolean;
   password: string;
   confirmPassword: string;
   rememberPc: boolean;
@@ -18,15 +17,18 @@ export interface JoinTeamFormState {
   rememberPc: boolean;
   readOnly: boolean;
   alsoCreatePersonal: boolean;
+  personalPassword: string;
+  personalConfirm: string;
 }
 
 export interface CreateTeamFormState {
   name: string;
   path: string;
-  protect: boolean;
   password: string;
   confirmPassword: string;
   rememberPc: boolean;
+  adminPassword: string;
+  adminConfirm: string;
 }
 
 export function SoloStepForm({
@@ -57,61 +59,44 @@ export function SoloStepForm({
       />
 
       <div className="rounded-2xl bg-[var(--bg-input)] border border-[var(--border-subtle)] p-3.5 flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <div className="text-xs font-medium text-[var(--text-primary)]">
-              Protéger par un mot de passe maître
-            </div>
-            {!state.protect && (
-              <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                Ouverture directe sur ce PC, protégeable à tout moment
-              </p>
-            )}
-          </div>
-          <ToggleSwitch
-            checked={state.protect}
-            ariaLabel="Protéger par un mot de passe maître"
-            onChange={(protect) => onChange({ ...state, protect })}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Input
+            label="Mot de passe maître (min. 8 car.)"
+            type="password"
+            value={state.password}
+            onChange={(e) => onChange({ ...state, password: e.target.value })}
+            placeholder="••••••••"
+          />
+          <Input
+            label="Confirmation"
+            type="password"
+            value={state.confirmPassword}
+            onChange={(e) => onChange({ ...state, confirmPassword: e.target.value })}
+            placeholder="••••••••"
           />
         </div>
-
-        {state.protect && (
-          <div className="flex flex-col gap-3 pt-2 border-t border-[var(--border-subtle)]">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Input
-                label="Mot de passe"
-                type="password"
-                value={state.password}
-                onChange={(e) => onChange({ ...state, password: e.target.value })}
-                placeholder="••••••••"
-              />
-              <Input
-                label="Confirmation"
-                type="password"
-                value={state.confirmPassword}
-                onChange={(e) => onChange({ ...state, confirmPassword: e.target.value })}
-                placeholder="••••••••"
-              />
+        <div className="flex items-center justify-between gap-3 pt-1 border-t border-[var(--border-subtle)]">
+          <div>
+            <div className="text-xs text-[var(--text-primary)]">
+              Se souvenir sur ce PC au démarrage
             </div>
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-xs text-[var(--text-secondary)]">
-                Se souvenir de mon accès sur ce PC
-              </span>
-              <ToggleSwitch
-                checked={state.rememberPc}
-                ariaLabel="Se souvenir de mon accès sur ce PC"
-                onChange={(rememberPc) => onChange({ ...state, rememberPc })}
-              />
-            </div>
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Le mot de passe reste exigé après chaque verrouillage
+            </p>
           </div>
-        )}
+          <ToggleSwitch
+            checked={state.rememberPc}
+            ariaLabel="Se souvenir sur ce PC"
+            onChange={(rememberPc) => onChange({ ...state, rememberPc })}
+          />
+        </div>
       </div>
 
       <Button
         type="submit"
         variant="primary"
         size="md"
-        disabled={busy || !state.name.trim()}
+        disabled={busy || !state.name.trim() || state.password.length < 8}
         className="w-full"
       >
         Créer mon espace et démarrer
@@ -165,7 +150,7 @@ export function JoinTeamStepForm({
         type="password"
         value={state.password}
         onChange={(e) => onChange({ ...state, password: e.target.value })}
-        placeholder="Laisser vide si le coffre n'est pas protégé"
+        placeholder="Mot de passe maître du coffre partagé"
       />
 
       <div className="rounded-2xl bg-[var(--bg-input)] border border-[var(--border-subtle)] p-3.5 flex flex-col gap-3">
@@ -207,13 +192,36 @@ export function JoinTeamStepForm({
             onChange={(alsoCreatePersonal) => onChange({ ...state, alsoCreatePersonal })}
           />
         </div>
+
+        {state.alsoCreatePersonal && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[var(--border-subtle)]">
+            <Input
+              label="Mot de passe personnel (min. 8 car.)"
+              type="password"
+              value={state.personalPassword}
+              onChange={(e) => onChange({ ...state, personalPassword: e.target.value })}
+              placeholder="••••••••"
+            />
+            <Input
+              label="Confirmation"
+              type="password"
+              value={state.personalConfirm}
+              onChange={(e) => onChange({ ...state, personalConfirm: e.target.value })}
+              placeholder="••••••••"
+            />
+          </div>
+        )}
       </div>
 
       <Button
         type="submit"
         variant="primary"
         size="md"
-        disabled={busy || !state.path.trim()}
+        disabled={
+          busy ||
+          !state.path.trim() ||
+          (state.alsoCreatePersonal && state.personalPassword.length < 8)
+        }
         className="w-full"
       >
         Ouvrir et démarrer
@@ -273,54 +281,67 @@ export function CreateTeamStepForm({
       </div>
 
       <div className="rounded-2xl bg-[var(--bg-input)] border border-[var(--border-subtle)] p-3.5 flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-xs font-medium text-[var(--text-primary)]">
-            Protéger par un mot de passe d&apos;équipe
-          </span>
-          <ToggleSwitch
-            checked={state.protect}
-            ariaLabel="Protéger par un mot de passe d'équipe"
-            onChange={(protect) => onChange({ ...state, protect })}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Input
+            label="Mot de passe maître (min. 8 car.)"
+            type="password"
+            value={state.password}
+            onChange={(e) => onChange({ ...state, password: e.target.value })}
+            placeholder="••••••••"
+          />
+          <Input
+            label="Confirmation"
+            type="password"
+            value={state.confirmPassword}
+            onChange={(e) => onChange({ ...state, confirmPassword: e.target.value })}
+            placeholder="••••••••"
           />
         </div>
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-xs text-[var(--text-secondary)]">
+            Se souvenir de mon accès sur ce PC
+          </span>
+          <ToggleSwitch
+            checked={state.rememberPc}
+            ariaLabel="Se souvenir de mon accès sur ce PC"
+            onChange={(rememberPc) => onChange({ ...state, rememberPc })}
+          />
+        </div>
+      </div>
 
-        {state.protect && (
-          <div className="flex flex-col gap-3 pt-2 border-t border-[var(--border-subtle)]">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Input
-                label="Mot de passe"
-                type="password"
-                value={state.password}
-                onChange={(e) => onChange({ ...state, password: e.target.value })}
-                placeholder="••••••••"
-              />
-              <Input
-                label="Confirmation"
-                type="password"
-                value={state.confirmPassword}
-                onChange={(e) => onChange({ ...state, confirmPassword: e.target.value })}
-                placeholder="••••••••"
-              />
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-xs text-[var(--text-secondary)]">
-                Se souvenir de mon accès sur ce PC
-              </span>
-              <ToggleSwitch
-                checked={state.rememberPc}
-                ariaLabel="Se souvenir de mon accès sur ce PC"
-                onChange={(rememberPc) => onChange({ ...state, rememberPc })}
-              />
-            </div>
-          </div>
-        )}
+      <div className="rounded-2xl bg-[var(--bg-input)] border border-indigo-400/25 p-3.5 flex flex-col gap-2.5">
+        <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--text-primary)]">
+          <ShieldCheck className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+          Mot de passe Administrateur (garde-fou équipe, recommandé)
+        </div>
+        <p className="text-[11px] text-[var(--text-muted)]">
+          Empêche un collègue de modifier le mot de passe du coffre partagé sans ce code admin.
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Input
+            label="Code admin (optionnel, min. 8 car.)"
+            type="password"
+            value={state.adminPassword}
+            onChange={(e) => onChange({ ...state, adminPassword: e.target.value })}
+            placeholder="Laisser vide si non souhaité"
+          />
+          <Input
+            label="Confirmation admin"
+            type="password"
+            value={state.adminConfirm}
+            onChange={(e) => onChange({ ...state, adminConfirm: e.target.value })}
+            placeholder="••••••••"
+          />
+        </div>
       </div>
 
       <Button
         type="submit"
         variant="primary"
         size="md"
-        disabled={busy || !state.name.trim() || !state.path.trim()}
+        disabled={
+          busy || !state.name.trim() || !state.path.trim() || state.password.length < 8
+        }
         className="w-full"
       >
         Créer le coffre et démarrer

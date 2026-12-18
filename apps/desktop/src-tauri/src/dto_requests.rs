@@ -15,6 +15,8 @@ pub struct CreateVaultRequest {
     pub name: String,
     pub kind: VaultKind,
     pub password: Option<String>,
+    #[serde(default)]
+    pub admin_password: Option<String>,
     pub remember_on_this_pc: bool,
     pub color: Option<String>,
 }
@@ -25,6 +27,10 @@ impl fmt::Debug for CreateVaultRequest {
             .field("name", &self.name)
             .field("kind", &self.kind)
             .field("password", &self.password.as_ref().map(|_| "[REDACTED]"))
+            .field(
+                "admin_password",
+                &self.admin_password.as_ref().map(|_| "[REDACTED]"),
+            )
             .finish_non_exhaustive()
     }
 }
@@ -62,7 +68,7 @@ pub struct UnlockVaultRequest {
     #[serde(default = "default_true")]
     pub dismiss_app_lock: bool,
     #[serde(default)]
-    pub unlock_remembered_others: bool,
+    pub unlock_unprotected_others: bool,
 }
 
 impl fmt::Debug for UnlockVaultRequest {
@@ -71,27 +77,6 @@ impl fmt::Debug for UnlockVaultRequest {
             .field("vault_id", &self.vault_id)
             .field("password", &"[REDACTED]")
             .field("remember_on_this_pc", &self.remember_on_this_pc)
-            .finish()
-    }
-}
-
-#[derive(Deserialize)]
-pub struct ChangeVaultSecurityRequest {
-    pub vault_id: VaultId,
-    pub mode: String,
-    pub new_password: Option<String>,
-    pub remember_on_this_pc: bool,
-}
-
-impl fmt::Debug for ChangeVaultSecurityRequest {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("ChangeVaultSecurityRequest")
-            .field("vault_id", &self.vault_id)
-            .field("mode", &self.mode)
-            .field(
-                "new_password",
-                &self.new_password.as_ref().map(|_| "[REDACTED]"),
-            )
             .finish()
     }
 }

@@ -178,7 +178,9 @@ export interface VaultSummary {
   is_read_only: boolean;
   color: string | null;
   is_personal: boolean;
-  can_auto_unlock: boolean;
+  has_password: boolean;
+  remembered_on_pc: boolean;
+  has_admin_guard: boolean;
 }
 
 export interface BootstrapState {
