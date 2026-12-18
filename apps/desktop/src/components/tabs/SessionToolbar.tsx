@@ -9,6 +9,7 @@ import {
   KeyRound,
   Lock,
   Maximize2,
+  Monitor,
   Power,
   RefreshCw,
   Search,
@@ -41,7 +42,9 @@ interface SessionToolbarProps {
   onClearTerminal: () => void;
   onRefreshFiles: () => void;
   onToggleTransfers: () => void;
-  onRdpAction: (action: "ctrl_alt_del" | "ctrl_alt_end" | "fullscreen") => void;
+  onRdpAction: (
+    action: "ctrl_alt_del" | "ctrl_alt_end" | "fullscreen" | "multimon_mstsc",
+  ) => void;
   onCopyHost: (host: string) => void;
   onCopyPassword: (connId: string) => void;
   onSendWol: (item: MergedConnection) => void;
@@ -206,6 +209,15 @@ export function SessionToolbar({
               title="Basculer en plein écran RDP"
             >
               Plein écran
+            </Button>
+            <Button
+              size="xs"
+              variant="ghost"
+              icon={<Monitor className="w-3 h-3 text-sky-400 shrink-0" />}
+              onClick={() => onRdpAction("multimon_mstsc")}
+              title="Ouvrir en multi-écrans natif Windows (mstsc)"
+            >
+              Multi-écrans (mstsc)
             </Button>
           </>
         )}

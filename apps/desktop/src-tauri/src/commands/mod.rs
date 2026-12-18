@@ -5,6 +5,7 @@ pub mod files_edit;
 pub mod files_transfer;
 pub mod rdp;
 pub mod rdp_events;
+pub mod rdp_native;
 pub mod secrets_and_tools;
 pub mod sessions;
 pub mod settings;

@@ -31,13 +31,27 @@ pub(crate) async fn handle_rdp_host_event(
             );
         }
         RdpHostEvent::Connected => {
+            let (monitors, is_fs) = run_on_main_async(app, move || {
+                Ok(with_main_host_mut(session_id, |h| {
+                    h.restore_embedded_view();
+                    let count = h.remote_monitor_count().unwrap_or(1);
+                    let fs = h.is_full_screen();
+                    (count, fs)
+                })
+                .unwrap_or((1, false)))
+            })
+            .await
+            .unwrap_or((1, false));
+
             if let Ok(mut reg) = state.lock_rdp() {
                 reg.update_status(session_id, SessionStatus::Connected, None, None);
+                reg.set_fullscreen(session_id, is_fs);
             }
-            let _ = app.run_on_main_thread(move || {
-                let _ = with_main_host_mut(session_id, |h| h.restore_embedded_view());
+            let detail = Some(if monitors > 1 {
+                format!("Connecté · Multi-écrans ({monitors} moniteurs) · {endpoint}")
+            } else {
+                format!("Connecté · 1 écran actif · {endpoint}")
             });
-            let detail = Some(format!("RDP actif · {endpoint}"));
             update_session_status(app, session_id, SessionStatus::Connected, detail.clone());
             emit_rdp_status(
                 app,
@@ -46,7 +60,7 @@ pub(crate) async fn handle_rdp_host_event(
                     status: SessionStatus::Connected,
                     detail,
                     disconnect_code: None,
-                    fullscreen: false,
+                    fullscreen: is_fs,
                 },
             );
         }

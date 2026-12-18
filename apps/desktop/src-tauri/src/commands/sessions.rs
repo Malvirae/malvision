@@ -88,7 +88,7 @@ pub async fn close_session(
 
     if let Some(session) = removed
         && session.window_label.starts_with("detached-")
-        && let Some(win) = app.get_webview_window(&session.window_label)
+        && let Some(win) = app.get_window(&session.window_label)
     {
         let _ = win.destroy();
     }
@@ -188,7 +188,7 @@ pub async fn detach_session_to_window(
     };
 
     if existing.window_label.starts_with("detached-") {
-        if let Some(win) = app.get_webview_window(&existing.window_label) {
+        if let Some(win) = app.get_window(&existing.window_label) {
             let _ = win.show();
             let _ = win.set_focus();
         }
@@ -271,7 +271,7 @@ pub async fn reattach_session_to_main(
     emit_workspace_changed(&app);
 
     if old_label.starts_with("detached-")
-        && let Some(win) = app.get_webview_window(&old_label)
+        && let Some(win) = app.get_window(&old_label)
     {
         let _ = win.destroy();
     }

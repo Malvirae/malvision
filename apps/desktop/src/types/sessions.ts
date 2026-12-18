@@ -100,6 +100,13 @@ export interface RdpSessionSnapshot {
   window_label: string;
 }
 
+export interface NativeMstscLaunchResult {
+  pid: number;
+  host: string;
+  port: number;
+  credential_injected: boolean;
+}
+
 export interface WebBounds {
   x: number;
   y: number;

@@ -8,6 +8,7 @@ import type {
   FileEntry,
   FileLogEntry,
   FileSessionSnapshot,
+  NativeMstscLaunchResult,
   OpenSessionResult,
   RdpBounds,
   RdpSessionSnapshot,
@@ -212,8 +213,20 @@ export const api = {
   filesOpenExternalEditor: (sessionId: string, remotePath: string) =>
     invoke<string>("files_open_external_editor", { sessionId, remotePath }),
 
-  rdpConnect: (sessionId: string, windowLabel: string, bounds: RdpBounds) =>
-    invoke<RdpSessionSnapshot>("rdp_connect", { sessionId, windowLabel, bounds }),
+  rdpConnect: (
+    sessionId: string,
+    windowLabel: string,
+    bounds: RdpBounds,
+    forceEmbedded = false,
+  ) =>
+    invoke<RdpSessionSnapshot>("rdp_connect", {
+      sessionId,
+      windowLabel,
+      bounds,
+      forceEmbedded,
+    }),
+  rdpLaunchNativeMstsc: (sessionId: string) =>
+    invoke<NativeMstscLaunchResult>("rdp_launch_native_mstsc", { sessionId }),
   rdpSyncBounds: (
     sessionId: string,
     windowLabel: string,

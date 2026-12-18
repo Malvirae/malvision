@@ -236,6 +236,9 @@ impl RdpNativeHost {
 
     /// Positionne le HWND enfant sans bloquer et indique si un appel `UpdateSessionDisplaySettings` est souhaité.
     pub fn set_bounds(&mut self, bounds: RdpHostBounds, visible: bool) -> Option<(u32, u32)> {
+        if self.multi_monitor && self.is_active() {
+            return None;
+        }
         self.last_bounds = bounds;
         self.last_visible = visible;
         unsafe {
@@ -310,6 +313,9 @@ impl RdpNativeHost {
 
     /// Réapplique le clipping, la visibilité et le Z-order `HWND_TOP` après connexion ou sortie de plein écran.
     pub fn restore_embedded_view(&mut self) {
+        if self.multi_monitor && self.is_full_screen() {
+            return;
+        }
         unsafe {
             if !is_valid_hwnd(self.ax_hwnd) {
                 return;

@@ -38,7 +38,7 @@ fn default_hook_from_str(s: &str) -> KeyboardHookMode {
     }
 }
 
-fn build_rdp_config(
+pub(crate) fn build_rdp_config(
     session_id: Uuid,
     bounds: RdpHostBounds,
     state: &AppState,
@@ -101,6 +101,7 @@ pub async fn rdp_connect(
     session_id: Uuid,
     window_label: String,
     bounds: RdpHostBounds,
+    force_embedded: Option<bool>,
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<RdpSessionSnapshotDto, String> {
@@ -125,7 +126,10 @@ pub async fn rdp_connect(
         return Ok(existing);
     }
 
-    let config = build_rdp_config(session_id, bounds, &state)?;
+    let mut config = build_rdp_config(session_id, bounds, &state)?;
+    if force_embedded == Some(true) {
+        config.multi_monitor = false;
+    }
     let endpoint = format!("{}:{}", config.host, config.port);
 
     {

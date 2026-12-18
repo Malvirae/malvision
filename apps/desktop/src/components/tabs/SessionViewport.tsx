@@ -117,6 +117,10 @@ export function SessionViewport({
     connection?.connection.protocol_config.type === "web"
       ? connection.connection.protocol_config
       : null;
+  const rdpConfig =
+    connection?.connection.protocol_config.type === "rdp"
+      ? connection.connection.protocol_config
+      : null;
 
   return (
     <div className="flex-1 min-w-0 min-h-0 flex flex-col bg-[var(--bg-app)]">
@@ -136,7 +140,13 @@ export function SessionViewport({
         onClearTerminal={() => sshRef.current?.clear()}
         onRefreshFiles={() => filesRef.current?.refresh()}
         onToggleTransfers={() => filesRef.current?.toggleDrawer()}
-        onRdpAction={(action) => rdpRef.current?.sendAction(action)}
+        onRdpAction={(action) => {
+          if (action === "multimon_mstsc") {
+            rdpRef.current?.launchNativeMstsc();
+          } else {
+            rdpRef.current?.sendAction(action);
+          }
+        }}
         onCopyHost={onCopyHost}
         onCopyPassword={onCopyPassword}
         onSendWol={onSendWol}
@@ -176,6 +186,7 @@ export function SessionViewport({
             ref={rdpRef}
             sessionId={session.session_id}
             windowLabel={windowLabel}
+            defaultMultiMonitor={Boolean(rdpConfig?.multi_monitor)}
             isObscured={isObscured}
             onNotify={onNotify}
           />

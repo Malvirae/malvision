@@ -45,7 +45,7 @@ pub fn run() {
         .setup(move |app| {
             setup_tray(app.handle())?;
 
-            if start_minimized && let Some(win) = app.get_webview_window("main") {
+            if start_minimized && let Some(win) = app.get_window("main") {
                 let _ = win.hide();
             }
 
@@ -213,6 +213,7 @@ pub fn run() {
             commands::rdp::rdp_disconnect,
             commands::rdp::rdp_get_snapshot,
             commands::rdp::rdp_set_visible_sessions,
+            commands::rdp_native::rdp_launch_native_mstsc,
             commands::web::web_open,
             commands::web::web_sync_bounds,
             commands::web::web_navigate,

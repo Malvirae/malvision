@@ -188,7 +188,7 @@ pub fn resolve_parent_hwnd_raw(app: &AppHandle, window_label: &str) -> Result<is
     #[cfg(windows)]
     {
         let win = app
-            .get_webview_window(window_label)
+            .get_window(window_label)
             .ok_or_else(|| format!("Fenêtre '{window_label}' introuvable"))?;
         let hwnd = win.hwnd().map_err(|e| e.to_string())?;
         Ok(hwnd.0 as isize)

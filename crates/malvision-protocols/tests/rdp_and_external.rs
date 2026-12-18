@@ -2,10 +2,13 @@ use std::path::Path;
 
 use malvision_core::KeyboardHookMode;
 use malvision_crypto::SecretString;
+use malvision_protocols::ProtocolError;
 use malvision_protocols::external::{
     ExternalPasswordMode, build_anydesk_command_line, build_rustdesk_command_line,
 };
-use malvision_protocols::rdp::{RdpHostBounds, RdpNativeHost, RdpSessionConfig};
+use malvision_protocols::rdp::{
+    RdpHostBounds, RdpNativeHost, RdpSessionConfig, build_rdp_file_content,
+};
 use tokio::sync::mpsc;
 
 #[test]
@@ -285,6 +288,17 @@ fn mstscax_use_multimon_com_roundtrip() {
             host.use_multimon().expect("get_UseMultimon after config"),
             "UseMultimon must stay enabled when multi_monitor=true"
         );
+        match host.remote_monitor_count() {
+            Ok(count) => assert!(count <= 64),
+            Err(ProtocolError::Rdp(msg)) => {
+                // MsTscAx renvoie E_FAIL (0x80004005) tant que la session n'est pas connectée.
+                assert!(
+                    msg.contains("0x80004005"),
+                    "unexpected get_RemoteMonitorCount error while disconnected: {msg}"
+                );
+            }
+            Err(other) => panic!("unexpected error variant: {other}"),
+        }
         host.hide();
 
         host.disconnect_and_destroy();
@@ -324,4 +338,41 @@ fn external_command_builders_protect_passwords_and_block_injection() {
     assert!(optin_str.contains("--password \"RustDeskSecret!\""));
 
     assert!(build_rustdesk_command_line(rust_exe, "123|evil", None, false).is_err());
+}
+
+#[test]
+fn mstsc_native_rdp_file_generation_never_leaks_password() {
+    let secret = "UltraSecretRdpPassword!42";
+    let cfg = RdpSessionConfig {
+        host: "192.168.10.25".into(),
+        port: 3390,
+        username: "admin".into(),
+        domain: "CORP".into(),
+        password: Some(SecretString::new(secret.into())),
+        dynamic_resolution: true,
+        custom_resolution: None,
+        redirect_clipboard: true,
+        redirect_drives: true,
+        redirect_audio: false,
+        redirect_printers: true,
+        multi_monitor: true,
+        gateway_host: Some("rdgw.corp.local".into()),
+        keyboard_hook_mode: KeyboardHookMode::OnRemote,
+        width: 1920,
+        height: 1080,
+    };
+
+    let content = build_rdp_file_content(&cfg);
+    assert!(!content.contains(secret));
+    assert!(!content.contains("password 51"));
+    assert!(content.contains("full address:s:192.168.10.25:3390"));
+    assert!(content.contains("use multimon:i:1"));
+    assert!(content.contains("screen mode id:i:2"));
+    assert!(content.contains("smart sizing:i:0"));
+    assert!(content.contains("redirectclipboard:i:1"));
+    assert!(content.contains("drivestoredirect:s:*"));
+    assert!(content.contains("audiomode:i:2"));
+    assert!(content.contains("redirectprinters:i:1"));
+    assert!(content.contains("gatewayhostname:s:rdgw.corp.local"));
+    assert!(content.contains("username:s:CORP\\admin"));
 }

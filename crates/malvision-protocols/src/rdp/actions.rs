@@ -56,6 +56,27 @@ impl RdpNativeHost {
         }
     }
 
+    pub fn remote_monitor_count(&self) -> ProtocolResult<u32> {
+        unsafe {
+            let ns5 = query_interface(&self.rdp_client, &IID_IMS_RDP_CLIENT_NON_SCRIPTABLE_5)
+                .ok_or_else(|| {
+                    ProtocolError::Rdp("IMsRdpClientNonScriptable5 indisponible".into())
+                })?;
+            type GetCountFn = unsafe extern "system" fn(*mut c_void, *mut u32) -> HRESULT;
+            let func: GetCountFn = std::mem::transmute(vtable_entry(&ns5, 440));
+            let mut count: u32 = 0;
+            let hr = func(ns5.as_raw(), &mut count);
+            if hr == S_OK {
+                Ok(count)
+            } else {
+                Err(ProtocolError::Rdp(format!(
+                    "get_RemoteMonitorCount() HRESULT 0x{:08X}",
+                    hr.0 as u32
+                )))
+            }
+        }
+    }
+
     pub fn focus(&self) {
         unsafe {
             if is_valid_hwnd(self.ax_hwnd) {

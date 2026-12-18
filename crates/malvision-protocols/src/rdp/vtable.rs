@@ -5,10 +5,9 @@ use malvision_core::KeyboardHookMode;
 use windows::Win32::Foundation::{
     HWND, S_OK, SysAllocStringLen, SysFreeString, VARIANT_BOOL, VARIANT_TRUE,
 };
+use windows::Win32::System::Variant::{VARIANT, VARIANT_0, VARIANT_0_0, VARIANT_0_0_0, VT_BOOL};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
-use windows::Win32::UI::WindowsAndMessaging::{
-    GetSystemMetrics, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN,
-};
+use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN};
 use windows_core::{BSTR, GUID, HRESULT, IUnknown, Interface};
 use zeroize::Zeroize;
 
@@ -21,6 +20,8 @@ pub const IID_IMS_RDP_CLIENT_NON_SCRIPTABLE_3: GUID =
     GUID::from_u128(0xb3378d90_0728_45c7_8ed7_b6159fb92219);
 pub const IID_IMS_RDP_CLIENT_NON_SCRIPTABLE_5: GUID =
     GUID::from_u128(0x4f6996d5_d7b1_412c_b0ff_063718566907);
+pub const IID_IMS_RDP_EXTENDED_SETTINGS: GUID =
+    GUID::from_u128(0x302d8188_0052_4807_806a_362b628f9ac5);
 
 #[inline]
 pub(crate) unsafe fn vtable_entry(unk: &IUnknown, byte_offset: usize) -> *const c_void {
@@ -137,6 +138,32 @@ pub(crate) unsafe fn put_hwnd(target: &IUnknown, offset: usize, hwnd: HWND) {
     }
 }
 
+unsafe fn put_extended_bool(client: &IUnknown, prop_name: &str, value: bool) {
+    unsafe {
+        let Some(ext) = query_interface(client, &IID_IMS_RDP_EXTENDED_SETTINGS) else {
+            return;
+        };
+        type PutPropFn =
+            unsafe extern "system" fn(*mut c_void, *const c_void, *mut VARIANT) -> HRESULT;
+        let func: PutPropFn = std::mem::transmute(vtable_entry(&ext, 24));
+        let name = BSTR::from(prop_name);
+        let mut var = VARIANT {
+            Anonymous: VARIANT_0 {
+                Anonymous: ManuallyDrop::new(VARIANT_0_0 {
+                    vt: VT_BOOL,
+                    wReserved1: 0,
+                    wReserved2: 0,
+                    wReserved3: 0,
+                    Anonymous: VARIANT_0_0_0 {
+                        boolVal: if value { VARIANT_TRUE } else { VARIANT_BOOL(0) },
+                    },
+                }),
+            },
+        };
+        let _ = func(ext.as_raw(), name.as_ptr().cast(), &mut var);
+    }
+}
+
 pub(crate) unsafe fn apply_rdp_configuration(
     client: &IUnknown,
     parent_hwnd: HWND,
@@ -151,14 +178,16 @@ pub(crate) unsafe fn apply_rdp_configuration(
             .map_err(|hr| format!("Erreur configuration utilisateur RDP ({hr:?})"))?;
 
         let (cw, ch) = if config.multi_monitor {
-            let vx = GetSystemMetrics(SM_CXVIRTUALSCREEN);
-            let vy = GetSystemMetrics(SM_CYVIRTUALSCREEN);
-            if vx > 0 && vy > 0 {
-                ((vx as u32).clamp(640, 7680), (vy as u32).clamp(480, 4320))
+            // En multi-écrans ActiveX, passer la résolution de l'écran principal (et non SM_CXVIRTUALSCREEN)
+            // afin de laisser MsTscAx énumérer librement tous les moniteurs.
+            let sx = GetSystemMetrics(SM_CXSCREEN);
+            let sy = GetSystemMetrics(SM_CYSCREEN);
+            if sx > 0 && sy > 0 {
+                ((sx as u32).clamp(640, 4096), (sy as u32).clamp(480, 2160))
             } else {
                 (
-                    config.width.clamp(640, 7680),
-                    config.height.clamp(480, 4320),
+                    config.width.clamp(640, 4096),
+                    config.height.clamp(480, 2160),
                 )
             }
         } else {
@@ -249,13 +278,10 @@ pub(crate) unsafe fn apply_rdp_configuration(
             );
         }
 
-        // Sans multi-écrans explicite, forcer le mode embarqué (VARIANT_FALSE) avant Connect()
-        put_bool(client, 336, config.multi_monitor).map_err(|hr| {
-            format!(
-                "Erreur configuration FullScreen RDP (HRESULT 0x{:08X})",
-                hr.0 as u32
-            )
-        })?;
+        if config.multi_monitor {
+            put_extended_bool(client, "UseMultimon", true);
+            put_extended_bool(client, "SpanMonitors", false);
+        }
 
         if let Some(gw) = config
             .gateway_host
@@ -269,6 +295,14 @@ pub(crate) unsafe fn apply_rdp_configuration(
             let _ = put_u32(&ts, 88, 1);
             let _ = put_u32(&ts, 104, 4);
         }
+
+        // En dernier juste avant Connect() : FullScreen = VARIANT_TRUE en multi-écrans, VARIANT_FALSE sinon.
+        put_bool(client, 336, config.multi_monitor).map_err(|hr| {
+            format!(
+                "Erreur configuration FullScreen RDP (HRESULT 0x{:08X})",
+                hr.0 as u32
+            )
+        })?;
 
         Ok(())
     }
