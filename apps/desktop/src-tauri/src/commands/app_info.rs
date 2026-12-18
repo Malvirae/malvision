@@ -225,7 +225,7 @@ mod tests {
         let dir = tempdir().expect("tempdir");
         let sealer = WindowsDpapiSealer;
         let mut mgr = VaultManager::initialize(dir.path(), &sealer).expect("init vault");
-        let vault_id = mgr.personal_vault_id();
+        let vault_id = mgr.personal_vault_id().expect("personal");
         let now = Utc::now();
         let tag_id = TagId::new();
         mgr.store_mut(vault_id)

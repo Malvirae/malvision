@@ -3,7 +3,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Manager};
 
 use crate::rdp_manager::destroy_all_rdp_sessions;
-use crate::session_lock::{lock_all_protected_vaults, shutdown_session_lock_watcher};
+use crate::session_lock::{lock_application, shutdown_session_lock_watcher};
 use crate::state::AppState;
 use crate::web_manager::close_all_web_sessions;
 
@@ -16,7 +16,7 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     let lock_item = MenuItem::with_id(
         app,
         MENU_LOCK_ALL,
-        "Verrouiller les coffres",
+        "Verrouiller Malvision",
         true,
         None::<&str>,
     )?;
@@ -71,5 +71,5 @@ pub fn show_main_window(app: &AppHandle) {
 }
 
 pub(crate) fn lock_protected_vaults(app: &AppHandle) {
-    lock_all_protected_vaults(app, "tray");
+    lock_application(app, "tray");
 }

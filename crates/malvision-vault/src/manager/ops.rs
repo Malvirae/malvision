@@ -3,12 +3,12 @@ use std::path::Path;
 use chrono::{DateTime, Utc};
 use malvision_core::{
     Connection, ConnectionId, Credential, CredentialId, Folder, FolderId, OverrideTarget,
-    PersonalOverride, SnippetId, TagId, VaultId, VaultKind,
+    PersonalOverride, SnippetId, TagId, VaultId, VaultKind, VaultProtection,
 };
 use malvision_crypto::{KdfParams, LocalKeySealer, SecretString};
 
 use crate::error::{VaultError, VaultResult};
-use crate::manager::{EffectiveSecret, SecretSource, VaultManager};
+use crate::manager::{EffectiveSecret, SecretSource, VaultManager, VaultStatus, auto_unlock_store};
 use crate::merger::{
     MergedConnection, MergedWorkspace, SearchFilter, build_merged_workspace,
     filter_merged_workspace,
@@ -26,6 +26,68 @@ pub enum VaultSecurityChange {
 impl VaultManager {
     pub fn set_onboarding_completed(&mut self, completed: bool) -> VaultResult<()> {
         self.registry.set_onboarding_completed(completed)
+    }
+
+    /// Locks all mounted vaults in memory (both protected and unprotected).
+    pub fn lock_all_vaults(&mut self) -> usize {
+        let mut locked = 0usize;
+        for (&id, store) in &mut self.stores {
+            if store.is_unlocked() {
+                store.lock();
+                self.statuses.insert(id, VaultStatus::Locked);
+                locked += 1;
+            }
+        }
+        locked
+    }
+
+    /// Re-opens all locked vaults that are unprotected or have a valid remembered local KEK.
+    pub fn unlock_all_auto_unlockable(&mut self, sealer: &dyn LocalKeySealer) -> usize {
+        let mut unlocked = 0usize;
+        let descriptors = self.registry.vaults().to_vec();
+        for desc in descriptors {
+            if let Some(store) = self.stores.get_mut(&desc.id)
+                && !store.is_unlocked()
+            {
+                let status = auto_unlock_store(store, &desc, &self.registry, sealer);
+                if status == VaultStatus::Unlocked {
+                    unlocked += 1;
+                }
+                self.statuses.insert(desc.id, status);
+            }
+        }
+        unlocked
+    }
+
+    pub fn unlocked_vault_count(&self) -> usize {
+        self.statuses
+            .values()
+            .filter(|s| **s == VaultStatus::Unlocked)
+            .count()
+    }
+
+    pub fn can_auto_unlock(&self, id: VaultId) -> bool {
+        let Some(desc) = self.registry.find_vault(id) else {
+            return false;
+        };
+        if matches!(
+            self.statuses.get(&id),
+            Some(VaultStatus::MissingFile | VaultStatus::Error(_))
+        ) {
+            return false;
+        }
+        desc.protection == VaultProtection::None
+            || (desc.protection == VaultProtection::MasterPassword
+                && desc.remember_on_this_pc
+                && self.registry.has_sealed_kek(id))
+    }
+
+    pub fn first_writable_vault_id(&self) -> Option<VaultId> {
+        self.registry
+            .vaults()
+            .iter()
+            .find(|v| !v.is_read_only && self.statuses.get(&v.id) == Some(&VaultStatus::Unlocked))
+            .map(|v| v.id)
     }
 
     pub fn create_folder(
@@ -103,26 +165,30 @@ impl VaultManager {
         v1_db_path: &Path,
         target_vault_id: VaultId,
     ) -> VaultResult<V1ImportReport> {
-        if target_vault_id == self.personal_vault_id {
-            let personal = self.store_mut(self.personal_vault_id)?;
-            return import_v1_database(v1_db_path, personal, None);
-        }
+        let separate_personal_id = self
+            .personal_vault_id
+            .filter(|&pid| pid != target_vault_id)
+            .filter(|pid| self.stores.get(pid).is_some_and(|s| s.is_unlocked()));
+        let Some(personal_id) = separate_personal_id else {
+            let target = self.store_mut(target_vault_id)?;
+            return import_v1_database(v1_db_path, target, None);
+        };
 
         let mut target = self
             .stores
             .remove(&target_vault_id)
             .ok_or(VaultError::VaultNotFound(target_vault_id))?;
-        let mut personal = match self.stores.remove(&self.personal_vault_id) {
+        let mut personal = match self.stores.remove(&personal_id) {
             Some(p) => p,
             None => {
                 self.stores.insert(target_vault_id, target);
-                return Err(VaultError::VaultNotFound(self.personal_vault_id));
+                return Err(VaultError::VaultNotFound(personal_id));
             }
         };
 
         let result = import_v1_database(v1_db_path, &mut target, Some(&mut personal));
         self.stores.insert(target_vault_id, target);
-        self.stores.insert(self.personal_vault_id, personal);
+        self.stores.insert(personal_id, personal);
         result
     }
 
@@ -131,9 +197,11 @@ impl VaultManager {
         &mut self,
         mut ov: PersonalOverride,
     ) -> VaultResult<PersonalOverride> {
-        ov.source_vault_id = self.personal_vault_id;
-        self.store_mut(self.personal_vault_id)?
-            .upsert_personal_override(ov)
+        let pid = self
+            .personal_vault_id
+            .ok_or_else(|| VaultError::InvalidState("aucun coffre personnel configuré".into()))?;
+        ov.source_vault_id = pid;
+        self.store_mut(pid)?.upsert_personal_override(ov)
     }
 
     /// Records usage history and `last_connected_at` strictly in the local Personal vault.
@@ -142,7 +210,16 @@ impl VaultManager {
         conn_id: ConnectionId,
         connected_at: DateTime<Utc>,
     ) -> VaultResult<()> {
-        let personal_id = self.personal_vault_id;
+        let Some(personal_id) = self.personal_vault_id else {
+            return Ok(());
+        };
+        if !self
+            .stores
+            .get(&personal_id)
+            .is_some_and(|s| s.is_unlocked())
+        {
+            return Ok(());
+        }
         let personal = self.store_mut(personal_id)?;
         personal.record_recent_connection(conn_id, connected_at)?;
 
@@ -171,9 +248,11 @@ impl VaultManager {
         conn_id: ConnectionId,
     ) -> VaultResult<Option<EffectiveSecret>> {
         let (owner_vault_id, conn_item) = self.find_connection_across_unlocked(conn_id)?;
-        let personal = self.store(self.personal_vault_id)?;
 
-        if let Some(ov) = personal.get_personal_override(OverrideTarget::Connection(conn_id))?
+        if let Some(pid) = self.personal_vault_id
+            && let Ok(personal) = self.store(pid)
+            && personal.is_unlocked()
+            && let Some(ov) = personal.get_personal_override(OverrideTarget::Connection(conn_id))?
             && let Some(override_cred_id) = ov.override_credential_id
             && let Some((cred_vault_id, secret)) =
                 self.decrypt_credential_anywhere(override_cred_id)?

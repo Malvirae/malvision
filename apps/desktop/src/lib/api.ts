@@ -60,6 +60,8 @@ export const api = {
   openExistingVault: (req: OpenVaultRequest) =>
     invoke<VaultSummary[]>("open_existing_vault", { req }),
   unlockVault: (req: UnlockVaultRequest) => invoke<WorkspaceSnapshot>("unlock_vault", { req }),
+  unlockRememberedVaults: () => invoke<WorkspaceSnapshot>("unlock_remembered_vaults"),
+  dismissAppLock: () => invoke<WorkspaceSnapshot>("dismiss_app_lock"),
   lockVault: (vaultId: string) => invoke<WorkspaceSnapshot>("lock_vault", { vaultId }),
   lockAllVaults: () => invoke<WorkspaceSnapshot>("lock_all_vaults"),
   removeVault: (vaultId: string) => invoke<WorkspaceSnapshot>("remove_vault", { vaultId }),

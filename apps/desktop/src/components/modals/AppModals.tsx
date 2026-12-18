@@ -23,6 +23,7 @@ import { VaultsModal } from "./VaultsModal";
 
 interface AppModalsProps {
   bootstrap: BootstrapState;
+  effectivePersonalVaultId: string;
   workspace: WorkspaceSnapshot;
   sessions: SessionTab[];
   settings: UiSettings;
@@ -59,6 +60,7 @@ interface AppModalsProps {
   onOpenSettings: () => void;
   onNewConnection: () => void;
   onToggleTheme: () => void;
+  onLockApp: () => void;
   onSelectFolder: (folderId: string) => void;
   onSelectTag: (tagName: string) => void;
   onFocusSession: (sessionId: string) => void;
@@ -70,12 +72,12 @@ interface AppModalsProps {
   onSaveSettings: (next: UiSettings) => Promise<void>;
   applyWorkspace: (ws: WorkspaceSnapshot) => void;
   reloadAll: () => Promise<void>;
-  setBootstrap: React.Dispatch<React.SetStateAction<BootstrapState | null>>;
   pushToast: (title: string, tone?: ToastTone, detail?: string) => void;
 }
 
 export function AppModals({
   bootstrap,
+  effectivePersonalVaultId,
   workspace,
   sessions,
   settings,
@@ -102,6 +104,7 @@ export function AppModals({
   onOpenSettings,
   onNewConnection,
   onToggleTheme,
+  onLockApp,
   onSelectFolder,
   onSelectTag,
   onFocusSession,
@@ -113,7 +116,6 @@ export function AppModals({
   onSaveSettings,
   applyWorkspace,
   reloadAll,
-  setBootstrap,
   pushToast,
 }: AppModalsProps) {
   return (
@@ -123,7 +125,7 @@ export function AppModals({
         editing={connModalState.editing}
         initialFolderId={connModalState.folderId}
         initialVaultId={connModalState.vaultId}
-        personalVaultId={bootstrap.personal_vault_id}
+        personalVaultId={effectivePersonalVaultId}
         vaults={workspace.vaults}
         folders={workspace.folders}
         credentials={workspace.credentials}
@@ -155,7 +157,7 @@ export function AppModals({
         editing={folderModalState.editing}
         initialParentId={folderModalState.parentId}
         initialVaultId={folderModalState.vaultId}
-        personalVaultId={bootstrap.personal_vault_id}
+        personalVaultId={effectivePersonalVaultId}
         vaults={workspace.vaults}
         folders={workspace.folders}
         onClose={onCloseFolderModal}
@@ -173,7 +175,7 @@ export function AppModals({
         open={credentialsOpen}
         credentials={workspace.credentials}
         vaults={workspace.vaults}
-        personalVaultId={bootstrap.personal_vault_id}
+        personalVaultId={effectivePersonalVaultId}
         onClose={onCloseCredentials}
         onCreate={async (req) => {
           applyWorkspace(await api.createCredential(req));
@@ -201,9 +203,6 @@ export function AppModals({
         onClose={onCloseVaults}
         onRefresh={reloadAll}
         onOpenUnlock={onOpenUnlock}
-        onReopenOnboarding={() =>
-          void api.setOnboardingCompleted(false).then((b) => setBootstrap(b))
-        }
         onToast={pushToast}
       />
 
@@ -211,7 +210,7 @@ export function AppModals({
         open={snippetsOpen}
         snippets={workspace.snippets}
         vaults={workspace.vaults}
-        personalVaultId={bootstrap.personal_vault_id}
+        personalVaultId={effectivePersonalVaultId}
         onClose={onCloseSnippets}
         onCreate={async (req) => {
           applyWorkspace(await api.createSnippet(req));
@@ -235,7 +234,7 @@ export function AppModals({
         open={settingsOpen}
         settings={settings}
         vaults={workspace.vaults}
-        personalVaultId={bootstrap.personal_vault_id}
+        personalVaultId={effectivePersonalVaultId}
         dataDir={bootstrap.data_dir}
         isPortable={bootstrap.is_portable}
         onClose={onCloseSettings}
@@ -283,12 +282,7 @@ export function AppModals({
         onNewConnection={onNewConnection}
         onToggleTheme={onToggleTheme}
         onOpenVaults={onOpenVaults}
-        onLockAllVaults={() =>
-          void api
-            .lockAllVaults()
-            .then(applyWorkspace)
-            .catch((e) => pushToast("Erreur", "error", String(e)))
-        }
+        onLockAllVaults={onLockApp}
         onImportV1={onImportV1}
         onOpenNetworkDiag={onOpenNetworkDiag}
         onRefreshProbes={onRefreshProbes}

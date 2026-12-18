@@ -23,12 +23,14 @@ pub struct VaultSummaryDto {
     pub is_read_only: bool,
     pub color: Option<String>,
     pub is_personal: bool,
+    pub can_auto_unlock: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
 pub struct BootstrapStateDto {
     pub onboarding_completed: bool,
-    pub personal_vault_id: VaultId,
+    pub is_app_locked: bool,
+    pub personal_vault_id: Option<VaultId>,
     pub vaults: Vec<VaultSummaryDto>,
     pub ui_settings: UiSettings,
     pub data_dir: String,
@@ -132,7 +134,8 @@ pub fn build_vault_summaries(manager: &VaultManager) -> Vec<VaultSummaryDto> {
                 Some(VaultStatus::Error(err)) => ("error".to_string(), Some(err.clone())),
                 None => ("locked".to_string(), None),
             };
-            let display_name = if desc.id == personal_id && desc.name == "Personal" {
+            let is_personal = personal_id == Some(desc.id);
+            let display_name = if is_personal && desc.name == "Personal" {
                 "Personnel".to_string()
             } else {
                 desc.name.clone()
@@ -148,7 +151,8 @@ pub fn build_vault_summaries(manager: &VaultManager) -> Vec<VaultSummaryDto> {
                 remember_on_this_pc: desc.remember_on_this_pc,
                 is_read_only: desc.is_read_only,
                 color: desc.color.clone(),
-                is_personal: desc.id == personal_id,
+                is_personal,
+                can_auto_unlock: manager.can_auto_unlock(desc.id),
             }
         })
         .collect()
@@ -159,9 +163,11 @@ pub fn build_bootstrap_state(
     settings: &UiSettings,
     data_dir: &str,
     is_portable: bool,
+    is_app_locked: bool,
 ) -> BootstrapStateDto {
     BootstrapStateDto {
         onboarding_completed: manager.registry().onboarding_completed(),
+        is_app_locked,
         personal_vault_id: manager.personal_vault_id(),
         vaults: build_vault_summaries(manager),
         ui_settings: settings.clone(),

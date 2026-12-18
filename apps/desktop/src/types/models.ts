@@ -178,11 +178,13 @@ export interface VaultSummary {
   is_read_only: boolean;
   color: string | null;
   is_personal: boolean;
+  can_auto_unlock: boolean;
 }
 
 export interface BootstrapState {
   onboarding_completed: boolean;
-  personal_vault_id: string;
+  is_app_locked: boolean;
+  personal_vault_id: string | null;
   vaults: VaultSummary[];
   ui_settings: UiSettings;
   data_dir: string;

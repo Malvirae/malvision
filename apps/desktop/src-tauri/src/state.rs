@@ -163,6 +163,7 @@ pub struct AppState {
     pub clipboard_gen: Arc<AtomicU64>,
     pub last_copied_secret: Arc<Mutex<Option<SecretString>>>,
     pub session_lock_hwnd: Arc<AtomicIsize>,
+    pub app_locked: AtomicBool,
 }
 
 impl AppState {
@@ -170,7 +171,10 @@ impl AppState {
         let paths = crate::paths::resolve_app_paths()?;
         let data_dir = paths.data_dir;
         let sealer = WindowsDpapiSealer;
-        let manager = VaultManager::initialize(&data_dir, &sealer).map_err(|e| e.to_string())?;
+        let manager =
+            VaultManager::initialize_desktop(&data_dir, &sealer).map_err(|e| e.to_string())?;
+        let starts_locked =
+            !manager.registry().vaults().is_empty() && manager.unlocked_vault_count() == 0;
         let settings = load_ui_settings(&data_dir)?.clamped();
 
         Ok(Self {
@@ -189,6 +193,7 @@ impl AppState {
             clipboard_gen: Arc::new(AtomicU64::new(0)),
             last_copied_secret: Arc::new(Mutex::new(None)),
             session_lock_hwnd: Arc::new(AtomicIsize::new(0)),
+            app_locked: AtomicBool::new(starts_locked),
         })
     }
 

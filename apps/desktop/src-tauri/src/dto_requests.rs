@@ -10,7 +10,8 @@ use serde::Deserialize;
 
 #[derive(Deserialize)]
 pub struct CreateVaultRequest {
-    pub path: String,
+    #[serde(default)]
+    pub path: Option<String>,
     pub name: String,
     pub kind: VaultKind,
     pub password: Option<String>,
@@ -28,12 +29,29 @@ impl fmt::Debug for CreateVaultRequest {
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 pub struct OpenVaultRequest {
     pub path: String,
     pub read_only: bool,
     pub remember_on_this_pc: bool,
     pub color: Option<String>,
+    #[serde(default)]
+    pub password: Option<String>,
+}
+
+impl fmt::Debug for OpenVaultRequest {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("OpenVaultRequest")
+            .field("path", &self.path)
+            .field("read_only", &self.read_only)
+            .field("remember_on_this_pc", &self.remember_on_this_pc)
+            .field("password", &self.password.as_ref().map(|_| "[REDACTED]"))
+            .finish_non_exhaustive()
+    }
+}
+
+const fn default_true() -> bool {
+    true
 }
 
 #[derive(Deserialize)]
@@ -41,6 +59,10 @@ pub struct UnlockVaultRequest {
     pub vault_id: VaultId,
     pub password: String,
     pub remember_on_this_pc: bool,
+    #[serde(default = "default_true")]
+    pub dismiss_app_lock: bool,
+    #[serde(default)]
+    pub unlock_remembered_others: bool,
 }
 
 impl fmt::Debug for UnlockVaultRequest {

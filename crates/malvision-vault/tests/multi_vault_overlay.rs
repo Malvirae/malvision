@@ -16,7 +16,7 @@ fn personal_in_shared_and_overlay_never_touch_shared_file_and_handle_orphans() {
     let sealer = WindowsDpapiSealer;
 
     let mut mgr = VaultManager::initialize(&data_dir, &sealer).expect("init");
-    let personal_id = mgr.personal_vault_id();
+    let personal_id = mgr.personal_vault_id().expect("personal");
 
     let shared_id = mgr
         .register_and_create_vault(

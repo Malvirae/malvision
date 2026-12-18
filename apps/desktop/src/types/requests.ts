@@ -12,7 +12,7 @@ export type SecretPatch =
   | { mode: "set"; value: string };
 
 export interface CreateVaultRequest {
-  path: string;
+  path: string | null;
   name: string;
   kind: VaultKind;
   password: string | null;
@@ -25,12 +25,15 @@ export interface OpenVaultRequest {
   read_only: boolean;
   remember_on_this_pc: boolean;
   color: string | null;
+  password?: string | null;
 }
 
 export interface UnlockVaultRequest {
   vault_id: string;
   password: string;
   remember_on_this_pc: boolean;
+  dismiss_app_lock?: boolean;
+  unlock_remembered_others?: boolean;
 }
 
 export interface ChangeVaultSecurityRequest {

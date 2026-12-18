@@ -43,7 +43,7 @@ pub struct VaultManager {
     pub(crate) registry: AppVaultRegistry,
     pub(crate) stores: HashMap<VaultId, VaultStore>,
     pub(crate) statuses: HashMap<VaultId, VaultStatus>,
-    pub(crate) personal_vault_id: VaultId,
+    pub(crate) personal_vault_id: Option<VaultId>,
 }
 
 impl VaultManager {
@@ -51,6 +51,22 @@ impl VaultManager {
     pub fn initialize(
         data_dir: impl AsRef<Path>,
         sealer: &dyn LocalKeySealer,
+    ) -> VaultResult<Self> {
+        Self::initialize_with_options(data_dir, sealer, true)
+    }
+
+    /// Loads the registry for the desktop shell without auto-creating a Personal vault on a fresh install.
+    pub fn initialize_desktop(
+        data_dir: impl AsRef<Path>,
+        sealer: &dyn LocalKeySealer,
+    ) -> VaultResult<Self> {
+        Self::initialize_with_options(data_dir, sealer, false)
+    }
+
+    fn initialize_with_options(
+        data_dir: impl AsRef<Path>,
+        sealer: &dyn LocalKeySealer,
+        auto_create_personal: bool,
     ) -> VaultResult<Self> {
         let mut registry = AppVaultRegistry::load_or_init_in(data_dir)?;
         let mut stores = HashMap::new();
@@ -63,8 +79,8 @@ impl VaultManager {
             .map(|v| v.id);
 
         let personal_vault_id = match existing_personal_id {
-            Some(id) => id,
-            None => {
+            Some(id) => Some(id),
+            None if auto_create_personal => {
                 let personal_path = registry.default_personal_vault_path();
                 let store = if personal_path.exists() {
                     VaultStore::open(&personal_path, false)?
@@ -92,8 +108,9 @@ impl VaultManager {
                 }
                 stores.insert(id, store);
                 statuses.insert(id, VaultStatus::Unlocked);
-                id
+                Some(id)
             }
+            None => None,
         };
 
         let descriptors = registry.vaults().to_vec();
@@ -117,12 +134,13 @@ impl VaultManager {
             }
         }
 
-        if let Some(p_store) = stores.get_mut(&personal_vault_id)
+        if let Some(pid) = personal_vault_id
+            && let Some(p_store) = stores.get_mut(&pid)
             && !p_store.is_unlocked()
             && p_store.protection() == VaultProtection::None
             && p_store.unlock_unprotected().is_ok()
         {
-            statuses.insert(personal_vault_id, VaultStatus::Unlocked);
+            statuses.insert(pid, VaultStatus::Unlocked);
         }
 
         Ok(Self {
@@ -133,7 +151,7 @@ impl VaultManager {
         })
     }
 
-    pub fn personal_vault_id(&self) -> VaultId {
+    pub fn personal_vault_id(&self) -> Option<VaultId> {
         self.personal_vault_id
     }
 
@@ -192,6 +210,9 @@ impl VaultManager {
         if remember_on_this_pc && let Some(kek) = store.cached_kek() {
             self.registry.store_sealed_kek(id, kek, sealer)?;
         }
+        if kind == VaultKind::Personal && self.personal_vault_id.is_none() {
+            self.personal_vault_id = Some(id);
+        }
         self.stores.insert(id, store);
         self.statuses.insert(id, VaultStatus::Unlocked);
         Ok(id)
@@ -209,11 +230,12 @@ impl VaultManager {
         let path_ref = path.as_ref();
         let mut store = VaultStore::open(path_ref, read_only)?;
         let id = store.vault_id();
+        let kind = store.kind();
         let desc = VaultDescriptor {
             id,
             name: store.name().to_string(),
             path: path_ref.to_path_buf(),
-            kind: store.kind(),
+            kind,
             protection: store.protection(),
             remember_on_this_pc,
             is_read_only: read_only,
@@ -221,6 +243,9 @@ impl VaultManager {
         };
         let status = auto_unlock_store(&mut store, &desc, &self.registry, sealer);
         self.registry.upsert_vault(desc)?;
+        if kind == VaultKind::Personal && self.personal_vault_id.is_none() {
+            self.personal_vault_id = Some(id);
+        }
         self.stores.insert(id, store);
         self.statuses.insert(id, status);
         Ok(id)
@@ -257,21 +282,24 @@ impl VaultManager {
         Ok(())
     }
 
-    /// Unregisters a non-primary vault and deletes any cached KEK.
+    /// Unregisters a vault and deletes any cached KEK.
     pub fn remove_vault(&mut self, id: VaultId) -> VaultResult<()> {
-        if id == self.personal_vault_id {
-            return Err(VaultError::InvalidState(
-                "cannot unregister the primary personal vault".into(),
-            ));
-        }
         self.registry.remove_vault(id)?;
         self.stores.remove(&id);
         self.statuses.remove(&id);
+        if self.personal_vault_id == Some(id) {
+            self.personal_vault_id = self
+                .registry
+                .vaults()
+                .iter()
+                .find(|v| v.kind == VaultKind::Personal)
+                .map(|v| v.id);
+        }
         Ok(())
     }
 }
 
-fn auto_unlock_store(
+pub(crate) fn auto_unlock_store(
     store: &mut VaultStore,
     desc: &VaultDescriptor,
     registry: &AppVaultRegistry,

@@ -1,54 +1,49 @@
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use malvision_core::VaultProtection;
-use malvision_vault::VaultStatus;
 use tauri::{AppHandle, Emitter, Manager};
 
+use crate::rdp_manager::hide_all_rdp_sessions;
 use crate::state::AppState;
+use crate::web_manager::hide_all_web_sessions;
 
-pub fn lock_all_protected_vaults(app: &AppHandle, reason: &str) -> usize {
+pub fn lock_application(app: &AppHandle, reason: &str) -> usize {
     let state = app.state::<AppState>();
-    let mut locked_count = 0usize;
-
-    if let Ok(mut mgr) = state.lock_manager() {
-        let ids: Vec<_> = mgr
-            .registry()
-            .vaults()
-            .iter()
-            .filter(|v| {
-                v.protection == VaultProtection::MasterPassword
-                    && mgr.status(v.id) == Some(&VaultStatus::Unlocked)
-            })
-            .map(|v| v.id)
-            .collect();
-
-        for id in ids {
-            if mgr.lock_vault(id).is_ok() {
-                locked_count += 1;
-            }
+    let (has_vaults, locked_count) = if let Ok(mut mgr) = state.lock_manager() {
+        if mgr.registry().vaults().is_empty() {
+            (false, 0)
+        } else {
+            let locked = mgr.lock_all_vaults();
+            (true, locked)
         }
+    } else {
+        (false, 0)
+    };
+
+    if !has_vaults {
+        return 0;
     }
 
+    state.app_locked.store(true, Ordering::SeqCst);
     state.purge_clipboard_if_owned();
+    hide_all_rdp_sessions(app);
+    hide_all_web_sessions(app);
 
-    if locked_count > 0 || reason == "manual" || reason == "tray" {
-        let _ = app.emit("vaults:locked", ());
-        let _ = app.emit("vaults:changed", ());
-        let _ = app.emit("app:locked", reason);
-    }
+    let _ = app.emit("vaults:locked", ());
+    let _ = app.emit("vaults:changed", ());
+    let _ = app.emit("app:locked", reason);
 
     locked_count
 }
 
-fn has_unlocked_protected_vault(state: &AppState) -> bool {
+fn has_active_unlocked_session(state: &AppState) -> bool {
+    if state.app_locked.load(Ordering::SeqCst) {
+        return false;
+    }
     let Ok(mgr) = state.lock_manager() else {
         return false;
     };
-    mgr.registry().vaults().iter().any(|v| {
-        v.protection == VaultProtection::MasterPassword
-            && mgr.status(v.id) == Some(&VaultStatus::Unlocked)
-    })
+    !mgr.registry().vaults().is_empty() && mgr.unlocked_vault_count() > 0
 }
 
 pub fn spawn_session_security_watchers(app: AppHandle) {
@@ -75,8 +70,8 @@ pub fn spawn_session_security_watchers(app: AppHandle) {
             };
             let threshold_secs = u64::from(idle_mins) * 60;
             if idle_secs >= threshold_secs {
-                if !locked_for_idle && has_unlocked_protected_vault(&state) {
-                    lock_all_protected_vaults(&app, "idle");
+                if !locked_for_idle && has_active_unlocked_session(&state) {
+                    lock_application(&app, "idle");
                     locked_for_idle = true;
                 }
             } else {
@@ -143,7 +138,7 @@ mod win32_wts {
     };
     use windows::core::{PCWSTR, w};
 
-    use super::lock_all_protected_vaults;
+    use super::lock_application;
     use crate::state::AppState;
 
     static WTS_APP: OnceLock<AppHandle> = OnceLock::new();
@@ -163,7 +158,7 @@ mod win32_wts {
                         .map(|s| s.lock_on_windows_lock)
                         .unwrap_or(true);
                     if should_lock {
-                        lock_all_protected_vaults(app, "windows_lock");
+                        lock_application(app, "windows_lock");
                     }
                 }
                 LRESULT(0)

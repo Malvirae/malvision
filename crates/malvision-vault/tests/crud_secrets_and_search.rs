@@ -15,7 +15,7 @@ fn folder_cycles_delete_modes_duplication_secret_priority_and_search() {
     let data_dir = dir.path().join("appdata");
     let sealer = WindowsDpapiSealer;
     let mut mgr = VaultManager::initialize(&data_dir, &sealer).expect("init");
-    let pid = mgr.personal_vault_id();
+    let pid = mgr.personal_vault_id().expect("personal");
     let now = Utc::now();
 
     // 1. Folder cycles + PromoteChildrenToParent

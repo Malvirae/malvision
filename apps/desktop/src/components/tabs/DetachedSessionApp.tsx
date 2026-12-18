@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { ArrowDownLeft, Copy, Minus, Square, X } from "lucide-react";
+import { ArrowDownLeft, Copy, Lock, Minus, Square, X } from "lucide-react";
 import malvisionLogo from "../../assets/malvision-logo.png";
 import { useTheme } from "../../hooks/useTheme";
 import { useToasts } from "../../hooks/useToasts";
@@ -25,17 +25,20 @@ export function DetachedSessionApp({ sessionId }: DetachedSessionAppProps) {
   });
   const [sessions, setSessions] = useState<SessionTab[]>([]);
   const [workspace, setWorkspace] = useState<WorkspaceSnapshot | null>(null);
+  const [isAppLocked, setIsAppLocked] = useState(false);
   const [maximized, setMaximized] = useState(false);
 
   useTheme(settings.theme_mode);
 
   const loadAll = useCallback(async () => {
     try {
-      const [ui, ws, list] = await Promise.all([
+      const [boot, ui, ws, list] = await Promise.all([
+        api.getBootstrapState(),
         api.getUiSettings(),
         api.getWorkspace(),
         api.listSessions(),
       ]);
+      setIsAppLocked(boot.is_app_locked);
       setSettings(ui);
       setWorkspace(ws);
       setSessions(list);
@@ -55,6 +58,13 @@ export function DetachedSessionApp({ sessionId }: DetachedSessionAppProps) {
     const unlistenWs = listen("workspace:changed", () => {
       void api.getWorkspace().then(setWorkspace).catch(() => {});
     });
+    const unlistenLocked = listen("app:locked", () => {
+      setIsAppLocked(true);
+    });
+    const unlistenUnlocked = listen("app:unlocked", () => {
+      setIsAppLocked(false);
+      void api.getWorkspace().then(setWorkspace).catch(() => {});
+    });
 
     const win = getCurrentWindow();
     void win.isMaximized().then(setMaximized).catch(() => {});
@@ -66,6 +76,8 @@ export function DetachedSessionApp({ sessionId }: DetachedSessionAppProps) {
       void unlistenSessions.then((fn) => fn());
       void unlistenSettings.then((fn) => fn());
       void unlistenWs.then((fn) => fn());
+      void unlistenLocked.then((fn) => fn());
+      void unlistenUnlocked.then((fn) => fn());
       void unlistenResize.then((fn) => fn());
     };
   }, [loadAll]);
@@ -78,11 +90,16 @@ export function DetachedSessionApp({ sessionId }: DetachedSessionAppProps) {
   const windowLabel = appWindow.label;
 
   useEffect(() => {
+    if (isAppLocked) {
+      void api.rdpSetVisibleSessions(windowLabel, []).catch(() => {});
+      void api.webSetVisibleSessions(windowLabel, []).catch(() => {});
+      return;
+    }
     const rdpIds = session?.protocol === "rdp" ? [session.session_id] : [];
     const webIds = session?.protocol === "web" ? [session.session_id] : [];
     void api.rdpSetVisibleSessions(windowLabel, rdpIds).catch(() => {});
     void api.webSetVisibleSessions(windowLabel, webIds).catch(() => {});
-  }, [session?.protocol, session?.session_id, windowLabel]);
+  }, [isAppLocked, session?.protocol, session?.session_id, windowLabel]);
 
   return (
     <div className="obsidian-shell h-screen w-screen flex flex-col p-2.5 gap-2.5 text-[var(--text-primary)] overflow-hidden">
@@ -147,7 +164,19 @@ export function DetachedSessionApp({ sessionId }: DetachedSessionAppProps) {
       </header>
 
       <div className="lg-island relative z-10 flex-1 min-w-0 min-h-0 flex rounded-[22px] overflow-hidden">
-        {session ? (
+        {isAppLocked ? (
+          <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
+            <div className="h-12 w-12 rounded-2xl bg-indigo-500/18 border border-indigo-400/40 flex items-center justify-center">
+              <Lock className="w-5 h-5 text-indigo-300" />
+            </div>
+            <div className="text-sm font-semibold text-[var(--text-primary)]">
+              Malvision est verrouillé
+            </div>
+            <p className="text-xs text-[var(--text-secondary)] max-w-xs">
+              Déverrouillez l&apos;application depuis la fenêtre principale pour reprendre cette session.
+            </p>
+          </div>
+        ) : session ? (
         <SessionViewport
           session={session}
           connection={connection}
@@ -156,7 +185,7 @@ export function DetachedSessionApp({ sessionId }: DetachedSessionAppProps) {
           snippets={workspace?.snippets ?? []}
           personalVaultId={workspace?.vaults.find((v) => v.is_personal)?.id}
           clipboardClearSecs={settings.clipboard_clear_secs}
-          isObscured={false}
+          isObscured={isAppLocked}
           isDetached
           onNotify={pushToast}
           onCreateSshSnippet={async (vaultId, name, command) => {

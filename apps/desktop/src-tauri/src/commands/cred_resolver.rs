@@ -58,8 +58,8 @@ pub fn resolve_session_connection(
         .ok_or_else(|| "Connexion introuvable".to_string())?;
 
     let override_cred_id = mgr
-        .store(mgr.personal_vault_id())
-        .ok()
+        .personal_vault_id()
+        .and_then(|pid| mgr.store(pid).ok())
         .and_then(|p| {
             p.get_personal_override(OverrideTarget::Connection(conn_id))
                 .ok()

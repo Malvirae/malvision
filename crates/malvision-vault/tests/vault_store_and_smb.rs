@@ -263,3 +263,80 @@ fn unlock_with_remember_false_deletes_seal_and_relocks_on_restart() {
         assert_eq!(mgr.status(shared_id), Some(&VaultStatus::Locked));
     }
 }
+
+#[test]
+fn initialize_desktop_starts_empty_on_fresh_dir() {
+    let dir = tempdir().expect("tempdir");
+    let data_dir = dir.path().join("appdata_fresh");
+    let sealer = WindowsDpapiSealer;
+
+    let mgr = VaultManager::initialize_desktop(&data_dir, &sealer).expect("init desktop");
+    assert!(mgr.registry().vaults().is_empty());
+    assert_eq!(mgr.personal_vault_id(), None);
+    assert_eq!(mgr.unlocked_vault_count(), 0);
+}
+
+#[test]
+fn lock_all_and_unlock_auto_unlockable_roundtrip() {
+    let dir = tempdir().expect("tempdir");
+    let data_dir = dir.path().join("appdata_lock");
+    let sealer = WindowsDpapiSealer;
+    let pw = SecretString::new("StrongPass!2026".to_string());
+
+    let mut mgr = VaultManager::initialize_desktop(&data_dir, &sealer).expect("init desktop");
+    let personal_id = mgr
+        .register_and_create_vault(
+            data_dir.join("personal.mvault"),
+            "Personnel",
+            VaultKind::Personal,
+            None,
+            KdfParams::fast_for_tests(),
+            false,
+            None,
+            &sealer,
+        )
+        .expect("personal");
+    let remembered_id = mgr
+        .register_and_create_vault(
+            dir.path().join("team_rem.mvault"),
+            "Équipe Mémorisée",
+            VaultKind::Shared,
+            Some(&pw),
+            KdfParams::fast_for_tests(),
+            true,
+            None,
+            &sealer,
+        )
+        .expect("remembered");
+    let manual_id = mgr
+        .register_and_create_vault(
+            dir.path().join("team_man.mvault"),
+            "Équipe Manuelle",
+            VaultKind::Shared,
+            Some(&pw),
+            KdfParams::fast_for_tests(),
+            false,
+            None,
+            &sealer,
+        )
+        .expect("manual");
+
+    assert_eq!(mgr.personal_vault_id(), Some(personal_id));
+    assert_eq!(mgr.unlocked_vault_count(), 3);
+    assert!(mgr.can_auto_unlock(personal_id));
+    assert!(mgr.can_auto_unlock(remembered_id));
+    assert!(!mgr.can_auto_unlock(manual_id));
+
+    let locked = mgr.lock_all_vaults();
+    assert_eq!(locked, 3);
+    assert_eq!(mgr.unlocked_vault_count(), 0);
+    assert_eq!(mgr.status(personal_id), Some(&VaultStatus::Locked));
+    assert_eq!(mgr.status(remembered_id), Some(&VaultStatus::Locked));
+    assert_eq!(mgr.status(manual_id), Some(&VaultStatus::Locked));
+
+    let reopened = mgr.unlock_all_auto_unlockable(&sealer);
+    assert_eq!(reopened, 2);
+    assert_eq!(mgr.status(personal_id), Some(&VaultStatus::Unlocked));
+    assert_eq!(mgr.status(remembered_id), Some(&VaultStatus::Unlocked));
+    assert_eq!(mgr.status(manual_id), Some(&VaultStatus::Locked));
+}

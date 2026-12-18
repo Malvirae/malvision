@@ -93,6 +93,13 @@ impl WebSessionManager {
             .map(|(id, entry)| (*id, entry.webview_label.clone()))
             .collect()
     }
+
+    pub fn all_webview_labels(&self) -> Vec<String> {
+        self.entries
+            .values()
+            .map(|entry| entry.webview_label.clone())
+            .collect()
+    }
 }
 
 pub fn close_web_session(app: &AppHandle, session_id: Uuid) {
@@ -132,6 +139,20 @@ pub fn set_visible_web_sessions(app: &AppHandle, window_label: &str, visible_ids
         if !visible_set.contains(&sid)
             && let Some(wv) = app.get_webview(&wv_label)
         {
+            let _ = wv.hide();
+        }
+    }
+}
+
+/// Masque immédiatement toutes les child webviews WebView2 sur toutes les fenêtres.
+pub fn hide_all_web_sessions(app: &AppHandle) {
+    let labels = app
+        .state::<crate::state::AppState>()
+        .lock_web()
+        .map(|w| w.all_webview_labels())
+        .unwrap_or_default();
+    for wv_label in labels {
+        if let Some(wv) = app.get_webview(&wv_label) {
             let _ = wv.hide();
         }
     }

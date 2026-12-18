@@ -4,6 +4,7 @@ import type { VaultSummary } from "../../types/models";
 import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
 import { Modal } from "../ui/Modal";
+import { ToggleSwitch } from "../ui/ToggleSwitch";
 
 interface UnlockVaultModalProps {
   vault: VaultSummary | null;
@@ -73,14 +74,16 @@ export function UnlockVaultModal({ vault, onClose, onUnlock }: UnlockVaultModalP
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
-        <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
-          <input
-            type="checkbox"
+        <div className="flex items-center justify-between gap-3 py-1">
+          <span className="text-xs text-[var(--text-secondary)]">
+            Se souvenir de mon accès sur ce PC
+          </span>
+          <ToggleSwitch
             checked={remember}
-            onChange={(e) => setRemember(e.target.checked)}
+            ariaLabel="Se souvenir de mon accès sur ce PC"
+            onChange={setRemember}
           />
-          Se souvenir sur ce PC (scellement DPAPI local)
-        </label>
+        </div>
       </form>
     </Modal>
   );

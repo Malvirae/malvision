@@ -151,6 +151,8 @@ pub fn run() {
             commands::vaults::create_vault,
             commands::vaults::open_existing_vault,
             commands::vaults::unlock_vault,
+            commands::vaults::unlock_remembered_vaults,
+            commands::vaults::dismiss_app_lock,
             commands::vaults::lock_vault,
             commands::vaults::lock_all_vaults,
             commands::vaults::remove_vault,

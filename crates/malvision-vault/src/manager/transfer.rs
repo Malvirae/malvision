@@ -159,7 +159,9 @@ impl VaultManager {
             return Ok(None);
         };
         let owner = self.find_credential_vault(cid).ok();
-        if owner == Some(target_vault_id) || owner == Some(self.personal_vault_id) {
+        if owner == Some(target_vault_id)
+            || (self.personal_vault_id.is_some() && owner == self.personal_vault_id)
+        {
             Ok(Some(cid))
         } else {
             Ok(None)

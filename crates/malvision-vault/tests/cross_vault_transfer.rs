@@ -16,7 +16,7 @@ fn move_and_duplicate_connection_across_vaults_preserves_secrets_tags_and_overla
     let sealer = WindowsDpapiSealer;
 
     let mut mgr = VaultManager::initialize(&data_dir, &sealer).expect("init");
-    let personal_id = mgr.personal_vault_id();
+    let personal_id = mgr.personal_vault_id().expect("personal");
     let shared_id = mgr
         .register_and_create_vault(
             &shared_path,

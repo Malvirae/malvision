@@ -1,10 +1,12 @@
 import { useEffect } from "react";
 
 interface ShortcutHandlers {
+  enabled?: boolean;
   onOpenPalette: () => void;
   onFocusSearch: () => void;
   onNewConnection: () => void;
   onOpenSettings: () => void;
+  onLockApp: () => void;
   onToggleSidebar: () => void;
   onToggleSplit: () => void;
   onCloseActiveTab: () => void;
@@ -15,10 +17,16 @@ interface ShortcutHandlers {
 
 export function useKeyboardShortcuts(handlers: ShortcutHandlers) {
   useEffect(() => {
+    if (handlers.enabled === false) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const ctrl = e.ctrlKey || e.metaKey;
       const key = e.key.toLowerCase();
 
+      if (ctrl && e.shiftKey && key === "l") {
+        e.preventDefault();
+        handlers.onLockApp();
+        return;
+      }
       if (ctrl && key === "k") {
         e.preventDefault();
         handlers.onOpenPalette();

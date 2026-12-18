@@ -173,6 +173,11 @@ impl AppVaultRegistry {
         Ok(Some(kek))
     }
 
+    /// Returns `true` if a sealed KEK file currently exists locally for `vault_id`.
+    pub fn has_sealed_kek(&self, vault_id: VaultId) -> bool {
+        self.sealed_key_path(vault_id).exists()
+    }
+
     /// Deletes any cached sealed KEK for `vault_id`.
     pub fn delete_sealed_kek(&self, vault_id: VaultId) -> VaultResult<()> {
         let path = self.sealed_key_path(vault_id);

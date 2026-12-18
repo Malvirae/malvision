@@ -218,7 +218,10 @@ pub fn import_connections_json(
     state: State<'_, AppState>,
 ) -> Result<JsonImportReportDto, String> {
     let mut mgr = state.lock_manager()?;
-    let target = target_vault_id.unwrap_or_else(|| mgr.personal_vault_id());
+    let target = target_vault_id
+        .or_else(|| mgr.personal_vault_id())
+        .or_else(|| mgr.first_writable_vault_id())
+        .ok_or_else(|| "Aucun coffre ouvert en écriture.".to_string())?;
     let (folders_imported, connections_imported, tags_created) =
         import_catalog_from_path(&mut mgr, Path::new(&source_path), target)?;
     let snapshot = build_workspace_snapshot(&mgr)?;
@@ -242,7 +245,7 @@ mod tests {
         let dir = tempdir().expect("tempdir");
         let sealer = WindowsDpapiSealer;
         let mut mgr = VaultManager::initialize(dir.path(), &sealer).expect("init");
-        let src_vault = mgr.personal_vault_id();
+        let src_vault = mgr.personal_vault_id().expect("personal");
         let now = Utc::now();
 
         let folder = Folder {

@@ -19,6 +19,7 @@ export function useWorkspace(
 ) {
   const [bootstrap, setBootstrap] = useState<BootstrapState | null>(null);
   const [workspace, setWorkspace] = useState<WorkspaceSnapshot>(EMPTY_WORKSPACE);
+  const [isAppLocked, setIsAppLocked] = useState(false);
   const [loading, setLoading] = useState(true);
   const [lastSyncAt, setLastSyncAt] = useState<Date>(new Date());
 
@@ -29,6 +30,7 @@ export function useWorkspace(
     ]);
     setBootstrap(boot);
     setWorkspace(ws);
+    setIsAppLocked(boot.is_app_locked);
     setLastSyncAt(new Date());
   }, []);
 
@@ -59,24 +61,36 @@ export function useWorkspace(
     });
 
     const unlistenAppLocked = listen<string>("app:locked", async (ev) => {
+      setIsAppLocked(true);
+      void api.rdpSetVisibleSessions("main", []).catch(() => {});
+      void api.webSetVisibleSessions("main", []).catch(() => {});
       try {
         await reloadAll();
         const reason = ev.payload;
         if (reason === "windows_lock") {
           pushToast(
-            "Coffres verrouillés (Win+L)",
+            "Malvision verrouillé (Win+L)",
             "warning",
             "Session Windows verrouillée — presse-papiers purgé.",
           );
         } else if (reason === "idle") {
           pushToast(
-            "Coffres verrouillés après inactivité",
+            "Malvision verrouillé après inactivité",
             "warning",
             "Délai d'inactivité dépassé — presse-papiers purgé.",
           );
         } else {
-          pushToast("Coffres protégés verrouillés", "warning");
+          pushToast("Malvision verrouillé", "warning");
         }
+      } catch {
+        // ignore
+      }
+    });
+
+    const unlistenAppUnlocked = listen("app:unlocked", async () => {
+      setIsAppLocked(false);
+      try {
+        await reloadAll();
       } catch {
         // ignore
       }
@@ -107,6 +121,7 @@ export function useWorkspace(
     return () => {
       void unlistenExternal.then((fn) => fn());
       void unlistenAppLocked.then((fn) => fn());
+      void unlistenAppUnlocked.then((fn) => fn());
       void unlistenLocked.then((fn) => fn());
       void unlistenWorkspace.then((fn) => fn());
       void unlistenSettings.then((fn) => fn());
@@ -132,10 +147,25 @@ export function useWorkspace(
     [pushToast],
   );
 
+  const lockApplication = useCallback(() => {
+    void api.rdpSetVisibleSessions("main", []).catch(() => {});
+    void api.webSetVisibleSessions("main", []).catch(() => {});
+    void api
+      .lockAllVaults()
+      .then((ws) => {
+        applyWorkspace(ws);
+        setIsAppLocked(true);
+      })
+      .catch((err) => pushToast("Erreur verrouillage", "error", String(err)));
+  }, [applyWorkspace, pushToast]);
+
   return {
     bootstrap,
     setBootstrap,
     workspace,
+    isAppLocked,
+    setIsAppLocked,
+    lockApplication,
     applyWorkspace,
     reloadAll,
     loading,

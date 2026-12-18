@@ -294,7 +294,9 @@ pub fn upsert_personal_override(
             OverrideTarget::Folder(FolderId::parse(&req.target_id).map_err(|e| e.to_string())?)
         }
     };
-    let personal_id = mgr.personal_vault_id();
+    let personal_id = mgr.personal_vault_id().ok_or_else(|| {
+        "Aucun espace personnel configuré pour les favoris/notes perso.".to_string()
+    })?;
     let existing_last_connected = mgr
         .store(personal_id)
         .map_err(|e| e.to_string())?

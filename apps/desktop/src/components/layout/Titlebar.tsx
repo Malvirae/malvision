@@ -22,11 +22,13 @@ interface TitlebarProps {
   vaults: VaultSummary[];
   themeMode: UiThemeMode;
   isPortable: boolean;
+  minimal?: boolean;
   sidebarCollapsed: boolean;
   onToggleSidebar: () => void;
   onOpenPalette: () => void;
   onClickVault: (vault: VaultSummary) => void;
   onToggleTheme: () => void;
+  onLockApp: () => void;
   onOpenSettings: () => void;
 }
 
@@ -34,11 +36,13 @@ export function Titlebar({
   vaults,
   themeMode,
   isPortable,
+  minimal = false,
   sidebarCollapsed,
   onToggleSidebar,
   onOpenPalette,
   onClickVault,
   onToggleTheme,
+  onLockApp,
   onOpenSettings,
 }: TitlebarProps) {
   const [maximized, setMaximized] = useState(false);
@@ -63,22 +67,24 @@ export function Titlebar({
       className="relative z-20 h-10 shrink-0 flex items-center justify-between px-1 select-none"
     >
       <div className="flex items-center gap-2 min-w-0" data-tauri-drag-region>
-        <button
-          type="button"
-          onClick={onToggleSidebar}
-          title={
-            sidebarCollapsed
-              ? "Afficher l'arborescence (Ctrl+B)"
-              : "Masquer l'arborescence (Ctrl+B)"
-          }
-          className="motion-fast lg-pill h-8 w-8 rounded-full inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:-translate-y-[1px] active:scale-[0.95] cursor-pointer shrink-0"
-        >
-          {sidebarCollapsed ? (
-            <PanelLeftOpen className="w-3.5 h-3.5" />
-          ) : (
-            <PanelLeftClose className="w-3.5 h-3.5" />
-          )}
-        </button>
+        {!minimal && (
+          <button
+            type="button"
+            onClick={onToggleSidebar}
+            title={
+              sidebarCollapsed
+                ? "Afficher l'arborescence (Ctrl+B)"
+                : "Masquer l'arborescence (Ctrl+B)"
+            }
+            className="motion-fast lg-pill h-8 w-8 rounded-full inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:-translate-y-[1px] active:scale-[0.95] cursor-pointer shrink-0"
+          >
+            {sidebarCollapsed ? (
+              <PanelLeftOpen className="w-3.5 h-3.5" />
+            ) : (
+              <PanelLeftClose className="w-3.5 h-3.5" />
+            )}
+          </button>
+        )}
 
         <div className="lg-pill h-8 px-3 rounded-full flex items-center gap-2 pointer-events-none">
           <img src={malvisionLogo} alt="Malvision" className="w-4 h-4 object-contain" />
@@ -95,88 +101,104 @@ export function Titlebar({
           )}
         </div>
 
-        <div className="hidden lg:flex items-center gap-1.5">
-          {vaults.map((v) => {
-            const locked = v.status === "locked";
-            const Icon = v.kind === "shared" ? Users : User;
-            return (
-              <button
-                key={v.id}
-                type="button"
-                onClick={() => onClickVault(v)}
-                title={`${v.name} (${v.kind === "shared" ? "Partagé" : "Perso"}) — ${v.status}`}
-                className={`motion-fast inline-flex items-center gap-1.5 h-7 px-3 rounded-full text-[11px] font-medium cursor-pointer hover:-translate-y-[1px] active:scale-[0.96] ${
-                  locked
-                    ? "bg-amber-500/16 border border-amber-400/40 text-amber-400 hover:bg-amber-500/24"
-                    : "lg-pill text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+        {!minimal && (
+          <div className="hidden lg:flex items-center gap-1.5">
+            {vaults.map((v) => {
+              const locked = v.status === "locked";
+              const Icon = v.kind === "shared" ? Users : User;
+              return (
+                <button
+                  key={v.id}
+                  type="button"
+                  onClick={() => onClickVault(v)}
+                  title={`${v.name} (${v.kind === "shared" ? "Partagé" : "Perso"}) — ${v.status}`}
+                  className={`motion-fast inline-flex items-center gap-1.5 h-7 px-3 rounded-full text-[11px] font-medium cursor-pointer hover:-translate-y-[1px] active:scale-[0.96] ${
                     locked
-                      ? "bg-amber-400"
-                      : "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]"
+                      ? "bg-amber-500/16 border border-amber-400/40 text-amber-400 hover:bg-amber-500/24"
+                      : "lg-pill text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                   }`}
-                />
-                <Icon className="w-3 h-3 shrink-0 opacity-75" />
-                <span className="max-w-28 truncate">{v.name}</span>
-                {locked && <Lock className="w-2.5 h-2.5 shrink-0" />}
-              </button>
-            );
-          })}
-        </div>
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                      locked
+                        ? "bg-amber-400"
+                        : "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]"
+                    }`}
+                  />
+                  <Icon className="w-3 h-3 shrink-0 opacity-75" />
+                  <span className="max-w-28 truncate">{v.name}</span>
+                  {locked && <Lock className="w-2.5 h-2.5 shrink-0" />}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      <button
-        type="button"
-        onClick={onOpenPalette}
-        className="motion-fast lg-pill group flex items-center justify-between w-80 max-w-[36vw] h-8 px-3.5 rounded-full text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:-translate-y-[1px] active:scale-[0.98] cursor-pointer"
-      >
-        <span className="relative z-10 flex items-center gap-2 truncate">
-          <Search className="w-3.5 h-3.5 shrink-0 text-[var(--accent-hover)]" />
-          <span className="truncate">Rechercher, lancer ou diagnostiquer…</span>
-        </span>
-        <span className="relative z-10 flex items-center gap-1 shrink-0">
-          <kbd>Ctrl</kbd>
-          <kbd>K</kbd>
-        </span>
-      </button>
+      {!minimal && (
+        <button
+          type="button"
+          onClick={onOpenPalette}
+          className="motion-fast lg-pill group flex items-center justify-between w-80 max-w-[36vw] h-8 px-3.5 rounded-full text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:-translate-y-[1px] active:scale-[0.98] cursor-pointer"
+        >
+          <span className="relative z-10 flex items-center gap-2 truncate">
+            <Search className="w-3.5 h-3.5 shrink-0 text-[var(--accent-hover)]" />
+            <span className="truncate">Rechercher, lancer ou diagnostiquer…</span>
+          </span>
+          <span className="relative z-10 flex items-center gap-1 shrink-0">
+            <kbd>Ctrl</kbd>
+            <kbd>K</kbd>
+          </span>
+        </button>
+      )}
 
       <div className="flex items-center gap-2">
-        <div className="lg-pill h-8 px-1 rounded-full flex items-center gap-0.5">
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            title={
-              isLight
-                ? "Thème : Clair (passer en Obsidienne)"
-                : "Thème : Obsidienne (passer en Clair)"
-            }
-            className="motion-fast relative z-10 h-6 w-7 rounded-full inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--lg-card-hover-bg)] cursor-pointer"
-          >
-            <span className="relative w-3.5 h-3.5 flex items-center justify-center">
-              <Moon
-                className={`w-3.5 h-3.5 absolute transition-all duration-200 ${
-                  isLight ? "opacity-0 rotate-90 scale-50" : "opacity-100 rotate-0 scale-100"
-                }`}
-              />
-              <Sun
-                className={`w-3.5 h-3.5 absolute text-amber-500 transition-all duration-200 ${
-                  isLight ? "opacity-100 rotate-0 scale-100" : "opacity-0 -rotate-90 scale-50"
-                }`}
-              />
-            </span>
-          </button>
+        {!minimal && (
+          <div className="lg-pill h-8 px-1 rounded-full flex items-center gap-0.5">
+            <button
+              type="button"
+              onClick={onLockApp}
+              title="Verrouiller Malvision (Ctrl+Shift+L)"
+              aria-label="Verrouiller Malvision"
+              className="motion-fast relative z-10 h-6 w-7 rounded-full inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-amber-400 hover:bg-[var(--lg-card-hover-bg)] cursor-pointer"
+            >
+              <Lock className="w-3.5 h-3.5" />
+            </button>
 
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            title="Paramètres (Ctrl+,)"
-            className="motion-fast relative z-10 h-6 w-7 rounded-full inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--lg-card-hover-bg)] cursor-pointer"
-          >
-            <Settings className="w-3.5 h-3.5" />
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              title={
+                isLight
+                  ? "Thème : Clair (passer en Obsidienne)"
+                  : "Thème : Obsidienne (passer en Clair)"
+              }
+              className="motion-fast relative z-10 h-6 w-7 rounded-full inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--lg-card-hover-bg)] cursor-pointer"
+            >
+              <span className="relative w-3.5 h-3.5 flex items-center justify-center">
+                <Moon
+                  className={`w-3.5 h-3.5 absolute transition-all duration-200 ${
+                    isLight ? "opacity-0 rotate-90 scale-50" : "opacity-100 rotate-0 scale-100"
+                  }`}
+                />
+                <Sun
+                  className={`w-3.5 h-3.5 absolute text-amber-500 transition-all duration-200 ${
+                    isLight ? "opacity-100 rotate-0 scale-100" : "opacity-0 -rotate-90 scale-50"
+                  }`}
+                />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              title="Paramètres (Ctrl+,)"
+              className="motion-fast relative z-10 h-6 w-7 rounded-full inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--lg-card-hover-bg)] cursor-pointer"
+            >
+              <Settings className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
 
         <div className="lg-pill h-8 px-1 rounded-full flex items-center gap-0.5">
           <button

@@ -171,7 +171,8 @@ export function CommandPalette({
       {
         id: "act-lock-all",
         group: "Actions",
-        title: "Verrouiller tous les coffres protégés",
+        title: "Verrouiller Malvision",
+        subtitle: "Ctrl+Shift+L",
         icon: <Lock className="w-3.5 h-3.5 text-amber-400" />,
         onExecute: onLockAllVaults,
       },

@@ -32,6 +32,9 @@ export function FolderModal({
   onUpdate,
 }: FolderModalProps) {
   const sharedVault = vaults.find((v) => v.kind === "shared" && v.status === "unlocked" && !v.is_read_only);
+  const hasPersonalVault = vaults.some(
+    (v) => v.id === personalVaultId && v.kind === "personal" && v.status === "unlocked" && !v.is_read_only,
+  );
   const [vaultId, setVaultId] = useState(personalVaultId);
   const [parentId, setParentId] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -105,7 +108,7 @@ export function FolderModal({
       }
     >
       <div className="flex flex-col gap-3">
-        {!editing && sharedVault && (
+        {!editing && sharedVault && hasPersonalVault && (
           <div className="flex items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-input)] p-2">
             <span className="text-xs text-[var(--text-secondary)]">Coffre cible</span>
             <div className="inline-flex gap-1">

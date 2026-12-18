@@ -366,3 +366,19 @@ pub async fn set_visible_rdp_sessions(
 
     Ok(())
 }
+
+/// Masque immédiatement tous les hôtes RDP natifs sur toutes les fenêtres (ex: verrouillage global).
+pub fn hide_all_rdp_sessions(app: &AppHandle) {
+    #[cfg(windows)]
+    {
+        let _ = app.run_on_main_thread(|| {
+            with_main_hosts_mut(|map| {
+                for host in map.values_mut() {
+                    host.hide();
+                }
+            });
+        });
+    }
+    #[cfg(not(windows))]
+    let _ = app;
+}

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./lib/api";
 import { DEFAULT_UI_SETTINGS } from "./lib/defaultSettings";
 import { useAppFilters } from "./hooks/useAppFilters";
@@ -17,7 +17,8 @@ import { Sidebar } from "./components/layout/Sidebar";
 import { MainWorkspaceArea } from "./components/layout/MainWorkspaceArea";
 import { StatusBar } from "./components/layout/StatusBar";
 import { ContextMenu } from "./components/tree/ContextMenu";
-import { OnboardingView } from "./components/onboarding/OnboardingView";
+import { OnboardingWizard } from "./components/onboarding/OnboardingWizard";
+import { AppLockScreen } from "./components/lock/AppLockScreen";
 import { AppModals } from "./components/modals/AppModals";
 import { ExitConfirmModal } from "./components/modals/ExitConfirmModal";
 import { ToastContainer } from "./components/ui/ToastContainer";
@@ -26,8 +27,10 @@ export function App() {
   const { toasts, pushToast, dismissToast } = useToasts();
   const {
     bootstrap,
-    setBootstrap,
     workspace,
+    isAppLocked,
+    setIsAppLocked,
+    lockApplication,
     applyWorkspace,
     reloadAll,
     loading,
@@ -48,35 +51,15 @@ export function App() {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const tabs = useWorkspaceTabs({ applyWorkspace, pushToast });
 
-  const {
-    filter,
-    expandedIds,
-    setExpandedIds,
-    selectedConnectionId,
-    setSelectedConnectionId,
-    selectedFolderId,
-    setSelectedFolderId,
-    selectedTag,
-    setSelectedTag,
-    handleToggleExpand,
-    handleSelectFolder,
-    handleSelectFolderFromPalette,
-    handleSelectConnection,
-    handleToggleTag,
-    handleFilterChange,
-    handleSelectTab,
-    resetDashboardFilters,
-  } = useAppFilters({ workspace, focusTab: tabs.focusTab });
-
-  const overlays = useAppOverlayState(selectedFolderId);
-
+  const filters = useAppFilters({ workspace, focusTab: tabs.focusTab });
+  const overlays = useAppOverlayState(filters.selectedFolderId);
   const actions = useWorkspaceActions({
     workspace,
-    selectedConnectionId,
-    selectedFolderId,
-    setSelectedConnectionId,
-    setSelectedFolderId,
-    setExpandedIds,
+    selectedConnectionId: filters.selectedConnectionId,
+    selectedFolderId: filters.selectedFolderId,
+    setSelectedConnectionId: filters.setSelectedConnectionId,
+    setSelectedFolderId: filters.setSelectedFolderId,
+    setExpandedIds: filters.setExpandedIds,
     applyWorkspace,
     reloadAll,
     pushToast,
@@ -90,8 +73,8 @@ export function App() {
 
   const selectedConnection = useMemo(
     () =>
-      workspace.connections.find((c) => c.connection.id === selectedConnectionId) ?? null,
-    [workspace.connections, selectedConnectionId],
+      workspace.connections.find((c) => c.connection.id === filters.selectedConnectionId) ?? null,
+    [workspace.connections, filters.selectedConnectionId],
   );
 
   const handleChangeDashboardLayout = useCallback(
@@ -106,7 +89,31 @@ export function App() {
     void updateUiSettings({ ...settings, theme_mode: next });
   }, [settings, updateUiSettings]);
 
+  const unlockedCount = useMemo(
+    () => workspace.vaults.filter((v) => v.status === "unlocked").length,
+    [workspace.vaults],
+  );
+  const viewState =
+    workspace.vaults.length === 0
+      ? "onboarding"
+      : isAppLocked || unlockedCount === 0
+        ? "locked"
+        : "cockpit";
+  const effectivePersonalVaultId =
+    bootstrap?.personal_vault_id ??
+    writableVaults[0]?.id ??
+    workspace.vaults[0]?.id ??
+    "";
+
+  useEffect(() => {
+    if (viewState !== "cockpit") {
+      void api.rdpSetVisibleSessions("main", []).catch(() => {});
+      void api.webSetVisibleSessions("main", []).catch(() => {});
+    }
+  }, [viewState]);
+
   useKeyboardShortcuts({
+    enabled: viewState === "cockpit",
     onOpenPalette: () => overlays.setPaletteOpen(true),
     onFocusSearch: () => {
       setSidebarCollapsed(false);
@@ -114,6 +121,7 @@ export function App() {
     },
     onNewConnection: () => overlays.openNewConnection(),
     onOpenSettings: () => overlays.setSettingsOpen(true),
+    onLockApp: lockApplication,
     onToggleSidebar: () => setSidebarCollapsed((c) => !c),
     onToggleSplit: tabs.toggleSplitHorizontal,
     onCloseActiveTab: () => {
@@ -143,25 +151,36 @@ export function App() {
         vaults={workspace.vaults}
         themeMode={settings.theme_mode}
         isPortable={bootstrap.is_portable}
+        minimal={viewState !== "cockpit"}
         sidebarCollapsed={sidebarCollapsed}
         onToggleSidebar={() => setSidebarCollapsed((c) => !c)}
         onOpenPalette={() => overlays.setPaletteOpen(true)}
-        onClickVault={(v) =>
-          v.status === "locked" ? overlays.setUnlockTarget(v) : overlays.setVaultsOpen(true)
-        }
+        onClickVault={() => overlays.setVaultsOpen(true)}
         onToggleTheme={handleToggleTheme}
+        onLockApp={lockApplication}
         onOpenSettings={() => overlays.setSettingsOpen(true)}
       />
 
-      <div className="relative z-10 flex-1 min-h-0 flex gap-2.5">
-        {!bootstrap.onboarding_completed ? (
-          <OnboardingView
-            onCompleted={reloadAll}
-            onError={(msg) => pushToast("Action impossible", "error", msg)}
-            onSuccess={(msg, detail) => pushToast(msg, "success", detail)}
-          />
-        ) : (
-          <>
+      {viewState === "onboarding" ? (
+        <OnboardingWizard
+          onCompleted={reloadAll}
+          onError={(msg) => pushToast("Action impossible", "error", msg)}
+          onSuccess={(msg, detail) => pushToast(msg, "success", detail)}
+        />
+      ) : viewState === "locked" ? (
+        <AppLockScreen
+          vaults={workspace.vaults}
+          onUnlocked={(ws) => {
+            applyWorkspace(ws);
+            if (ws.vaults.some((v) => v.status === "unlocked")) {
+              setIsAppLocked(false);
+            }
+          }}
+          onError={(msg) => pushToast("Déverrouillage impossible", "error", msg)}
+        />
+      ) : (
+        <>
+          <div className="relative z-10 flex-1 min-h-0 flex gap-2.5">
             {!sidebarCollapsed && (
               <Sidebar
                 width={sidebarWidthPreview ?? settings.sidebar_width}
@@ -171,31 +190,25 @@ export function App() {
                   void updateUiSettings({ ...settings, sidebar_width: Math.round(next) });
                 }}
                 searchInputRef={searchInputRef}
-                filter={filter}
-                onFilterChange={handleFilterChange}
+                filter={filters.filter}
+                onFilterChange={filters.handleFilterChange}
                 folders={workspace.folders}
                 connections={workspace.connections}
                 vaults={workspace.vaults}
-                expandedIds={expandedIds}
+                expandedIds={filters.expandedIds}
                 probeStatuses={net.statuses}
                 isScanningProbes={net.isScanning}
                 onRefreshProbes={() => void net.refreshAll()}
-                selectedConnectionId={selectedConnectionId}
-                selectedFolderId={selectedFolderId}
-                onToggleExpand={handleToggleExpand}
-                onExpandAll={() =>
-                  setExpandedIds(new Set(workspace.folders.map((f) => f.folder.id)))
-                }
-                onCollapseAll={() => setExpandedIds(new Set())}
-                onSelectFolder={handleSelectFolder}
-                onSelectConnection={handleSelectConnection}
+                selectedConnectionId={filters.selectedConnectionId}
+                selectedFolderId={filters.selectedFolderId}
+                onToggleExpand={filters.handleToggleExpand}
+                onExpandAll={() => filters.setExpandedIds(new Set(workspace.folders.map((f) => f.folder.id)))}
+                onCollapseAll={() => filters.setExpandedIds(new Set())}
+                onSelectFolder={filters.handleSelectFolder}
+                onSelectConnection={filters.handleSelectConnection}
                 onLaunchConnection={(item) => void tabs.openSessionForConnection(item)}
-                onContextMenuFolder={(item, x, y) =>
-                  overlays.setContextMenu({ kind: "folder", item, x, y })
-                }
-                onContextMenuConnection={(item, x, y) =>
-                  overlays.setContextMenu({ kind: "connection", item, x, y })
-                }
+                onContextMenuFolder={(item, x, y) => overlays.setContextMenu({ kind: "folder", item, x, y })}
+                onContextMenuConnection={(item, x, y) => overlays.setContextMenu({ kind: "connection", item, x, y })}
                 onMoveItem={(payload, target) => void actions.handleMoveItem(payload, target)}
                 onNewConnection={() => overlays.openNewConnection()}
                 onNewFolder={() => overlays.openNewFolder()}
@@ -218,12 +231,12 @@ export function App() {
               dashboardLayout={settings.dashboard_layout}
               onChangeDashboardLayout={handleChangeDashboardLayout}
               clipboardClearSecs={settings.clipboard_clear_secs}
-              personalVaultId={bootstrap.personal_vault_id}
+              personalVaultId={effectivePersonalVaultId}
               isObscured={overlays.isAnyModalOpen}
               selectedConnection={selectedConnection}
-              selectedConnectionId={selectedConnectionId}
-              selectedFolderId={selectedFolderId}
-              selectedTag={selectedTag}
+              selectedConnectionId={filters.selectedConnectionId}
+              selectedFolderId={filters.selectedFolderId}
+              selectedTag={filters.selectedTag}
               sessions={tabs.sessions}
               panes={tabs.panes}
               layoutMode={tabs.layoutMode}
@@ -231,7 +244,7 @@ export function App() {
               focusedPaneIndex={tabs.focusedPaneIndex}
               onRatioChange={tabs.setSplitRatio}
               onFocusPane={tabs.setFocusedPaneIndex}
-              onSelectTab={handleSelectTab}
+              onSelectTab={filters.handleSelectTab}
               onCloseTab={(sid) => void tabs.closeTab(sid)}
               onCloseOtherTabs={(p, keep) => void tabs.closeOtherTabs(p, keep)}
               onDuplicateSession={(sid) => void tabs.duplicateSessionTab(sid)}
@@ -246,19 +259,15 @@ export function App() {
               onOpenSplitPicker={tabs.openSplitPickerInPane1}
               onCloseSplit={tabs.closeSplit}
               onOpenPalette={() => overlays.setPaletteOpen(true)}
-              onClearFolderFilter={() => setSelectedFolderId(null)}
-              onSelectTag={setSelectedTag}
-              onToggleTag={handleToggleTag}
-              onClearTagFilter={() => setSelectedTag(null)}
-              onResetAllFilters={resetDashboardFilters}
-              onSelectConnection={handleSelectConnection}
+              onClearFolderFilter={() => filters.setSelectedFolderId(null)}
+              onSelectTag={filters.setSelectedTag}
+              onToggleTag={filters.handleToggleTag}
+              onClearTagFilter={() => filters.setSelectedTag(null)}
+              onResetAllFilters={filters.resetDashboardFilters}
+              onSelectConnection={filters.handleSelectConnection}
               onLaunchConnection={(item) => void tabs.openSessionForConnection(item)}
-              onLaunchConnectionInPane={(item, pane) =>
-                void tabs.openSessionForConnection(item, pane)
-              }
-              onToggleFavorite={(id, cur) =>
-                void actions.handleToggleOverrideFlag("connection", id, "is_favorite", cur)
-              }
+              onLaunchConnectionInPane={(item, pane) => void tabs.openSessionForConnection(item, pane)}
+              onToggleFavorite={(id, cur) => void actions.handleToggleOverrideFlag("connection", id, "is_favorite", cur)}
               onCopyHost={actions.handleCopyHost}
               onCopyPassword={(id) => void actions.handleCopyPassword(id)}
               onSendWol={(item) => void actions.handleSendWol(item)}
@@ -267,9 +276,7 @@ export function App() {
               onWakeAndWait={(item) => void net.wakeAndWait(item)}
               onCancelWake={(id) => void net.cancelWake(id)}
               onNewConnection={() => overlays.openNewConnection()}
-              onContextMenuConnection={(item, x, y) =>
-                overlays.setContextMenu({ kind: "connection", item, x, y })
-              }
+              onContextMenuConnection={(item, x, y) => overlays.setContextMenu({ kind: "connection", item, x, y })}
               onSavePersonalNotes={actions.handleSavePersonalNotes}
               onSaveSharedNotes={actions.handleSaveSharedNotes}
               onCreateSshSnippet={actions.handleCreateSshSnippet}
@@ -277,104 +284,93 @@ export function App() {
               onOpenSettings={() => overlays.setSettingsOpen(true)}
               onEditConnection={overlays.openEditConnection}
               onDuplicateConnection={(id) => void actions.handleDuplicateConnection(id)}
-              onMoveToVault={(id, targetId) =>
-                void actions.handleMoveConnectionToVault(id, targetId)
-              }
-              onDuplicateToVault={(id, targetId) =>
-                void actions.handleDuplicateConnectionToVault(id, targetId)
-              }
+              onMoveToVault={(id, targetId) => void actions.handleMoveConnectionToVault(id, targetId)}
+              onDuplicateToVault={(id, targetId) => void actions.handleDuplicateConnectionToVault(id, targetId)}
               onDeleteConnection={(item) => void actions.handleDeleteConnection(item)}
             />
-          </>
-        )}
-      </div>
+          </div>
 
-      <StatusBar
-        vaults={workspace.vaults}
-        connectionCount={workspace.connections.length}
-        onlineCount={net.onlineCount}
-        offlineCount={net.offlineCount}
-        isScanningProbes={net.isScanning}
-        onRefreshProbes={() => void net.refreshAll()}
-        lastSyncAt={lastSyncAt}
-        onRefreshSync={() => void actions.handleRefreshSync()}
-      />
+          <StatusBar
+            vaults={workspace.vaults}
+            connectionCount={workspace.connections.length}
+            onlineCount={net.onlineCount}
+            offlineCount={net.offlineCount}
+            isScanningProbes={net.isScanning}
+            onRefreshProbes={() => void net.refreshAll()}
+            lastSyncAt={lastSyncAt}
+            onRefreshSync={() => void actions.handleRefreshSync()}
+          />
 
-      <ContextMenu
-        menu={overlays.contextMenu}
-        clipboardClearSecs={settings.clipboard_clear_secs}
-        writableVaults={writableVaults}
-        onClose={() => overlays.setContextMenu(null)}
-        onConnect={(item) => void tabs.openSessionForConnection(item)}
-        onTogglePin={(kind, id, cur) =>
-          void actions.handleToggleOverrideFlag(kind, id, "is_pinned", cur)
-        }
-        onToggleFavorite={(kind, id, cur) =>
-          void actions.handleToggleOverrideFlag(kind, id, "is_favorite", cur)
-        }
-        onSendWol={(item) => void actions.handleSendWol(item)}
-        onWakeAndWait={(item) => void net.wakeAndWait(item)}
-        onProbeConnection={(id) => void net.probeOne(id)}
-        onOpenNetworkDiag={overlays.openNetworkDiag}
-        onCopyHost={actions.handleCopyHost}
-        onCopyPassword={(id) => void actions.handleCopyPassword(id)}
-        onDuplicateConnection={(id) => void actions.handleDuplicateConnection(id)}
-        onMoveToVault={(id, targetId) =>
-          void actions.handleMoveConnectionToVault(id, targetId)
-        }
-        onDuplicateToVault={(id, targetId) =>
-          void actions.handleDuplicateConnectionToVault(id, targetId)
-        }
-        onEditConnection={overlays.openEditConnection}
-        onDeleteConnection={(item) => void actions.handleDeleteConnection(item)}
-        onNewConnectionInFolder={overlays.openNewConnection}
-        onNewSubfolder={overlays.openNewFolder}
-        onEditFolder={overlays.openEditFolder}
-        onDeleteFolder={(item) => void actions.handleDeleteFolder(item)}
-      />
+          <ContextMenu
+            menu={overlays.contextMenu}
+            clipboardClearSecs={settings.clipboard_clear_secs}
+            writableVaults={writableVaults}
+            onClose={() => overlays.setContextMenu(null)}
+            onConnect={(item) => void tabs.openSessionForConnection(item)}
+            onTogglePin={(kind, id, cur) => void actions.handleToggleOverrideFlag(kind, id, "is_pinned", cur)}
+            onToggleFavorite={(kind, id, cur) => void actions.handleToggleOverrideFlag(kind, id, "is_favorite", cur)}
+            onSendWol={(item) => void actions.handleSendWol(item)}
+            onWakeAndWait={(item) => void net.wakeAndWait(item)}
+            onProbeConnection={(id) => void net.probeOne(id)}
+            onOpenNetworkDiag={overlays.openNetworkDiag}
+            onCopyHost={actions.handleCopyHost}
+            onCopyPassword={(id) => void actions.handleCopyPassword(id)}
+            onDuplicateConnection={(id) => void actions.handleDuplicateConnection(id)}
+            onMoveToVault={(id, targetId) => void actions.handleMoveConnectionToVault(id, targetId)}
+            onDuplicateToVault={(id, targetId) => void actions.handleDuplicateConnectionToVault(id, targetId)}
+            onEditConnection={overlays.openEditConnection}
+            onDeleteConnection={(item) => void actions.handleDeleteConnection(item)}
+            onNewConnectionInFolder={overlays.openNewConnection}
+            onNewSubfolder={overlays.openNewFolder}
+            onEditFolder={overlays.openEditFolder}
+            onDeleteFolder={(item) => void actions.handleDeleteFolder(item)}
+          />
 
-      <AppModals
-        bootstrap={bootstrap}
-        workspace={workspace}
-        sessions={tabs.sessions}
-        settings={settings}
-        paletteOpen={overlays.paletteOpen}
-        vaultsOpen={overlays.vaultsOpen}
-        credentialsOpen={overlays.credentialsOpen}
-        snippetsOpen={overlays.snippetsOpen}
-        settingsOpen={overlays.settingsOpen}
-        unlockTarget={overlays.unlockTarget}
-        diagTarget={overlays.diagTarget}
-        connModalState={overlays.connModalState}
-        folderModalState={overlays.folderModalState}
-        onClosePalette={() => overlays.setPaletteOpen(false)}
-        onCloseVaults={() => overlays.setVaultsOpen(false)}
-        onCloseCredentials={() => overlays.setCredentialsOpen(false)}
-        onCloseSnippets={() => overlays.setSnippetsOpen(false)}
-        onCloseSettings={() => overlays.setSettingsOpen(false)}
-        onCloseUnlock={() => overlays.setUnlockTarget(null)}
-        onCloseDiag={() => overlays.setDiagTarget(null)}
-        onCloseConnModal={() => overlays.setConnModalState((s) => ({ ...s, open: false }))}
-        onCloseFolderModal={() => overlays.setFolderModalState((s) => ({ ...s, open: false }))}
-        onOpenVaults={() => overlays.setVaultsOpen(true)}
-        onOpenUnlock={overlays.setUnlockTarget}
-        onOpenSettings={() => overlays.setSettingsOpen(true)}
-        onNewConnection={() => overlays.openNewConnection()}
-        onToggleTheme={handleToggleTheme}
-        onSelectFolder={handleSelectFolderFromPalette}
-        onSelectTag={handleToggleTag}
-        onFocusSession={tabs.focusSessionById}
-        onLaunchConnection={(item) => void tabs.openSessionForConnection(item)}
-        onImportV1={() => void actions.handleImportV1Action()}
-        onOpenNetworkDiag={() => overlays.openNetworkDiag(selectedConnection)}
-        onRefreshProbes={() => void net.refreshAll()}
-        onCopyAddress={actions.handleCopyHost}
-        onSaveSettings={updateUiSettings}
-        applyWorkspace={applyWorkspace}
-        reloadAll={reloadAll}
-        setBootstrap={setBootstrap}
-        pushToast={pushToast}
-      />
+          <AppModals
+            bootstrap={bootstrap}
+            effectivePersonalVaultId={effectivePersonalVaultId}
+            workspace={workspace}
+            sessions={tabs.sessions}
+            settings={settings}
+            paletteOpen={overlays.paletteOpen}
+            vaultsOpen={overlays.vaultsOpen}
+            credentialsOpen={overlays.credentialsOpen}
+            snippetsOpen={overlays.snippetsOpen}
+            settingsOpen={overlays.settingsOpen}
+            unlockTarget={overlays.unlockTarget}
+            diagTarget={overlays.diagTarget}
+            connModalState={overlays.connModalState}
+            folderModalState={overlays.folderModalState}
+            onClosePalette={() => overlays.setPaletteOpen(false)}
+            onCloseVaults={() => overlays.setVaultsOpen(false)}
+            onCloseCredentials={() => overlays.setCredentialsOpen(false)}
+            onCloseSnippets={() => overlays.setSnippetsOpen(false)}
+            onCloseSettings={() => overlays.setSettingsOpen(false)}
+            onCloseUnlock={() => overlays.setUnlockTarget(null)}
+            onCloseDiag={() => overlays.setDiagTarget(null)}
+            onCloseConnModal={() => overlays.setConnModalState((s) => ({ ...s, open: false }))}
+            onCloseFolderModal={() => overlays.setFolderModalState((s) => ({ ...s, open: false }))}
+            onOpenVaults={() => overlays.setVaultsOpen(true)}
+            onOpenUnlock={overlays.setUnlockTarget}
+            onOpenSettings={() => overlays.setSettingsOpen(true)}
+            onNewConnection={() => overlays.openNewConnection()}
+            onToggleTheme={handleToggleTheme}
+            onLockApp={lockApplication}
+            onSelectFolder={filters.handleSelectFolderFromPalette}
+            onSelectTag={filters.handleToggleTag}
+            onFocusSession={tabs.focusSessionById}
+            onLaunchConnection={(item) => void tabs.openSessionForConnection(item)}
+            onImportV1={() => void actions.handleImportV1Action()}
+            onOpenNetworkDiag={() => overlays.openNetworkDiag(selectedConnection)}
+            onRefreshProbes={() => void net.refreshAll()}
+            onCopyAddress={actions.handleCopyHost}
+            onSaveSettings={updateUiSettings}
+            applyWorkspace={applyWorkspace}
+            reloadAll={reloadAll}
+            pushToast={pushToast}
+          />
+        </>
+      )}
 
       <ExitConfirmModal
         open={overlays.exitPromptCount !== null}
