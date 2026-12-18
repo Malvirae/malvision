@@ -18,11 +18,12 @@ export interface FileExplorerHandle {
 interface FileExplorerViewProps {
   sessionId: string;
   isObscured: boolean;
+  onCloseSession?: () => void;
   onNotify?: (title: string, tone: "info" | "success" | "error", detail?: string) => void;
 }
 
 export const FileExplorerView = forwardRef<FileExplorerHandle, FileExplorerViewProps>(
-  function FileExplorerView({ sessionId, isObscured, onNotify }, ref) {
+  function FileExplorerView({ sessionId, isObscured, onCloseSession, onNotify }, ref) {
     const containerRef = useRef<HTMLDivElement>(null);
     const remotePaneRef = useRef<HTMLDivElement>(null);
     const [splitRatio, setSplitRatio] = useState(0.45);
@@ -278,6 +279,7 @@ export const FileExplorerView = forwardRef<FileExplorerHandle, FileExplorerViewP
                 !s.needsPassphrase ? s.secretInput || null : null,
               )
             }
+            onCloseSession={onCloseSession}
           />
         )}
 

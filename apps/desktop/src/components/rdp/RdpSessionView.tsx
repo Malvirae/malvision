@@ -8,7 +8,7 @@ import {
 } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { EyeOff, Maximize2, Monitor, RefreshCw } from "lucide-react";
+import { EyeOff, Maximize2, Monitor, RefreshCw, X } from "lucide-react";
 import { api } from "../../lib/api";
 import type {
   NativeMstscLaunchResult,
@@ -29,12 +29,13 @@ interface RdpSessionViewProps {
   windowLabel: string;
   defaultMultiMonitor?: boolean;
   isObscured: boolean;
+  onCloseSession?: () => void;
   onNotify?: (title: string, tone: "info" | "success" | "error", detail?: string) => void;
 }
 
 export const RdpSessionView = forwardRef<RdpSessionHandle, RdpSessionViewProps>(
   function RdpSessionView(
-    { sessionId, windowLabel, defaultMultiMonitor = false, isObscured, onNotify },
+    { sessionId, windowLabel, defaultMultiMonitor = false, isObscured, onCloseSession, onNotify },
     ref,
   ) {
     const surfaceRef = useRef<HTMLDivElement>(null);
@@ -255,10 +256,18 @@ export const RdpSessionView = forwardRef<RdpSessionHandle, RdpSessionViewProps>(
     const showPausedOverlay = isObscured && status === "connected" && !isFullscreen;
     const showFullscreenOverlay = isFullscreen && status === "connected";
     const showStatusOverlay = status !== "connected";
+    const isNormalDisconnect =
+      status === "disconnected" ||
+      (disconnectCode !== null && (disconnectCode === 1 || disconnectCode === 2 || disconnectCode === 3));
 
     return (
       <div
         ref={surfaceRef}
+        onMouseDown={() => {
+          if (status === "connected" && !isObscured && !isFullscreen) {
+            void api.rdpSendAction(sessionId, "focus").catch(() => {});
+          }
+        }}
         className="relative flex-1 min-w-0 min-h-0 bg-[#050608] overflow-hidden select-none"
       >
         {showPausedOverlay && (
@@ -292,22 +301,32 @@ export const RdpSessionView = forwardRef<RdpSessionHandle, RdpSessionViewProps>(
                 <Monitor className="w-4 h-4 text-[var(--accent-hover)]" />
                 {status === "connecting"
                   ? "Connexion RDP en cours…"
-                  : status === "error"
-                    ? "Connexion RDP interrompue"
-                    : "Session RDP terminée"}
+                  : isNormalDisconnect
+                    ? "Session RDP déconnectée"
+                    : "Connexion RDP interrompue"}
               </div>
               {statusDetail && (
                 <p className="text-[var(--text-secondary)] leading-relaxed break-words">
                   {statusDetail}
                 </p>
               )}
-              {disconnectCode !== null && (
+              {!isNormalDisconnect && disconnectCode !== null && (
                 <div className="font-mono-code text-[11px] text-[var(--text-muted)]">
                   Code de déconnexion RDP : {disconnectCode}
                 </div>
               )}
               {status !== "connecting" && (
                 <div className="flex justify-end gap-2">
+                  {onCloseSession && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      icon={<X className="w-3.5 h-3.5" />}
+                      onClick={onCloseSession}
+                    >
+                      Fermer
+                    </Button>
+                  )}
                   <Button
                     size="sm"
                     variant="primary"

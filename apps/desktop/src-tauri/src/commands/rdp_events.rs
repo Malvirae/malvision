@@ -113,7 +113,7 @@ pub(crate) async fn handle_rdp_host_event(
             .await
             .unwrap_or_else(|_| "Session RDP terminée".to_string());
 
-            let next_status = if code == 1 || code == 2 {
+            let next_status = if malvision_protocols::rdp::is_normal_disconnect_code(code) {
                 SessionStatus::Disconnected
             } else {
                 SessionStatus::Error

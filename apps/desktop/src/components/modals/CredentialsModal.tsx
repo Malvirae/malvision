@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Copy, Edit3, KeyRound, Plus, Trash2 } from "lucide-react";
+import { Copy, Edit3, KeyRound, Plus, Trash2, User, Users } from "lucide-react";
 import type { Credential, CredentialKind, VaultSummary } from "../../types/models";
 import type { CreateCredentialRequest, UpdateCredentialRequest } from "../../types/requests";
 import { PillBadge } from "../ui/Badge";
@@ -123,7 +123,14 @@ export function CredentialsModal({
                         {cred.name}
                       </span>
                       <PillBadge tone={v?.kind === "shared" ? "neutral" : "indigo"}>
-                        {v?.name ?? "Coffre"}
+                        <span className="inline-flex items-center gap-1 max-w-28" title={v?.name}>
+                          {v?.kind === "shared" ? (
+                            <Users className="w-2.5 h-2.5 shrink-0 opacity-80" />
+                          ) : (
+                            <User className="w-2.5 h-2.5 shrink-0 opacity-80" />
+                          )}
+                          <span className="truncate">{v?.name ?? "Coffre"}</span>
+                        </span>
                       </PillBadge>
                     </div>
                     <div className="font-mono-code text-[11px] text-[var(--text-secondary)] mt-0.5 truncate">
@@ -180,7 +187,7 @@ export function CredentialsModal({
               >
                 {writableVaults.map((v) => (
                   <option key={v.id} value={v.id}>
-                    {v.name} ({v.kind === "shared" ? "Partagé" : "Perso"})
+                    {v.name}
                   </option>
                 ))}
               </select>

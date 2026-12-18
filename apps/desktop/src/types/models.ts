@@ -212,6 +212,7 @@ export interface UpdateCheckResultDto {
 export interface MergedFolder {
   folder: Folder;
   source_vault_id: string;
+  vault_name: string;
   source_vault_kind: VaultKind;
   is_personal_in_shared: boolean;
   is_orphaned_parent: boolean;
@@ -224,6 +225,7 @@ export interface MergedFolder {
 export interface MergedConnection {
   connection: Connection;
   source_vault_id: string;
+  vault_name: string;
   source_vault_kind: VaultKind;
   is_personal_in_shared: boolean;
   is_orphaned_parent: boolean;
@@ -260,6 +262,19 @@ export interface V1ImportReport {
   personal_overrides_created: number;
   passwords_migrated: number;
   passwords_skipped: string[];
+}
+
+export interface JsonExportReport {
+  folders_exported: number;
+  connections_exported: number;
+  path: string;
+}
+
+export interface JsonImportReport {
+  folders_imported: number;
+  connections_imported: number;
+  tags_created: number;
+  snapshot: WorkspaceSnapshot;
 }
 
 export type SessionStatus = "connecting" | "connected" | "disconnected" | "error";

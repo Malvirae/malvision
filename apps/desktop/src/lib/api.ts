@@ -9,6 +9,8 @@ import type {
   FileEntry,
   FileLogEntry,
   FileSessionSnapshot,
+  JsonExportReport,
+  JsonImportReport,
   NativeMstscLaunchResult,
   OpenSessionResult,
   RdpBounds,
@@ -276,6 +278,13 @@ export const api = {
   appOpenDataDir: () => invoke<void>("app_open_data_dir"),
   appCheckUpdates: () => invoke<UpdateCheckResultDto>("app_check_updates"),
   appExportDiagnostics: () => invoke<string>("app_export_diagnostics"),
+
+  exportVaultBackup: (vaultId: string, destinationPath: string) =>
+    invoke<string>("export_vault_backup", { vaultId, destinationPath }),
+  exportConnectionsJson: (vaultId: string | null, destinationPath: string) =>
+    invoke<JsonExportReport>("export_connections_json", { vaultId, destinationPath }),
+  importConnectionsJson: (sourcePath: string, targetVaultId: string | null) =>
+    invoke<JsonImportReport>("import_connections_json", { sourcePath, targetVaultId }),
 };
 
 export async function pickVaultToOpen(): Promise<string | null> {
@@ -318,6 +327,33 @@ export async function pickExecutableFile(title: string): Promise<string | null> 
     title,
     multiple: false,
     filters: [{ name: "Exécutable Windows", extensions: ["exe"] }],
+  });
+  return typeof res === "string" ? res : null;
+}
+
+export async function pickBackupSavePath(defaultName = "malvision-backup.mvault"): Promise<string | null> {
+  const res = await save({
+    title: "Exporter une sauvegarde de coffre",
+    defaultPath: defaultName,
+    filters: [{ name: "Coffre Malvision", extensions: ["mvault"] }],
+  });
+  return res ?? null;
+}
+
+export async function pickJsonSavePath(defaultName = "malvision-connexions.json"): Promise<string | null> {
+  const res = await save({
+    title: "Exporter le catalogue JSON (sans secrets)",
+    defaultPath: defaultName,
+    filters: [{ name: "Catalogue JSON", extensions: ["json"] }],
+  });
+  return res ?? null;
+}
+
+export async function pickJsonFileToOpen(): Promise<string | null> {
+  const res = await open({
+    title: "Importer un catalogue JSON Malvision",
+    multiple: false,
+    filters: [{ name: "Catalogue JSON", extensions: ["json"] }],
   });
   return typeof res === "string" ? res : null;
 }

@@ -142,18 +142,17 @@ export function SettingsProtocolsSection({
       </div>
 
       <SettingsRow
-        title="Raccourcis Windows RDP"
-        description="Comportement par défaut des touches système (Win, Alt+Tab)."
+        title="Raccourcis clavier Windows RDP"
+        description="Automatique selon le focus (recommandé) : envoyés au PC distant quand la session RDP est active, sinon au PC hôte."
       >
-        <SegmentedControl<"fullscreen_only" | "remote" | "local">
-          value={draft.rdp_default_keyboard_hook}
+        <SegmentedControl<"remote" | "local">
+          value={draft.rdp_default_keyboard_hook === "local" ? "local" : "remote"}
           onChange={(rdp_default_keyboard_hook) =>
             onChange((prev) => ({ ...prev, rdp_default_keyboard_hook }))
           }
           options={[
-            { value: "fullscreen_only", label: "Plein écran" },
-            { value: "remote", label: "Distant" },
-            { value: "local", label: "Local" },
+            { value: "remote", label: "Auto (focus)" },
+            { value: "local", label: "PC hôte" },
           ]}
         />
       </SettingsRow>

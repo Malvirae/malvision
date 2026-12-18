@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { ArrowRight, CheckCircle2, Database, FolderOpen, Upload } from "lucide-react";
+import { ArrowRight, Database, FolderOpen } from "lucide-react";
 import malvisionLogo from "../../assets/malvision-logo.png";
-import { api, pickV1DbFile, pickVaultSavePath, pickVaultToOpen } from "../../lib/api";
-import type { V1ImportReport, VaultKind } from "../../types/models";
+import { api, pickVaultSavePath, pickVaultToOpen } from "../../lib/api";
+import type { VaultKind } from "../../types/models";
 import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
 import { SegmentedControl } from "../ui/SegmentedControl";
+import { ToggleSwitch } from "../ui/ToggleSwitch";
 
 interface OnboardingViewProps {
   onCompleted: () => Promise<void>;
@@ -23,9 +24,6 @@ export function OnboardingView({ onCompleted, onError, onSuccess }: OnboardingVi
   const [openPath, setOpenPath] = useState("");
   const [openReadOnly, setOpenReadOnly] = useState(false);
   const [openRemember, setOpenRemember] = useState(true);
-
-  const [v1Path, setV1Path] = useState("");
-  const [importReport, setImportReport] = useState<V1ImportReport | null>(null);
   const [busy, setBusy] = useState(false);
 
   const handleBrowseCreate = async () => {
@@ -82,28 +80,6 @@ export function OnboardingView({ onCompleted, onError, onSuccess }: OnboardingVi
     }
   };
 
-  const handleImportV1 = async () => {
-    const target = v1Path.trim() || (await pickV1DbFile());
-    if (!target) return;
-    setV1Path(target);
-    setBusy(true);
-    try {
-      const report = await api.importV1Database({
-        v1_db_path: target,
-        target_vault_id: null,
-      });
-      setImportReport(report);
-      onSuccess(
-        "Import Malvision v1 terminé",
-        `${report.connections_imported} connexions et ${report.passwords_migrated} secrets migrés.`,
-      );
-    } catch (err) {
-      onError(String(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const handleFinish = async () => {
     setBusy(true);
     try {
@@ -117,23 +93,19 @@ export function OnboardingView({ onCompleted, onError, onSuccess }: OnboardingVi
   };
 
   return (
-    <div
-      className="relative flex-1 h-full overflow-y-auto px-6 py-8 flex flex-col items-center justify-center"
-      style={{
-        backgroundImage:
-          "radial-gradient(ellipse 65% 45% at 50% 18%, rgba(99, 102, 241, 0.12), transparent)",
-      }}
-    >
-      <div className="w-full max-w-5xl my-auto flex flex-col gap-6">
+    <div className="relative flex-1 h-full overflow-y-auto px-6 py-8 flex flex-col items-center justify-center">
+      <div className="w-full max-w-3xl my-auto flex flex-col gap-6">
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <div className="flex items-center gap-3.5">
-            <img src={malvisionLogo} alt="Malvision" className="w-11 h-11 rounded-xl" />
+            <div className="lg-card h-12 w-12 rounded-2xl flex items-center justify-center shrink-0">
+              <img src={malvisionLogo} alt="Malvision" className="w-7 h-7 object-contain" />
+            </div>
             <div>
-              <h1 className="text-xl font-semibold text-[var(--text-primary)]">
+              <h1 className="text-xl font-semibold tracking-tight text-[var(--text-primary)]">
                 Bienvenue dans Malvision 2.0
               </h1>
               <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                Votre coffre personnel local est prêt. Ajoutez un coffre partagé ou importez votre base v1.
+                Votre coffre personnel local est prêt. Créez ou montez un coffre supplémentaire.
               </p>
             </div>
           </div>
@@ -148,26 +120,31 @@ export function OnboardingView({ onCompleted, onError, onSuccess }: OnboardingVi
           </Button>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <div className="rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-5 flex flex-col gap-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div className="lg-card rounded-[22px] p-6 flex flex-col gap-3.5">
+            <div className="relative z-10 flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
               <Database className="w-4 h-4 text-[var(--accent-hover)]" />
               Créer un nouveau coffre
             </div>
-            <SegmentedControl
-              value={vaultKind}
-              onChange={setVaultKind}
-              options={[
-                { value: "shared", label: "Partagé (Réseau)" },
-                { value: "personal", label: "Perso local" },
-              ]}
-            />
-            <Input
-              label="Nom du coffre"
-              value={vaultName}
-              onChange={(e) => setVaultName(e.target.value)}
-            />
-            <div className="flex items-end gap-1.5">
+            <div className="relative z-10">
+              <SegmentedControl
+                value={vaultKind}
+                onChange={setVaultKind}
+                fullWidth
+                options={[
+                  { value: "shared", label: "Partagé" },
+                  { value: "personal", label: "Personnel" },
+                ]}
+              />
+            </div>
+            <div className="relative z-10">
+              <Input
+                label="Nom du coffre"
+                value={vaultName}
+                onChange={(e) => setVaultName(e.target.value)}
+              />
+            </div>
+            <div className="relative z-10 flex items-end gap-2">
               <div className="flex-1 min-w-0">
                 <Input
                   label="Fichier (.mvault)"
@@ -182,40 +159,45 @@ export function OnboardingView({ onCompleted, onError, onSuccess }: OnboardingVi
                 Parcourir
               </Button>
             </div>
-            <Input
-              label="Mot de passe maître (optionnel)"
-              type="password"
-              value={vaultPassword}
-              onChange={(e) => setVaultPassword(e.target.value)}
-              placeholder="Laisser vide pour ouverture libre"
-            />
-            <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={rememberPc}
-                onChange={(e) => setRememberPc(e.target.checked)}
+            <div className="relative z-10">
+              <Input
+                label="Mot de passe maître (optionnel)"
+                type="password"
+                value={vaultPassword}
+                onChange={(e) => setVaultPassword(e.target.value)}
+                placeholder="Laisser vide pour ouverture libre"
               />
-              Se souvenir sur ce PC (Windows DPAPI)
-            </label>
+            </div>
+            <div className="relative z-10 flex items-center justify-between gap-3 py-1">
+              <span className="text-xs text-[var(--text-secondary)]">
+                Se souvenir sur ce PC (Windows DPAPI)
+              </span>
+              <ToggleSwitch
+                checked={rememberPc}
+                ariaLabel="Se souvenir sur ce PC"
+                onChange={setRememberPc}
+              />
+            </div>
             <Button
               variant="primary"
               disabled={busy}
               onClick={() => void handleCreateVault()}
-              className="mt-auto"
+              className="relative z-10 mt-auto w-full"
             >
               Créer et monter
             </Button>
           </div>
 
-          <div className="rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-5 flex flex-col gap-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+          <div className="lg-card rounded-[22px] p-6 flex flex-col gap-3.5">
+            <div className="relative z-10 flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
               <FolderOpen className="w-4 h-4 text-sky-400" />
               Ouvrir un coffre existant
             </div>
-            <p className="text-xs text-[var(--text-secondary)]">
-              Connectez-vous à un coffre partagé d'équipe (.mvault) sur votre partage réseau ou disque.
+            <p className="relative z-10 text-xs text-[var(--text-secondary)] leading-relaxed">
+              Montez un coffre <code className="font-mono-code">.mvault</code> existant depuis votre
+              disque local, un dossier cloud ou un partage réseau.
             </p>
-            <div className="flex items-end gap-1.5">
+            <div className="relative z-10 flex items-end gap-2">
               <div className="flex-1 min-w-0">
                 <Input
                   label="Chemin (.mvault)"
@@ -234,95 +216,44 @@ export function OnboardingView({ onCompleted, onError, onSuccess }: OnboardingVi
                 Parcourir
               </Button>
             </div>
-            <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
-              <input
-                type="checkbox"
+            <div className="relative z-10 flex items-center justify-between gap-3 py-1">
+              <span className="text-xs text-[var(--text-secondary)]">
+                Monter en lecture seule
+              </span>
+              <ToggleSwitch
                 checked={openReadOnly}
-                onChange={(e) => setOpenReadOnly(e.target.checked)}
+                ariaLabel="Monter en lecture seule"
+                onChange={setOpenReadOnly}
               />
-              Monter en lecture seule
-            </label>
-            <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
-              <input
-                type="checkbox"
+            </div>
+            <div className="relative z-10 flex items-center justify-between gap-3 py-1">
+              <span className="text-xs text-[var(--text-secondary)]">
+                Se souvenir sur ce PC
+              </span>
+              <ToggleSwitch
                 checked={openRemember}
-                onChange={(e) => setOpenRemember(e.target.checked)}
+                ariaLabel="Se souvenir sur ce PC"
+                onChange={setOpenRemember}
               />
-              Se souvenir sur ce PC
-            </label>
+            </div>
             <Button
               variant="secondary"
               disabled={busy}
               onClick={() => void handleOpenExisting()}
-              className="mt-auto"
+              className="relative z-10 mt-auto w-full"
             >
               Ouvrir le coffre
             </Button>
           </div>
-
-          <div className="rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-5 flex flex-col gap-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-              <Upload className="w-4 h-4 text-emerald-400" />
-              Importer ma base Malvision v1
-            </div>
-            <p className="text-xs text-[var(--text-secondary)]">
-              Lecture stricte en mode lecture seule de votre base <code className="font-mono-code">malvision.db</code> sans la modifier.
-            </p>
-            <div className="flex items-end gap-1.5">
-              <div className="flex-1 min-w-0">
-                <Input
-                  label="Base SQLite v1 (.db)"
-                  mono
-                  value={v1Path}
-                  onChange={(e) => setV1Path(e.target.value)}
-                  placeholder="malvision.db"
-                />
-              </div>
-              <Button
-                size="md"
-                className="shrink-0"
-                onClick={() => void pickV1DbFile().then((p) => p && setV1Path(p))}
-              >
-                <FolderOpen className="w-3.5 h-3.5" />
-                Parcourir
-              </Button>
-            </div>
-
-            {importReport && (
-              <div className="rounded-lg bg-[var(--bg-input)] border border-emerald-500/30 p-3 text-xs flex flex-col gap-1">
-                <div className="flex items-center gap-1.5 font-medium text-emerald-400">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  Import réussi
-                </div>
-                <div>Dossiers : {importReport.folders_imported}</div>
-                <div>Connexions : {importReport.connections_imported}</div>
-                <div>Identifiants : {importReport.credentials_imported}</div>
-                <div>Mots de passe rechiffrés : {importReport.passwords_migrated}</div>
-                {importReport.passwords_skipped.length > 0 && (
-                  <div className="text-amber-400">
-                    Secrets ignorés (autre PC) : {importReport.passwords_skipped.join(", ")}
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className="mt-auto flex items-center gap-2">
-              <Button
-                variant="secondary"
-                disabled={busy}
-                onClick={() => void handleImportV1()}
-                className="flex-1"
-              >
-                Importer en v2
-              </Button>
-              {importReport && (
-                <Button variant="primary" disabled={busy} onClick={() => void handleFinish()}>
-                  Continuer
-                </Button>
-              )}
-            </div>
-          </div>
         </div>
+
+        <p className="text-center text-[11px] text-[var(--text-muted)]">
+          Importer depuis Malvision v1 ou sauvegarder un coffre ? Rendez-vous dans{" "}
+          <span className="text-[var(--text-secondary)] font-medium">
+            Réglages → Import / Export
+          </span>
+          .
+        </p>
       </div>
     </div>
   );

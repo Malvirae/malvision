@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, Copy, Lock, Play, Power, Star } from "lucide-react";
+import { Check, Copy, Lock, Play, Power, Star, User, Users } from "lucide-react";
 import { useSpotlight } from "../../hooks/useSpotlight";
 import { formatHostPort } from "../../lib/protocols";
 import { formatRelativeTime } from "../../lib/tree";
@@ -109,16 +109,15 @@ export function ConnectionCard({
       <div className="relative z-10 flex items-center justify-between gap-2 mt-auto pt-2 border-t border-[var(--border-subtle)]">
         <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
           <PillBadge tone={item.source_vault_kind === "shared" ? "neutral" : "indigo"}>
-            {item.is_personal_in_shared ? (
-              <span className="inline-flex items-center gap-1">
-                <Lock className="w-2.5 h-2.5" />
-                Perso
-              </span>
-            ) : item.source_vault_kind === "shared" ? (
-              "Partagé"
-            ) : (
-              "Perso"
-            )}
+            <span className="inline-flex items-center gap-1 max-w-28" title={item.vault_name}>
+              {item.source_vault_kind === "shared" ? (
+                <Users className="w-2.5 h-2.5 shrink-0 opacity-80" />
+              ) : (
+                <User className="w-2.5 h-2.5 shrink-0 opacity-80" />
+              )}
+              <span className="truncate">{item.vault_name}</span>
+              {item.is_personal_in_shared && <Lock className="w-2.5 h-2.5 shrink-0" />}
+            </span>
           </PillBadge>
           {item.tag_names.slice(0, 3).map((t) => {
             const active = selectedTag?.toLowerCase() === t.toLowerCase();

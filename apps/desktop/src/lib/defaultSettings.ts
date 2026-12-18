@@ -14,7 +14,7 @@ export const DEFAULT_UI_SETTINGS: UiSettings = {
   anydesk_path: null,
   rustdesk_path: null,
   allow_rustdesk_cli_password: false,
-  rdp_default_keyboard_hook: "fullscreen_only",
+  rdp_default_keyboard_hook: "remote",
   enable_status_probes: true,
   status_probe_interval_secs: 60,
   status_probe_timeout_ms: 1800,

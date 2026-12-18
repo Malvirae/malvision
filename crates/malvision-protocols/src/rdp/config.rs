@@ -65,21 +65,57 @@ pub enum RdpHostEvent {
     Error(String),
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RdpDisconnectInfo {
+    pub is_error: bool,
+    pub message: String,
+}
+
 #[must_use]
-pub fn fallback_disconnect_reason(reason: i32, ext_reason: u32) -> String {
+pub const fn is_normal_disconnect_code(code: i32) -> bool {
+    matches!(code, 1..=3)
+}
+
+#[must_use]
+pub fn classify_disconnect_reason(code: i32) -> Option<RdpDisconnectInfo> {
+    let (is_error, msg) = match code {
+        1 => (false, "Session RDP déconnectée."),
+        2 => (false, "Vous avez fermé la session sur le poste distant."),
+        3 => (false, "La session a été fermée par le serveur distant."),
+        5 => (
+            false,
+            "Votre session a été reprise par une autre connexion.",
+        ),
+        260 => (true, "Nom d'hôte introuvable (erreur DNS)."),
+        264 => (true, "Délai de connexion dépassé."),
+        516 => (
+            true,
+            "Impossible d'établir la connexion au serveur distant (port fermé ou inaccessible).",
+        ),
+        2055 => (true, "Échec de l'authentification (identifiants refusés)."),
+        2825 => (
+            true,
+            "Authentification au niveau réseau (NLA / CredSSP) requise par le serveur.",
+        ),
+        _ => return None,
+    };
+    Some(RdpDisconnectInfo {
+        is_error,
+        message: msg.to_string(),
+    })
+}
+
+#[must_use]
+pub fn fallback_disconnect_reason(reason: i32, _ext_reason: u32) -> String {
+    if let Some(info) = classify_disconnect_reason(reason) {
+        return info.message;
+    }
     match reason {
-        0 => "Aucune information supplémentaire.".to_string(),
-        1 => "Déconnexion initiée localement par l'application.".to_string(),
-        2 => "Déconnexion normale par l'utilisateur ou le serveur distant.".to_string(),
-        3 => "Déconnexion initiée par le serveur distant.".to_string(),
-        260 => "Échec de la résolution DNS ou nom d'hôte introuvable.".to_string(),
-        516 => "Impossible d'établir la connexion TCP vers le serveur RDP (hôte injoignable ou port fermé).".to_string(),
+        0 => "Session RDP déconnectée.".to_string(),
         520 => "Hôte introuvable ou inaccessible sur le réseau.".to_string(),
         1288 => "La résolution du nom d'hôte a échoué.".to_string(),
         2052 => "Adresse IP ou nom d'hôte incorrect.".to_string(),
-        2055 => "Échec de l'authentification NLA / CredSSP (identifiants refusés ou politique de sécurité).".to_string(),
         2308 => "Connexion interrompue (socket fermé par l'hôte distant).".to_string(),
-        2825 => "Le serveur distant exige Network Level Authentication (NLA) ou les identifiants sont invalides.".to_string(),
-        _ => format!("Fin de session RDP (code={reason}, code étendu={ext_reason})."),
+        _ => "Connexion RDP interrompue.".to_string(),
     }
 }

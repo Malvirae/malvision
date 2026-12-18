@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import {
   Activity,
   ArrowRightLeft,
@@ -16,6 +17,7 @@ import {
   Star,
   Trash2,
 } from "lucide-react";
+import { useViewportMenuPosition } from "../../hooks/useViewportMenuPosition";
 import type { MergedConnection, MergedFolder, VaultSummary } from "../../types/models";
 
 export type ContextMenuState =
@@ -73,27 +75,34 @@ export function ContextMenu({
   onDeleteFolder,
 }: ContextMenuProps) {
   const ref = useRef<HTMLDivElement>(null);
+  const pos = useViewportMenuPosition(Boolean(menu), menu?.x ?? 0, menu?.y ?? 0, ref);
 
   useEffect(() => {
     if (!menu) return;
-    const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
     };
-    window.addEventListener("mousedown", onDown);
-    return () => window.removeEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, [menu, onClose]);
 
   if (!menu) return null;
 
-  const left = Math.min(menu.x, window.innerWidth - 230);
-  const top = Math.min(menu.y, window.innerHeight - 330);
-
-  return (
-    <div
-      ref={ref}
-      className="lg-menu glass-modal-in fixed z-[80] w-56 rounded-2xl py-1.5 text-xs"
-      style={{ left, top }}
-    >
+  return createPortal(
+    <>
+      <div
+        className="fixed inset-0 z-[9998]"
+        onMouseDown={onClose}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          onClose();
+        }}
+      />
+      <div
+        ref={ref}
+        className="lg-menu glass-modal-in z-[9999] w-56 rounded-2xl py-1.5 text-xs"
+        style={{ position: "fixed", left: pos.left, top: pos.top }}
+      >
       {menu.kind === "connection" ? (
         <>
           <MenuRow
@@ -292,7 +301,9 @@ export function ContextMenu({
           />
         </>
       )}
-    </div>
+      </div>
+    </>,
+    document.body,
   );
 }
 

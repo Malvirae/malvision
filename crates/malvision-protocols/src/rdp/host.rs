@@ -230,7 +230,7 @@ impl RdpNativeHost {
     pub fn hide(&mut self) {
         self.last_visible = false;
         unsafe {
-            hide_rdp_hwnd(self.ax_hwnd);
+            hide_rdp_hwnd(self.parent_hwnd, self.ax_hwnd);
         }
     }
 
@@ -250,7 +250,7 @@ impl RdpNativeHost {
             if visible {
                 position_and_show_rdp_hwnd(self.parent_hwnd, self.ax_hwnd, bounds, false);
             } else {
-                hide_rdp_hwnd(self.ax_hwnd);
+                hide_rdp_hwnd(self.parent_hwnd, self.ax_hwnd);
             }
 
             let state = self.connection_state();
@@ -305,7 +305,7 @@ impl RdpNativeHost {
                 position_and_show_rdp_hwnd(self.parent_hwnd, self.ax_hwnd, bounds, true);
                 self.focus();
             } else {
-                hide_rdp_hwnd(self.ax_hwnd);
+                hide_rdp_hwnd(self.parent_hwnd, self.ax_hwnd);
             }
         }
         Ok(())
@@ -324,7 +324,7 @@ impl RdpNativeHost {
                 position_and_show_rdp_hwnd(self.parent_hwnd, self.ax_hwnd, self.last_bounds, true);
                 self.focus();
             } else {
-                hide_rdp_hwnd(self.ax_hwnd);
+                hide_rdp_hwnd(self.parent_hwnd, self.ax_hwnd);
             }
         }
     }

@@ -2,6 +2,7 @@ use std::ffi::c_void;
 
 use windows::Win32::Foundation::{HWND, LPARAM, RECT};
 use windows::Win32::Graphics::Gdi::{RDW_ALLCHILDREN, RDW_INVALIDATE, RDW_UPDATENOW, RedrawWindow};
+use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumChildWindows, GW_CHILD, GWL_STYLE, GetClientRect, GetParent, GetWindow, GetWindowLongPtrW,
     HWND_TOP, IsWindow, SET_WINDOW_POS_FLAGS, SW_HIDE, SW_SHOW, SWP_FRAMECHANGED, SWP_NOACTIVATE,
@@ -127,11 +128,14 @@ pub(crate) unsafe fn position_and_show_rdp_hwnd(
     }
 }
 
-/// Masque proprement `ax_hwnd` lorsque l'onglet RDP est en pause visuelle ou caché.
-pub(crate) unsafe fn hide_rdp_hwnd(ax_hwnd: HWND) {
+/// Masque proprement `ax_hwnd` et rend le focus clavier à la fenêtre parente / WebView2.
+pub(crate) unsafe fn hide_rdp_hwnd(parent_hwnd: HWND, ax_hwnd: HWND) {
     unsafe {
         if is_valid_hwnd(ax_hwnd) {
             let _ = ShowWindow(ax_hwnd, SW_HIDE);
+        }
+        if is_valid_hwnd(parent_hwnd) {
+            let _ = SetFocus(Some(parent_hwnd));
         }
     }
 }

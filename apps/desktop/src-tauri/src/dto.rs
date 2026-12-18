@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use chrono::{DateTime, Utc};
 use malvision_core::{
     Connection, ConnectionId, Credential, CredentialId, Folder, Snippet, Tag, VaultId, VaultKind,
@@ -37,6 +39,7 @@ pub struct BootstrapStateDto {
 pub struct MergedFolderDto {
     pub folder: Folder,
     pub source_vault_id: VaultId,
+    pub vault_name: String,
     pub source_vault_kind: VaultKind,
     pub is_personal_in_shared: bool,
     pub is_orphaned_parent: bool,
@@ -50,6 +53,7 @@ pub struct MergedFolderDto {
 pub struct MergedConnectionDto {
     pub connection: Connection,
     pub source_vault_id: VaultId,
+    pub vault_name: String,
     pub source_vault_kind: VaultKind,
     pub is_personal_in_shared: bool,
     pub is_orphaned_parent: bool,
@@ -169,20 +173,29 @@ pub fn build_bootstrap_state(
 pub fn build_workspace_snapshot(manager: &VaultManager) -> Result<WorkspaceSnapshotDto, String> {
     let ws = manager.merged_workspace().map_err(|e| e.to_string())?;
     let vaults = build_vault_summaries(manager);
+    let vault_names: HashMap<VaultId, String> =
+        vaults.iter().map(|v| (v.id, v.name.clone())).collect();
 
     let folders = ws
         .folders
         .into_iter()
-        .map(|f| MergedFolderDto {
-            folder: f.folder,
-            source_vault_id: f.source_vault_id,
-            source_vault_kind: f.source_vault_kind,
-            is_personal_in_shared: f.is_personal_in_shared,
-            is_orphaned_parent: f.is_orphaned_parent,
-            is_favorite: f.is_favorite,
-            is_pinned: f.is_pinned,
-            personal_notes_markdown: f.personal_notes_markdown,
-            custom_color: f.custom_color,
+        .map(|f| {
+            let vault_name = vault_names
+                .get(&f.source_vault_id)
+                .cloned()
+                .unwrap_or_else(|| "Coffre".to_string());
+            MergedFolderDto {
+                folder: f.folder,
+                source_vault_id: f.source_vault_id,
+                vault_name,
+                source_vault_kind: f.source_vault_kind,
+                is_personal_in_shared: f.is_personal_in_shared,
+                is_orphaned_parent: f.is_orphaned_parent,
+                is_favorite: f.is_favorite,
+                is_pinned: f.is_pinned,
+                personal_notes_markdown: f.personal_notes_markdown,
+                custom_color: f.custom_color,
+            }
         })
         .collect();
 
@@ -190,6 +203,10 @@ pub fn build_workspace_snapshot(manager: &VaultManager) -> Result<WorkspaceSnaps
         .connections
         .into_iter()
         .map(|c| {
+            let vault_name = vault_names
+                .get(&c.source_vault_id)
+                .cloned()
+                .unwrap_or_else(|| "Coffre".to_string());
             let has_inline_secret = manager
                 .store(c.source_vault_id)
                 .and_then(|s| s.has_inline_secret(c.connection.id))
@@ -197,6 +214,7 @@ pub fn build_workspace_snapshot(manager: &VaultManager) -> Result<WorkspaceSnaps
             MergedConnectionDto {
                 connection: c.connection,
                 source_vault_id: c.source_vault_id,
+                vault_name,
                 source_vault_kind: c.source_vault_kind,
                 is_personal_in_shared: c.is_personal_in_shared,
                 is_orphaned_parent: c.is_orphaned_parent,

@@ -5,6 +5,7 @@ export interface SegmentOption<T extends string> {
   label: string;
   icon?: ReactNode;
   count?: number;
+  title?: string;
 }
 
 export function SegmentedControl<T extends string>({
@@ -84,6 +85,7 @@ export function SegmentedControl<T extends string>({
               else btnRefs.current.delete(opt.value);
             }}
             type="button"
+            title={opt.title}
             onClick={() => onChange(opt.value)}
             className={`relative z-10 inline-flex items-center justify-center gap-1.5 rounded-full font-medium cursor-pointer whitespace-nowrap transition-colors duration-150 ${
               fullWidth ? "flex-1" : ""

@@ -93,6 +93,7 @@ interface SshDisconnectOverlayProps {
   passphraseInput: string;
   onPassphraseChange: (val: string) => void;
   onReconnect: () => void;
+  onCloseSession?: () => void;
 }
 
 export function SshDisconnectOverlay({
@@ -102,6 +103,7 @@ export function SshDisconnectOverlay({
   passphraseInput,
   onPassphraseChange,
   onReconnect,
+  onCloseSession,
 }: SshDisconnectOverlayProps) {
   return (
     <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/55 backdrop-blur-[1px] p-4">
@@ -134,6 +136,16 @@ export function SshDisconnectOverlay({
           </div>
         )}
         <div className="flex justify-end gap-2 pt-1">
+          {onCloseSession && (
+            <Button
+              size="sm"
+              variant="secondary"
+              icon={<X className="w-3.5 h-3.5" />}
+              onClick={onCloseSession}
+            >
+              Fermer
+            </Button>
+          )}
           <Button
             size="sm"
             variant="primary"

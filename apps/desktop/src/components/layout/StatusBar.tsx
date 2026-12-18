@@ -61,12 +61,12 @@ export function StatusBar({
           <button
             type="button"
             onClick={onRefreshSync}
-            title="Synchroniser les coffres partagés maintenant"
+            title={`Dernière synchronisation des coffres à ${lastSyncAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })} — cliquer pour actualiser`}
             className="motion-fast relative z-10 inline-flex items-center gap-1 hover:text-[var(--text-primary)] cursor-pointer"
           >
             <RefreshCw className="w-3 h-3 text-emerald-400" />
             <span>
-              Sync SMB {lastSyncAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+              Synchro {lastSyncAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
             </span>
           </button>
         )}

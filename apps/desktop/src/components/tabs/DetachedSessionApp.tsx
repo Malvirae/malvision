@@ -152,17 +152,16 @@ export function DetachedSessionApp({ sessionId }: DetachedSessionAppProps) {
           session={session}
           connection={connection}
           vault={vault}
+          vaults={workspace?.vaults ?? []}
           snippets={workspace?.snippets ?? []}
           personalVaultId={workspace?.vaults.find((v) => v.is_personal)?.id}
           clipboardClearSecs={settings.clipboard_clear_secs}
           isObscured={false}
           isDetached
           onNotify={pushToast}
-          onCreateSshSnippet={async (name, command) => {
-            const pv = workspace?.vaults.find((v) => v.is_personal)?.id;
-            if (!pv) return;
+          onCreateSshSnippet={async (vaultId, name, command) => {
             const ws = await api.createSnippet({
-              vault_id: pv,
+              vault_id: vaultId,
               name,
               description: "",
               command,

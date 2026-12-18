@@ -83,7 +83,7 @@ interface MainWorkspaceAreaProps {
   onContextMenuConnection: (item: MergedConnection, x: number, y: number) => void;
   onSavePersonalNotes: (item: MergedConnection, notes: string) => Promise<void>;
   onSaveSharedNotes: (item: MergedConnection, notes: string) => Promise<void>;
-  onCreateSshSnippet: (name: string, command: string) => Promise<void>;
+  onCreateSshSnippet: (vaultId: string, name: string, command: string) => Promise<void>;
   onOpenSettings: () => void;
   onNotify: (title: string, tone: "info" | "success" | "error", detail?: string) => void;
   onEditConnection: (item: MergedConnection) => void;
@@ -271,6 +271,7 @@ export function MainWorkspaceArea({
               ) ?? null
             }
             vault={workspace.vaults.find((v) => v.id === activeSession.vault_id)}
+            vaults={workspace.vaults}
             snippets={workspace.snippets}
             personalVaultId={personalVaultId}
             clipboardClearSecs={clipboardClearSecs}

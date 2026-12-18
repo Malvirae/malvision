@@ -8,6 +8,7 @@ use malvision_protocols::external::{
 };
 use malvision_protocols::rdp::{
     RdpHostBounds, RdpNativeHost, RdpSessionConfig, build_rdp_file_content,
+    classify_disconnect_reason, is_normal_disconnect_code,
 };
 use tokio::sync::mpsc;
 
@@ -375,4 +376,34 @@ fn mstsc_native_rdp_file_generation_never_leaks_password() {
     assert!(content.contains("redirectprinters:i:1"));
     assert!(content.contains("gatewayhostname:s:rdgw.corp.local"));
     assert!(content.contains("username:s:CORP\\admin"));
+}
+
+#[test]
+fn rdp_disconnect_codes_1_2_3_return_clean_french_messages_never_internal_error() {
+    for code in [1, 2, 3] {
+        assert!(is_normal_disconnect_code(code));
+        let info = classify_disconnect_reason(code).expect("mapped");
+        assert!(!info.is_error);
+        assert!(!info.message.to_lowercase().contains("erreur interne"));
+    }
+    assert_eq!(
+        classify_disconnect_reason(2).expect("2").message,
+        "Vous avez fermé la session sur le poste distant."
+    );
+    assert_eq!(
+        classify_disconnect_reason(3).expect("3").message,
+        "La session a été fermée par le serveur distant."
+    );
+    for (code, expected_err) in [
+        (5, false),
+        (260, true),
+        (264, true),
+        (516, true),
+        (2055, true),
+        (2825, true),
+    ] {
+        let info = classify_disconnect_reason(code).expect("mapped");
+        assert_eq!(info.is_error, expected_err);
+        assert!(!info.message.to_lowercase().contains("erreur interne"));
+    }
 }

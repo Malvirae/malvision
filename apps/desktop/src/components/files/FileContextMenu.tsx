@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import {
   Copy,
   Download,
@@ -9,6 +10,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
+import { useViewportMenuPosition } from "../../hooks/useViewportMenuPosition";
 import type { FileEntry } from "../../types/models";
 
 interface FileContextMenuProps {
@@ -41,36 +43,35 @@ export function FileContextMenu({
   onNewFolder,
 }: FileContextMenuProps) {
   const ref = useRef<HTMLDivElement>(null);
+  const pos = useViewportMenuPosition(true, x, y, ref);
 
   useEffect(() => {
-    const handlePointer = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
-        onClose();
-      }
-    };
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
-    window.addEventListener("mousedown", handlePointer);
     window.addEventListener("keydown", handleKey);
-    return () => {
-      window.removeEventListener("mousedown", handlePointer);
-      window.removeEventListener("keydown", handleKey);
-    };
+    return () => window.removeEventListener("keydown", handleKey);
   }, [onClose]);
 
   const single = selectedEntries.length === 1 ? selectedEntries[0] : null;
   const singleFile = single && !single.is_dir ? single : null;
   const hasSelection = selectedEntries.length > 0;
-  const left = Math.min(x, window.innerWidth - 235);
-  const top = Math.min(y, window.innerHeight - 280);
 
-  return (
-    <div
-      ref={ref}
-      style={{ left, top, boxShadow: "var(--shadow-popover)" }}
-      className="fixed z-50 w-56 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-strong)] py-1 text-xs text-[var(--text-primary)] select-none"
-    >
+  return createPortal(
+    <>
+      <div
+        className="fixed inset-0 z-[9998]"
+        onMouseDown={onClose}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          onClose();
+        }}
+      />
+      <div
+        ref={ref}
+        style={{ position: "fixed", left: pos.left, top: pos.top }}
+        className="lg-menu glass-modal-in z-[9999] w-56 rounded-2xl py-1.5 text-xs text-[var(--text-primary)] select-none"
+      >
       {hasSelection && (
         <MenuItem
           icon={
@@ -162,7 +163,9 @@ export function FileContextMenu({
           />
         </>
       )}
-    </div>
+      </div>
+    </>,
+    document.body,
   );
 }
 

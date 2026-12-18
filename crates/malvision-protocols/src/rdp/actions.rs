@@ -11,7 +11,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows_core::{BSTR, HRESULT, Interface};
 
 use crate::error::{ProtocolError, ProtocolResult};
-use crate::rdp::config::fallback_disconnect_reason;
+use crate::rdp::config::{classify_disconnect_reason, fallback_disconnect_reason};
 use crate::rdp::host::RdpNativeHost;
 use crate::rdp::vtable::{
     IID_IMS_RDP_CLIENT_NON_SCRIPTABLE_3, IID_IMS_RDP_CLIENT_NON_SCRIPTABLE_5, put_bool, put_bstr,
@@ -237,6 +237,9 @@ impl RdpNativeHost {
 
     #[must_use]
     pub fn describe_disconnect(&self, disconnect_reason: i32) -> String {
+        if let Some(info) = classify_disconnect_reason(disconnect_reason) {
+            return info.message;
+        }
         unsafe {
             type GetExtFn = unsafe extern "system" fn(*mut c_void, *mut u32) -> HRESULT;
             let get_ext: GetExtFn = std::mem::transmute(vtable_entry(&self.rdp_client, 328));

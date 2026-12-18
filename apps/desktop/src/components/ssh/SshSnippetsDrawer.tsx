@@ -1,27 +1,37 @@
 import { useMemo, useState } from "react";
-import { ClipboardPaste, Code2, Play, Plus, Search, X } from "lucide-react";
-import type { Snippet } from "../../types/models";
+import { ClipboardPaste, Code2, Play, Plus, Search, User, Users, X } from "lucide-react";
+import type { Snippet, VaultSummary } from "../../types/models";
+import { PillBadge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 
 interface SshSnippetsDrawerProps {
   snippets: Snippet[];
+  vaults: VaultSummary[];
   personalVaultId?: string;
   onRunCommand: (command: string) => void;
   onPasteCommand: (command: string) => void;
-  onCreateSnippet?: (name: string, command: string) => Promise<void>;
+  onCreateSnippet?: (vaultId: string, name: string, command: string) => Promise<void>;
   onClose: () => void;
 }
 
 export function SshSnippetsDrawer({
   snippets,
+  vaults,
   personalVaultId,
   onRunCommand,
   onPasteCommand,
   onCreateSnippet,
   onClose,
 }: SshSnippetsDrawerProps) {
+  const writableVaults = useMemo(
+    () => vaults.filter((v) => v.status === "unlocked" && !v.is_read_only),
+    [vaults],
+  );
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
+  const [targetVaultId, setTargetVaultId] = useState(
+    personalVaultId ?? writableVaults[0]?.id ?? "",
+  );
   const [newName, setNewName] = useState("");
   const [newCmd, setNewCmd] = useState("");
   const [saving, setSaving] = useState(false);
@@ -41,10 +51,11 @@ export function SshSnippetsDrawer({
   }, [query, snippets]);
 
   const handleCreate = async () => {
-    if (!onCreateSnippet || !newName.trim() || !newCmd.trim()) return;
+    const chosenVault = targetVaultId || personalVaultId || writableVaults[0]?.id;
+    if (!onCreateSnippet || !chosenVault || !newName.trim() || !newCmd.trim()) return;
     setSaving(true);
     try {
-      await onCreateSnippet(newName.trim(), newCmd);
+      await onCreateSnippet(chosenVault, newName.trim(), newCmd);
       setNewName("");
       setNewCmd("");
       setAdding(false);
@@ -61,7 +72,7 @@ export function SshSnippetsDrawer({
           Snippets SSH
         </div>
         <div className="flex items-center gap-1">
-          {onCreateSnippet && personalVaultId && (
+          {onCreateSnippet && writableVaults.length > 0 && (
             <Button
               size="xs"
               variant="ghost"
@@ -82,6 +93,18 @@ export function SshSnippetsDrawer({
 
       {adding && (
         <div className="rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-2.5 flex flex-col gap-2">
+          <select
+            value={targetVaultId || personalVaultId || writableVaults[0]?.id || ""}
+            onChange={(e) => setTargetVaultId(e.target.value)}
+            title="Coffre d'enregistrement du snippet"
+            className="w-full h-7 px-2 rounded bg-[var(--bg-input)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+          >
+            {writableVaults.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.name}
+              </option>
+            ))}
+          </select>
           <input
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
@@ -127,44 +150,59 @@ export function SshSnippetsDrawer({
             Aucun snippet SSH compatible.
           </div>
         ) : (
-          compatible.map((s) => (
-            <div
-              key={s.id}
-              className="rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-2.5 flex flex-col gap-1.5"
-            >
-              <div className="text-xs font-medium text-[var(--text-primary)] truncate">
-                {s.name}
-              </div>
-              {s.description && (
-                <div className="text-[11px] text-[var(--text-muted)] line-clamp-2">
-                  {s.description}
+          compatible.map((s) => {
+            const v = vaults.find((x) => x.id === s.vault_id);
+            return (
+              <div
+                key={s.id}
+                className="rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-2.5 flex flex-col gap-1.5"
+              >
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="text-xs font-medium text-[var(--text-primary)] truncate">
+                    {s.name}
+                  </span>
+                  <PillBadge tone={v?.kind === "shared" ? "neutral" : "indigo"}>
+                    <span className="inline-flex items-center gap-1 max-w-20" title={v?.name}>
+                      {v?.kind === "shared" ? (
+                        <Users className="w-2.5 h-2.5 shrink-0 opacity-80" />
+                      ) : (
+                        <User className="w-2.5 h-2.5 shrink-0 opacity-80" />
+                      )}
+                      <span className="truncate">{v?.name ?? "Coffre"}</span>
+                    </span>
+                  </PillBadge>
                 </div>
-              )}
-              <pre className="font-mono-code text-[11px] text-[var(--text-secondary)] bg-[var(--bg-input)] rounded px-2 py-1 overflow-x-auto whitespace-pre-wrap break-all">
-                {s.command}
-              </pre>
-              <div className="flex items-center gap-1.5 pt-0.5">
-                <Button
-                  size="xs"
-                  variant="primary"
-                  icon={<Play className="w-3 h-3 shrink-0" />}
-                  onClick={() => onRunCommand(s.command)}
-                  className="flex-1"
-                >
-                  Exécuter
-                </Button>
-                <Button
-                  size="xs"
-                  variant="secondary"
-                  icon={<ClipboardPaste className="w-3 h-3 shrink-0" />}
-                  onClick={() => onPasteCommand(s.command)}
-                  className="flex-1"
-                >
-                  Coller
-                </Button>
+                {s.description && (
+                  <div className="text-[11px] text-[var(--text-muted)] line-clamp-2">
+                    {s.description}
+                  </div>
+                )}
+                <pre className="font-mono-code text-[11px] text-[var(--text-secondary)] bg-[var(--bg-input)] rounded px-2 py-1 overflow-x-auto whitespace-pre-wrap break-all">
+                  {s.command}
+                </pre>
+                <div className="flex items-center gap-1.5 pt-0.5">
+                  <Button
+                    size="xs"
+                    variant="primary"
+                    icon={<Play className="w-3 h-3 shrink-0" />}
+                    onClick={() => onRunCommand(s.command)}
+                    className="flex-1"
+                  >
+                    Exécuter
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="secondary"
+                    icon={<ClipboardPaste className="w-3 h-3 shrink-0" />}
+                    onClick={() => onPasteCommand(s.command)}
+                    className="flex-1"
+                  >
+                    Coller
+                  </Button>
+                </div>
               </div>
-            </div>
-          ))
+            );
+          })
         )}
       </div>
     </aside>

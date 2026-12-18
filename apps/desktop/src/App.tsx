@@ -175,6 +175,7 @@ export function App() {
                 onFilterChange={handleFilterChange}
                 folders={workspace.folders}
                 connections={workspace.connections}
+                vaults={workspace.vaults}
                 expandedIds={expandedIds}
                 probeStatuses={net.statuses}
                 isScanningProbes={net.isScanning}
@@ -271,18 +272,7 @@ export function App() {
               }
               onSavePersonalNotes={actions.handleSavePersonalNotes}
               onSaveSharedNotes={actions.handleSaveSharedNotes}
-              onCreateSshSnippet={async (name, command) => {
-                const ws = await api.createSnippet({
-                  vault_id: bootstrap.personal_vault_id,
-                  name,
-                  description: "",
-                  command,
-                  protocol_filter: "ssh",
-                  tags: [],
-                });
-                applyWorkspace(ws);
-                pushToast("Snippet SSH créé", "success", name);
-              }}
+              onCreateSshSnippet={actions.handleCreateSshSnippet}
               onNotify={pushToast}
               onOpenSettings={() => overlays.setSettingsOpen(true)}
               onEditConnection={overlays.openEditConnection}

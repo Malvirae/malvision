@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   ArrowLeftRight,
   ChevronRight,
@@ -10,6 +11,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import { useViewportMenuPosition } from "../../hooks/useViewportMenuPosition";
 import type { LayoutMode } from "../../hooks/useWorkspaceTabs";
 import { HOME_TAB_ID } from "../../hooks/useWorkspaceTabs";
 import { getProtocolMeta } from "../../lib/protocols";
@@ -55,34 +57,42 @@ export function TabContextMenu({
 }: TabContextMenuProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [subMenu, setSubMenu] = useState<"split-horizontal" | "split-vertical" | null>(null);
+  const pos = useViewportMenuPosition(Boolean(menu), menu?.x ?? 0, menu?.y ?? 0, ref);
 
   useEffect(() => {
     setSubMenu(null);
     if (!menu) return;
-    const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
     };
-    window.addEventListener("mousedown", onDown);
-    return () => window.removeEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, [menu, onClose]);
 
   if (!menu) return null;
 
   const isHome = menu.tabId === HOME_TAB_ID;
-  const left = Math.min(menu.x, window.innerWidth - 240);
-  const top = Math.min(menu.y, window.innerHeight - 280);
   const otherPane: 0 | 1 = menu.paneIndex === 0 ? 1 : 0;
   const otherOpenSessions = openSessions.filter(
     (s) => s.window_label === "main" && s.session_id !== menu.tabId,
   );
-  const subLeft = left + 228 > window.innerWidth - 16 ? -228 : 228;
+  const subLeft = pos.left + 228 > window.innerWidth - 16 ? -228 : 228;
 
-  return (
-    <div
-      ref={ref}
-      className="lg-menu glass-modal-in fixed z-[85] w-56 rounded-2xl py-1.5 text-xs"
-      style={{ left, top }}
-    >
+  return createPortal(
+    <>
+      <div
+        className="fixed inset-0 z-[9998]"
+        onMouseDown={onClose}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          onClose();
+        }}
+      />
+      <div
+        ref={ref}
+        className="lg-menu glass-modal-in z-[9999] w-56 rounded-2xl py-1.5 text-xs"
+        style={{ position: "fixed", left: pos.left, top: pos.top }}
+      >
       {!isHome && (
         <>
           <Row
@@ -132,8 +142,8 @@ export function TabContextMenu({
 
           {subMenu === mode && (
             <div
-              className="lg-menu glass-modal-in absolute top-0 w-56 rounded-2xl py-1.5 text-xs"
-              style={{ left: subLeft }}
+              className="lg-menu glass-modal-in w-56 rounded-2xl py-1.5 text-xs"
+              style={{ position: "absolute", top: 0, left: subLeft }}
             >
               {otherOpenSessions.map((s) => {
                 const meta = getProtocolMeta(s.protocol);
@@ -203,7 +213,9 @@ export function TabContextMenu({
           />
         </>
       )}
-    </div>
+      </div>
+    </>,
+    document.body,
   );
 }
 

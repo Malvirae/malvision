@@ -11,6 +11,8 @@ import {
   Power,
   Star,
   Trash2,
+  User,
+  Users,
   X,
 } from "lucide-react";
 import { formatHostPort, getProtocolMeta } from "../../lib/protocols";
@@ -205,7 +207,14 @@ export function ConnectionInspector({
 
         <div className="flex flex-wrap gap-1.5">
           <PillBadge tone={item.source_vault_kind === "shared" ? "neutral" : "indigo"}>
-            {vault?.name ?? (item.source_vault_kind === "shared" ? "Partagé" : "Perso")}
+            <span className="inline-flex items-center gap-1">
+              {item.source_vault_kind === "shared" ? (
+                <Users className="w-2.5 h-2.5 shrink-0 opacity-80" />
+              ) : (
+                <User className="w-2.5 h-2.5 shrink-0 opacity-80" />
+              )}
+              <span>{item.vault_name || vault?.name || "Coffre"}</span>
+            </span>
           </PillBadge>
           {item.is_personal_in_shared && (
             <PillBadge tone="indigo">

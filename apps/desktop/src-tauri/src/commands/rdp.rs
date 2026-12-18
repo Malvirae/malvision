@@ -33,8 +33,7 @@ impl Drop for RdpConnectingGuard {
 fn default_hook_from_str(s: &str) -> KeyboardHookMode {
     match s {
         "local" => KeyboardHookMode::OnLocal,
-        "remote" => KeyboardHookMode::OnRemote,
-        _ => KeyboardHookMode::InFullScreenOnly,
+        _ => KeyboardHookMode::OnRemote,
     }
 }
 
@@ -68,12 +67,12 @@ pub(crate) fn build_rdp_config(
     let default_hook = state
         .lock_settings()
         .map(|s| default_hook_from_str(&s.rdp_default_keyboard_hook))
-        .unwrap_or(KeyboardHookMode::InFullScreenOnly);
+        .unwrap_or(KeyboardHookMode::OnRemote);
 
-    let keyboard_hook_mode = if rdp_cfg.keyboard_hook_mode == KeyboardHookMode::OnRemote {
-        default_hook
+    let keyboard_hook_mode = if rdp_cfg.keyboard_hook_mode == KeyboardHookMode::OnLocal {
+        KeyboardHookMode::OnLocal
     } else {
-        rdp_cfg.keyboard_hook_mode
+        default_hook
     };
 
     Ok(RdpSessionConfig {

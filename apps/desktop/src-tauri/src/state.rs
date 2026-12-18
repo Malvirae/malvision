@@ -94,7 +94,7 @@ const fn default_confirm_exit_active_sessions() -> bool {
 }
 
 fn default_rdp_keyboard_hook() -> String {
-    "fullscreen_only".to_string()
+    "remote".to_string()
 }
 
 const fn default_enable_status_probes() -> bool {
@@ -140,10 +140,7 @@ impl UiSettings {
         self.idle_lock_minutes = self.idle_lock_minutes.min(240);
         self.status_probe_interval_secs = self.status_probe_interval_secs.clamp(15, 600);
         self.status_probe_timeout_ms = self.status_probe_timeout_ms.clamp(500, 10_000);
-        if !matches!(
-            self.rdp_default_keyboard_hook.as_str(),
-            "local" | "remote" | "fullscreen_only"
-        ) {
+        if self.rdp_default_keyboard_hook != "local" {
             self.rdp_default_keyboard_hook = default_rdp_keyboard_hook();
         }
         self
@@ -348,12 +345,16 @@ mod tests {
 
     #[test]
     fn legacy_json_migrates_system_theme_and_ignores_density() {
-        let legacy = r#"{"theme_mode":"system","density":"comfortable","sidebar_width":320}"#;
-        let parsed: UiSettings = serde_json::from_str(legacy).expect("legacy parse");
+        let legacy = r#"{"theme_mode":"system","density":"comfortable","sidebar_width":320,"rdp_default_keyboard_hook":"fullscreen_only"}"#;
+        let parsed = serde_json::from_str::<UiSettings>(legacy)
+            .expect("legacy parse")
+            .clamped();
         assert_eq!(parsed.theme_mode, UiThemeMode::Dark);
         assert_eq!(parsed.dashboard_layout, DashboardLayout::List);
         assert_eq!(parsed.sidebar_width, 320);
         assert!(parsed.lock_on_windows_lock);
         assert_eq!(parsed.idle_lock_minutes, 15);
+        assert_eq!(parsed.rdp_default_keyboard_hook, "remote");
+        assert_eq!(UiSettings::default().rdp_default_keyboard_hook, "remote");
     }
 }

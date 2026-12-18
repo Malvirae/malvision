@@ -21,7 +21,13 @@ import {
   type QuickScopeFilter,
   type TreeFilter,
 } from "../../lib/tree";
-import type { HostProbeResult, MergedConnection, MergedFolder, Protocol } from "../../types/models";
+import type {
+  HostProbeResult,
+  MergedConnection,
+  MergedFolder,
+  Protocol,
+  VaultSummary,
+} from "../../types/models";
 import { ProtocolBadge } from "../ui/Badge";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { StatusDot } from "../ui/StatusDot";
@@ -37,6 +43,7 @@ interface SidebarProps {
   onFilterChange: (next: TreeFilter) => void;
   folders: MergedFolder[];
   connections: MergedConnection[];
+  vaults: VaultSummary[];
   expandedIds: Set<string>;
   probeStatuses: Map<string, HostProbeResult>;
   isScanningProbes: boolean;
@@ -76,6 +83,7 @@ export function Sidebar({
   onFilterChange,
   folders,
   connections,
+  vaults,
   expandedIds,
   probeStatuses,
   isScanningProbes,
@@ -99,6 +107,22 @@ export function Sidebar({
   onOpenSettings,
 }: SidebarProps) {
   const resizing = useRef(false);
+  const sharedVaults = vaults.filter((v) => v.kind === "shared");
+  const sharedLabel =
+    sharedVaults.length === 1
+      ? sharedVaults[0].name.length > 11
+        ? `${sharedVaults[0].name.slice(0, 10)}…`
+        : sharedVaults[0].name
+      : "Partagés";
+  const scopeOptions = SCOPES.map((opt) =>
+    opt.value === "shared"
+      ? {
+          ...opt,
+          label: sharedLabel,
+          title: sharedVaults.length === 1 ? sharedVaults[0].name : "Coffres partagés",
+        }
+      : opt,
+  );
   const { roots, rootConnections } = buildWorkspaceTree(folders, connections, filter);
   const pinnedFolders = folders.filter(
     (f) => f.is_pinned && folderMatchesFilter(f, filter, roots),
@@ -181,7 +205,7 @@ export function Sidebar({
         <SegmentedControl<QuickScopeFilter>
           value={filter.scope}
           onChange={(scope) => onFilterChange({ ...filter, scope })}
-          options={SCOPES}
+          options={scopeOptions}
           size="xs"
           fullWidth
         />

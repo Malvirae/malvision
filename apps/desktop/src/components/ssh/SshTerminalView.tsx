@@ -43,10 +43,11 @@ export interface SshTerminalHandle {
 interface SshTerminalViewProps {
   sessionId: string;
   onTunnelsChange: (tunnels: TunnelStatusInfo[]) => void;
+  onCloseSession?: () => void;
 }
 
 export const SshTerminalView = forwardRef<SshTerminalHandle, SshTerminalViewProps>(
-  function SshTerminalView({ sessionId, onTunnelsChange }, ref) {
+  function SshTerminalView({ sessionId, onTunnelsChange, onCloseSession }, ref) {
     const containerRef = useRef<HTMLDivElement>(null);
     const termRef = useRef<Terminal | null>(null);
     const fitRef = useRef<FitAddon | null>(null);
@@ -377,6 +378,7 @@ export const SshTerminalView = forwardRef<SshTerminalHandle, SshTerminalViewProp
               setPassphraseInput("");
               void connectSession(pp);
             }}
+            onCloseSession={onCloseSession}
           />
         )}
       </div>

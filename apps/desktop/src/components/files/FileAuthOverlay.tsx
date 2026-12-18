@@ -1,4 +1,4 @@
-import { KeyRound, Lock, RefreshCw } from "lucide-react";
+import { KeyRound, Lock, RefreshCw, X } from "lucide-react";
 import type { SessionStatus } from "../../types/models";
 import { Button } from "../ui/Button";
 
@@ -10,6 +10,7 @@ interface FileAuthOverlayProps {
   secretInput: string;
   onSecretChange: (val: string) => void;
   onReconnect: () => void;
+  onCloseSession?: () => void;
 }
 
 export function FileAuthOverlay({
@@ -20,6 +21,7 @@ export function FileAuthOverlay({
   secretInput,
   onSecretChange,
   onReconnect,
+  onCloseSession,
 }: FileAuthOverlayProps) {
   return (
     <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/55 backdrop-blur-[1px] p-4">
@@ -60,7 +62,17 @@ export function FileAuthOverlay({
           </div>
         )}
         {status !== "connecting" && (
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-2">
+            {onCloseSession && (
+              <Button
+                size="sm"
+                variant="secondary"
+                icon={<X className="w-3.5 h-3.5" />}
+                onClick={onCloseSession}
+              >
+                Fermer
+              </Button>
+            )}
             <Button
               size="sm"
               variant="primary"

@@ -247,6 +247,9 @@ pub fn run() {
             commands::app_info::app_open_data_dir,
             commands::app_info::app_check_updates,
             commands::app_info::app_export_diagnostics,
+            commands::data_transfer::export_vault_backup,
+            commands::data_transfer::export_connections_json,
+            commands::data_transfer::import_connections_json,
         ]);
 
     #[allow(clippy::expect_used)]

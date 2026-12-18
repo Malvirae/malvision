@@ -234,10 +234,13 @@ export function AppModals({
       <SettingsModal
         open={settingsOpen}
         settings={settings}
+        vaults={workspace.vaults}
+        personalVaultId={bootstrap.personal_vault_id}
         dataDir={bootstrap.data_dir}
         isPortable={bootstrap.is_portable}
         onClose={onCloseSettings}
         onSave={onSaveSettings}
+        onDataMutated={reloadAll}
         onToast={pushToast}
       />
 

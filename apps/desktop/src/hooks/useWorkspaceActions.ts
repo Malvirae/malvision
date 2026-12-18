@@ -269,6 +269,22 @@ export function useWorkspaceActions({
     }
   }, [applyWorkspace, pushToast]);
 
+  const handleCreateSshSnippet = useCallback(
+    async (vaultId: string, name: string, command: string) => {
+      const ws = await api.createSnippet({
+        vault_id: vaultId,
+        name,
+        description: "",
+        command,
+        protocol_filter: "ssh",
+        tags: [],
+      });
+      applyWorkspace(ws);
+      pushToast("Snippet SSH créé", "success", name);
+    },
+    [applyWorkspace, pushToast],
+  );
+
   return {
     handleLaunchConnection,
     handleToggleOverrideFlag,
@@ -285,5 +301,6 @@ export function useWorkspaceActions({
     handleDuplicateConnectionToVault,
     handleDuplicateConnection,
     handleRefreshSync,
+    handleCreateSshSnippet,
   };
 }

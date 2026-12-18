@@ -21,6 +21,7 @@ interface SessionViewportProps {
   session: SessionTab;
   connection: MergedConnection | null;
   vault?: VaultSummary;
+  vaults: VaultSummary[];
   snippets: Snippet[];
   personalVaultId?: string;
   clipboardClearSecs: number;
@@ -35,7 +36,7 @@ interface SessionViewportProps {
   onClose: (sessionId: string) => void;
   onSavePersonalNotes: (item: MergedConnection, notes: string) => Promise<void>;
   onSaveSharedNotes: (item: MergedConnection, notes: string) => Promise<void>;
-  onCreateSshSnippet?: (name: string, command: string) => Promise<void>;
+  onCreateSshSnippet?: (vaultId: string, name: string, command: string) => Promise<void>;
   onOpenSettings?: () => void;
   onNotify?: (title: string, tone: "info" | "success" | "error", detail?: string) => void;
 }
@@ -44,6 +45,7 @@ export function SessionViewport({
   session,
   connection,
   vault,
+  vaults,
   snippets,
   personalVaultId,
   clipboardClearSecs,
@@ -167,12 +169,14 @@ export function SessionViewport({
             ref={sshRef}
             sessionId={session.session_id}
             onTunnelsChange={setTunnels}
+            onCloseSession={() => onClose(session.session_id)}
           />
         ) : isFiles ? (
           <FileExplorerView
             ref={filesRef}
             sessionId={session.session_id}
             isObscured={isObscured}
+            onCloseSession={() => onClose(session.session_id)}
             onNotify={onNotify}
           />
         ) : isRdp ? (
@@ -183,6 +187,7 @@ export function SessionViewport({
               windowLabel={windowLabel}
               defaultMultiMonitor={Boolean(rdpConfig?.multi_monitor)}
               isObscured={isObscured}
+              onCloseSession={() => onClose(session.session_id)}
               onNotify={onNotify}
             />
           </div>
@@ -212,6 +217,7 @@ export function SessionViewport({
         {drawer === "snippets" && isSsh && (
           <SshSnippetsDrawer
             snippets={snippets}
+            vaults={vaults}
             personalVaultId={personalVaultId}
             onRunCommand={(cmd) => {
               const trimmed = cmd.replace(/\r?\n$/, "");

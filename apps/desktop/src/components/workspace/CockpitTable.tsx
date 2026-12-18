@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, Copy, KeyRound, Lock, Play, Power, Star } from "lucide-react";
+import { Check, Copy, KeyRound, Lock, Play, Power, Star, User, Users } from "lucide-react";
 import { useSpotlight } from "../../hooks/useSpotlight";
 import { formatHostPort } from "../../lib/protocols";
 import type { HostProbeResult, MergedConnection, VaultSummary } from "../../types/models";
@@ -154,7 +154,17 @@ export function CockpitTable({
 
             <div className="relative z-10 col-span-1 min-w-0 pr-1.5">
               <PillBadge tone={item.source_vault_kind === "shared" ? "neutral" : "indigo"}>
-                <span className="truncate max-w-16">{vault?.name ?? "Coffre"}</span>
+                <span
+                  className="inline-flex items-center gap-1 max-w-16"
+                  title={item.vault_name || vault?.name || "Coffre"}
+                >
+                  {item.source_vault_kind === "shared" ? (
+                    <Users className="w-2.5 h-2.5 shrink-0 opacity-80" />
+                  ) : (
+                    <User className="w-2.5 h-2.5 shrink-0 opacity-80" />
+                  )}
+                  <span className="truncate">{item.vault_name || vault?.name || "Coffre"}</span>
+                </span>
               </PillBadge>
             </div>
 

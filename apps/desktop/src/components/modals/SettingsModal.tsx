@@ -1,23 +1,27 @@
 import { useEffect, useRef, useState } from "react";
-import { Activity, Info, Plug, Shield, Sliders, X } from "lucide-react";
+import { Activity, ArrowDownUp, Info, Plug, Shield, Sliders, X } from "lucide-react";
 import type { ToastTone } from "../../hooks/useToasts";
-import type { UiSettings } from "../../types/models";
+import type { UiSettings, VaultSummary } from "../../types/models";
 import { Button } from "../ui/Button";
 import { SettingsAboutSection } from "./SettingsAboutSection";
+import { SettingsDataSection } from "./SettingsDataSection";
 import { SettingsGeneralTab } from "./SettingsGeneralTab";
 import { SettingsNetworkSection } from "./SettingsNetworkSection";
 import { SettingsProtocolsSection } from "./SettingsProtocolsSection";
 import { SettingsSecurityTab } from "./SettingsSecurityTab";
 
-type SettingsTabId = "general" | "security" | "network" | "protocols" | "about";
+type SettingsTabId = "general" | "security" | "network" | "protocols" | "data" | "about";
 
 interface SettingsModalProps {
   open: boolean;
   settings: UiSettings;
+  vaults: VaultSummary[];
+  personalVaultId: string;
   dataDir: string;
   isPortable: boolean;
   onClose: () => void;
   onSave: (next: UiSettings) => Promise<void>;
+  onDataMutated: () => Promise<void>;
   onToast?: (title: string, tone?: ToastTone, detail?: string) => void;
 }
 
@@ -26,16 +30,20 @@ const TABS: { id: SettingsTabId; label: string; icon: React.ReactNode }[] = [
   { id: "security", label: "Sécurité", icon: <Shield className="w-3.5 h-3.5" /> },
   { id: "network", label: "Réseau", icon: <Activity className="w-3.5 h-3.5" /> },
   { id: "protocols", label: "Protocoles", icon: <Plug className="w-3.5 h-3.5" /> },
+  { id: "data", label: "Import / Export", icon: <ArrowDownUp className="w-3.5 h-3.5" /> },
   { id: "about", label: "À propos", icon: <Info className="w-3.5 h-3.5" /> },
 ];
 
 export function SettingsModal({
   open,
   settings,
+  vaults,
+  personalVaultId,
   dataDir,
   isPortable,
   onClose,
   onSave,
+  onDataMutated,
   onToast,
 }: SettingsModalProps) {
   const [activeTab, setActiveTab] = useState<SettingsTabId>("general");
@@ -138,6 +146,14 @@ export function SettingsModal({
               {activeTab === "network" && <SettingsNetworkSection draft={draft} onChange={setDraft} />}
               {activeTab === "protocols" && (
                 <SettingsProtocolsSection draft={draft} onChange={setDraft} />
+              )}
+              {activeTab === "data" && (
+                <SettingsDataSection
+                  vaults={vaults}
+                  personalVaultId={personalVaultId}
+                  onDataMutated={onDataMutated}
+                  onToast={onToast}
+                />
               )}
               {activeTab === "about" && (
                 <SettingsAboutSection
