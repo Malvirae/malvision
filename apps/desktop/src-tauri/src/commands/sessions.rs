@@ -278,15 +278,19 @@ pub async fn reattach_session_to_main(
     Ok(updated)
 }
 
-#[tauri::command]
-pub fn confirm_quit_app(app: AppHandle, state: State<'_, AppState>) {
+pub fn shutdown_and_exit_app(app: &AppHandle, state: &AppState) {
     state.purge_clipboard_if_owned();
     state.disconnect_all_ssh_sessions();
     state.disconnect_all_file_sessions();
     state.cancel_all_net_tasks();
-    crate::session_lock::shutdown_session_lock_watcher(&state);
-    destroy_all_rdp_sessions(&app);
-    close_all_web_sessions(&app);
+    crate::session_lock::shutdown_session_lock_watcher(state);
+    destroy_all_rdp_sessions(app);
+    close_all_web_sessions(app);
     state.quitting_confirmed.store(true, Ordering::SeqCst);
     app.exit(0);
+}
+
+#[tauri::command]
+pub fn confirm_quit_app(app: AppHandle, state: State<'_, AppState>) {
+    shutdown_and_exit_app(&app, &state);
 }

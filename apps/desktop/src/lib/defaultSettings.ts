@@ -18,4 +18,6 @@ export const DEFAULT_UI_SETTINGS: UiSettings = {
   enable_status_probes: true,
   status_probe_interval_secs: 60,
   status_probe_timeout_ms: 1800,
+  auto_check_updates: true,
+  update_feed_url: "",
 };

@@ -71,6 +71,10 @@ pub struct UiSettings {
     pub status_probe_interval_secs: u64,
     #[serde(default = "default_status_probe_timeout_ms")]
     pub status_probe_timeout_ms: u64,
+    #[serde(default = "default_auto_check_updates")]
+    pub auto_check_updates: bool,
+    #[serde(default)]
+    pub update_feed_url: String,
 }
 
 const fn default_sidebar_width() -> u16 {
@@ -109,6 +113,10 @@ const fn default_status_probe_timeout_ms() -> u64 {
     1800
 }
 
+const fn default_auto_check_updates() -> bool {
+    true
+}
+
 impl Default for UiSettings {
     fn default() -> Self {
         Self {
@@ -129,6 +137,8 @@ impl Default for UiSettings {
             enable_status_probes: default_enable_status_probes(),
             status_probe_interval_secs: default_status_probe_interval_secs(),
             status_probe_timeout_ms: default_status_probe_timeout_ms(),
+            auto_check_updates: default_auto_check_updates(),
+            update_feed_url: String::new(),
         }
     }
 }
@@ -143,6 +153,7 @@ impl UiSettings {
         if self.rdp_default_keyboard_hook != "local" {
             self.rdp_default_keyboard_hook = default_rdp_keyboard_hook();
         }
+        self.update_feed_url = self.update_feed_url.trim().to_string();
         self
     }
 }
@@ -331,6 +342,8 @@ mod tests {
                 enable_status_probes: false,
                 status_probe_interval_secs: 120,
                 status_probe_timeout_ms: 2500,
+                auto_check_updates: false,
+                update_feed_url: "  https://example.invalid/latest.json  ".to_string(),
                 ..UiSettings::default()
             };
             let bytes = serde_json::to_vec_pretty(&settings).expect("serialize");
@@ -345,6 +358,11 @@ mod tests {
             assert!(!loaded.enable_status_probes);
             assert_eq!(loaded.status_probe_interval_secs, 120);
             assert_eq!(loaded.status_probe_timeout_ms, 2500);
+            assert!(!loaded.auto_check_updates);
+            assert_eq!(
+                loaded.update_feed_url,
+                "https://example.invalid/latest.json"
+            );
         }
     }
 

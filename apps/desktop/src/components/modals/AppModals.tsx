@@ -8,6 +8,8 @@ import type {
   SessionTab,
   Snippet,
   UiSettings,
+  UpdateCheckResultDto,
+  UpdaterProgressEvent,
   VaultSummary,
   WorkspaceSnapshot,
 } from "../../types/models";
@@ -19,7 +21,19 @@ import { FolderModal } from "./FolderModal";
 import { NetworkDiagnosticsModal } from "./NetworkDiagnosticsModal";
 import { SettingsModal } from "./SettingsModal";
 import { SnippetsModal } from "./SnippetsModal";
+import { UpdateModal } from "./UpdateModal";
 import { VaultsModal } from "./VaultsModal";
+
+export interface AppModalsUpdaterProps {
+  availableUpdate: UpdateCheckResultDto | null;
+  modalOpen: boolean;
+  installing: boolean;
+  progress: UpdaterProgressEvent | null;
+  installError: string | null;
+  closeModal: () => void;
+  checkNow: (feedUrlOverride?: string) => Promise<UpdateCheckResultDto>;
+  installUpdate: () => Promise<void>;
+}
 
 interface AppModalsProps {
   bootstrap: BootstrapState;
@@ -73,6 +87,7 @@ interface AppModalsProps {
   applyWorkspace: (ws: WorkspaceSnapshot) => void;
   reloadAll: () => Promise<void>;
   pushToast: (title: string, tone?: ToastTone, detail?: string) => void;
+  updater: AppModalsUpdaterProps;
 }
 
 export function AppModals({
@@ -117,6 +132,7 @@ export function AppModals({
   applyWorkspace,
   reloadAll,
   pushToast,
+  updater,
 }: AppModalsProps) {
   return (
     <>
@@ -240,7 +256,18 @@ export function AppModals({
         onClose={onCloseSettings}
         onSave={onSaveSettings}
         onDataMutated={reloadAll}
+        onCheckUpdatesNow={(feed) => updater.checkNow(feed)}
         onToast={pushToast}
+      />
+
+      <UpdateModal
+        open={updater.modalOpen}
+        update={updater.availableUpdate}
+        installing={updater.installing}
+        progress={updater.progress}
+        error={updater.installError}
+        onClose={updater.closeModal}
+        onInstall={() => void updater.installUpdate()}
       />
 
       <NetworkDiagnosticsModal

@@ -11,7 +11,9 @@ Gestionnaire de connexions système et réseau **Zero-Trust** pour Windows 11 x6
 | `crates/malvision-vault` | Stockage SQLite multi-coffres (`.mvault`), surcouche personnelle non invasive, importateur v1 |
 | `crates/malvision-net` | Sondes TCP UP/DOWN asynchrones, Ping & Traceroute ICMP natifs Windows, DNS, WoL |
 | `crates/malvision-protocols` | Moteurs natifs SSH (`russh`), SFTP/FTPS/FTP (`russh-sftp` + `rustls`), RDP (`MsTscAx` + `mstsc`), apps externes |
-| `apps/desktop` | Shell Tauri v2 + interface React *Obsidian Glass*, onglets, Split-View, fenêtres détachables |
+| `apps/desktop` | Shell Tauri v2 + interface React *Obsidian Glass*, onglets, Split-View, fenêtres détachables, moteur OTA |
+| `apps/installer-ui` | Installeur / mise à jour (`--update`) / désinstalleur Tauri v2 *Liquid Glass* (zéro Inno Setup / NSIS) |
+| `apps/installer-bootstrap` | Bootstrapper Win32 pur Rust auto-extractible (0 DLL non-système, UAC `requireAdministrator`) |
 
 ## 8 Protocoles Supportés
 
@@ -42,9 +44,18 @@ Gestionnaire de connexions système et réseau **Zero-Trust** pour Windows 11 x6
 powershell -ExecutionPolicy Bypass -File .\scripts\build-release.ps1
 ```
 
-Artefacts générés dans `dist-release/` (et validés par smoke test automatique isolé du pack portable) :
+Artefacts générés dans `dist-release/` (audités automatiquement : imports PE, manifeste UAC, bundles embarqués et smoke test isolé du pack portable) :
+- `Malvision-2.0.0-Setup.exe` (installeur autonome Liquid Glass en 1 seul fichier, `C:\Program Files\Malvision`, désinstalleur intégré `Uninstall.exe`)
 - `Malvision-2.0.0-win-x64-standalone.zip` (`Malvision.exe` + `WebView2Loader.dll` + `LISEZMOI.txt`, mode standard `%LOCALAPPDATA%\MalvisionV2\`)
 - `Malvision-2.0.0-win-x64-portable.zip` (`Malvision.exe` + `WebView2Loader.dll` + `portable.flag` + `LISEZMOI.txt`, mode portable `<exe_dir>\data\`)
+- `latest.json` (manifeste de mise à jour OTA prêt pour GitHub Releases ou partage réseau UNC interne)
 - `SHA256SUMS.txt`
 
-> Conservez toujours `WebView2Loader.dll` dans le même dossier que `Malvision.exe`.
+## Déploiement des Mises à Jour OTA
+
+1. Déposez `Malvision-<version>-Setup.exe`, `Malvision-<version>-win-x64-portable.zip` et `latest.json` dans le même dossier d'une **GitHub Release** ou d'un **partage réseau interne** (ex. `\\serveur\partage\malvision\`).
+2. Les URLs relatives dans `latest.json` sont résolues automatiquement par rapport à l'emplacement du manifeste.
+3. Dans Malvision, renseignez l'URL HTTPS ou le chemin UNC de `latest.json` dans **Paramètres → À propos → Source des mises à jour**.
+4. Au lancement, Malvision vérifie silencieusement les mises à jour (SHA-256 obligatoire + signature Ed25519 si `MALVISION_UPDATE_PUBKEY` est défini au build), puis applique la mise à jour par-dessus en mode installé (`Setup.exe --update`) ou en mode portable (sans jamais toucher à `data\` ni `portable.flag`).
+
+> Conservez toujours `WebView2Loader.dll` dans le même dossier que `Malvision.exe` pour les éditions `.zip`.

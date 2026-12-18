@@ -3,6 +3,7 @@ import { api } from "./lib/api";
 import { DEFAULT_UI_SETTINGS } from "./lib/defaultSettings";
 import { useAppFilters } from "./hooks/useAppFilters";
 import { useAppOverlayState } from "./hooks/useAppOverlayState";
+import { useAppUpdater } from "./hooks/useAppUpdater";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useNetworkProbes } from "./hooks/useNetworkProbes";
 import { useTheme } from "./hooks/useTheme";
@@ -40,6 +41,7 @@ export function App() {
 
   const settings = bootstrap?.ui_settings ?? DEFAULT_UI_SETTINGS;
   useTheme(settings.theme_mode);
+  const updater = useAppUpdater({ ready: Boolean(bootstrap && !loading), settings, pushToast });
   const writableVaults = useMemo(
     () => workspace.vaults.filter((v) => v.status === "unlocked" && !v.is_read_only),
     [workspace.vaults],
@@ -159,6 +161,8 @@ export function App() {
         onToggleTheme={handleToggleTheme}
         onLockApp={lockApplication}
         onOpenSettings={() => overlays.setSettingsOpen(true)}
+        availableUpdateVersion={updater.availableUpdate?.latest_version ?? null}
+        onOpenUpdateModal={() => updater.setModalOpen(true)}
       />
 
       {viewState === "onboarding" ? (
@@ -232,7 +236,7 @@ export function App() {
               onChangeDashboardLayout={handleChangeDashboardLayout}
               clipboardClearSecs={settings.clipboard_clear_secs}
               personalVaultId={effectivePersonalVaultId}
-              isObscured={overlays.isAnyModalOpen}
+              isObscured={overlays.isAnyModalOpen || updater.modalOpen}
               selectedConnection={selectedConnection}
               selectedConnectionId={filters.selectedConnectionId}
               selectedFolderId={filters.selectedFolderId}
@@ -368,6 +372,7 @@ export function App() {
             applyWorkspace={applyWorkspace}
             reloadAll={reloadAll}
             pushToast={pushToast}
+            updater={updater}
           />
         </>
       )}

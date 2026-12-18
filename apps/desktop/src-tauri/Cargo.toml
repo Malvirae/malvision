@@ -33,6 +33,10 @@ tauri = { version = "2", features = ["tray-icon", "image-png", "unstable"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"
 arboard = "3"
+reqwest.workspace = true
+url.workspace = true
+futures-util.workspace = true
+zip.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows.workspace = true

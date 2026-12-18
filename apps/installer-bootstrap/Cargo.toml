@@ -1,0 +1,16 @@
+[package]
+name = "malvision-installer-bootstrap"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+flate2.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true
+windows-core.workspace = true
+
+[build-dependencies]
+flate2.workspace = true

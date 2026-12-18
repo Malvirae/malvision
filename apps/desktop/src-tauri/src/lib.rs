@@ -13,6 +13,8 @@ mod ssh_manager;
 mod state;
 mod tray;
 mod updater;
+mod updater_install;
+mod updater_verify;
 mod web_manager;
 
 use std::sync::atomic::Ordering;
@@ -250,6 +252,7 @@ pub fn run() {
             commands::app_info::app_get_info,
             commands::app_info::app_open_data_dir,
             commands::app_info::app_check_updates,
+            commands::app_info::app_download_and_install_update,
             commands::app_info::app_export_diagnostics,
             commands::data_transfer::export_vault_backup,
             commands::data_transfer::export_connections_json,

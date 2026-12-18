@@ -284,7 +284,10 @@ export const api = {
 
   appGetInfo: () => invoke<AppInfoDto>("app_get_info"),
   appOpenDataDir: () => invoke<void>("app_open_data_dir"),
-  appCheckUpdates: () => invoke<UpdateCheckResultDto>("app_check_updates"),
+  appCheckUpdates: (feedUrlOverride: string | null = null) =>
+    invoke<UpdateCheckResultDto>("app_check_updates", { feedUrlOverride }),
+  appDownloadAndInstallUpdate: (feedUrlOverride: string | null = null) =>
+    invoke<void>("app_download_and_install_update", { feedUrlOverride }),
   appExportDiagnostics: () => invoke<string>("app_export_diagnostics"),
 
   exportVaultBackup: (vaultId: string, destinationPath: string) =>

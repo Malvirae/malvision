@@ -7,6 +7,8 @@ members = [
     "crates/malvision-net",
     "crates/malvision-protocols",
     "apps/desktop/src-tauri",
+    "apps/installer-ui/src-tauri",
+    "apps/installer-bootstrap",
 ]
 
 [workspace.package]
@@ -58,6 +60,19 @@ subtle = "2"
 rand = "0.8"
 base64 = "0.22"
 hex = "0.4"
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+reqwest = { version = "0.12", default-features = false, features = [
+    "rustls-tls-webpki-roots",
+    "rustls-tls-native-roots",
+    "stream",
+    "json",
+    "http2",
+    "charset",
+    "system-proxy",
+] }
+url = "2"
+futures-util = "0.3"
 windows = { version = "0.61", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
@@ -68,6 +83,7 @@ windows = { version = "0.61", features = [
     "Win32_Security_Cryptography",
     "Win32_Storage_FileSystem",
     "Win32_System_Com",
+    "Win32_System_Diagnostics_ToolHelp",
     "Win32_System_IO",
     "Win32_System_LibraryLoader",
     "Win32_System_Memory",
@@ -79,6 +95,8 @@ windows = { version = "0.61", features = [
     "Win32_System_Threading",
     "Win32_System_Variant",
     "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
     "Win32_UI_WindowsAndMessaging",
 ] }
 windows-core = "0.61"

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Activity, ArrowDownUp, Info, Plug, Shield, Sliders, X } from "lucide-react";
 import type { ToastTone } from "../../hooks/useToasts";
-import type { UiSettings, VaultSummary } from "../../types/models";
+import type { UiSettings, UpdateCheckResultDto, VaultSummary } from "../../types/models";
 import { Button } from "../ui/Button";
 import { SettingsAboutSection } from "./SettingsAboutSection";
 import { SettingsDataSection } from "./SettingsDataSection";
@@ -22,6 +22,7 @@ interface SettingsModalProps {
   onClose: () => void;
   onSave: (next: UiSettings) => Promise<void>;
   onDataMutated: () => Promise<void>;
+  onCheckUpdatesNow?: (feedUrlOverride: string) => Promise<UpdateCheckResultDto>;
   onToast?: (title: string, tone?: ToastTone, detail?: string) => void;
 }
 
@@ -44,6 +45,7 @@ export function SettingsModal({
   onClose,
   onSave,
   onDataMutated,
+  onCheckUpdatesNow,
   onToast,
 }: SettingsModalProps) {
   const [activeTab, setActiveTab] = useState<SettingsTabId>("general");
@@ -157,8 +159,11 @@ export function SettingsModal({
               )}
               {activeTab === "about" && (
                 <SettingsAboutSection
+                  draft={draft}
+                  onChange={setDraft}
                   dataDir={dataDir}
                   isPortable={isPortable}
+                  onCheckUpdatesNow={onCheckUpdatesNow}
                   onToast={onToast}
                 />
               )}

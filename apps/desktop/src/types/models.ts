@@ -164,6 +164,8 @@ export interface UiSettings {
   enable_status_probes: boolean;
   status_probe_interval_secs: number;
   status_probe_timeout_ms: number;
+  auto_check_updates: boolean;
+  update_feed_url: string;
 }
 
 export interface VaultSummary {
@@ -207,10 +209,22 @@ export interface UpdateCheckResultDto {
   status: string;
   current_version: string;
   latest_version: string | null;
+  pub_date: string | null;
   configured: boolean;
   message: string;
   release_notes: string | null;
   download_url: string | null;
+  asset_sha256: string | null;
+  asset_size: number | null;
+  asset_signature_ed25519: string | null;
+  is_portable_asset: boolean;
+}
+
+export interface UpdaterProgressEvent {
+  downloaded_bytes: number;
+  total_bytes: number;
+  percent: number;
+  stage: "downloading" | "verifying" | "installing" | "relaunching" | string;
 }
 
 export interface MergedFolder {
