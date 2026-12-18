@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import {
+  Activity,
+  Check,
   Copy,
   CopyPlus,
   Edit3,
@@ -11,12 +13,11 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { formatHostPort } from "../../lib/protocols";
+import { formatHostPort, getProtocolMeta } from "../../lib/protocols";
 import { formatRelativeTime } from "../../lib/tree";
 import type {
   HostProbeResult,
   MergedConnection,
-  UiDensity,
   VaultSummary,
   WolWatchState,
 } from "../../types/models";
@@ -31,7 +32,6 @@ interface ConnectionInspectorProps {
   wolWatch?: WolWatchState;
   vault?: VaultSummary;
   otherVaults: VaultSummary[];
-  density: UiDensity;
   clipboardClearSecs: number;
   onClose: () => void;
   onConnect: (item: MergedConnection) => void;
@@ -58,7 +58,6 @@ export function ConnectionInspector({
   wolWatch,
   vault,
   otherVaults,
-  density,
   clipboardClearSecs,
   onClose,
   onConnect,
@@ -82,6 +81,7 @@ export function ConnectionInspector({
   const [sharedDraft, setSharedDraft] = useState("");
   const [personalDraft, setPersonalDraft] = useState("");
   const [savingNotes, setSavingNotes] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<"host" | "secret" | null>(null);
 
   useEffect(() => {
     if (!item) return;
@@ -92,16 +92,24 @@ export function ConnectionInspector({
         ? "personal"
         : "shared",
     );
+    setCopiedKey(null);
   }, [item]);
 
   if (!item) return null;
 
   const isReadOnlyShared = Boolean(vault?.is_read_only);
+  const meta = getProtocolMeta(item.connection.protocol);
   const endpoint = formatHostPort(
     item.connection.host,
     item.connection.protocol,
     item.connection.port,
   );
+  const isStarred = item.is_favorite || item.is_pinned;
+
+  const triggerCopied = (kind: "host" | "secret") => {
+    setCopiedKey(kind);
+    window.setTimeout(() => setCopiedKey((cur) => (cur === kind ? null : cur)), 1300);
+  };
 
   const handleSaveNotes = async () => {
     setSavingNotes(true);
@@ -116,57 +124,62 @@ export function ConnectionInspector({
     }
   };
 
-  const compact = density === "compact";
-  const isStarred = item.is_favorite || item.is_pinned;
-
   return (
-    <aside
-      className={`${
-        compact ? "w-72 xl:w-80" : "w-80 xl:w-96"
-      } shrink-0 h-full border-l border-[var(--border-subtle)] bg-[var(--bg-sidebar)] flex flex-col`}
-    >
+    <aside className="glass-rail w-80 xl:w-96 shrink-0 h-full border-l border-[var(--border-subtle)] flex flex-col">
       <div
-        className={`${
-          compact ? "px-3 py-2" : "px-4 py-3"
-        } border-b border-[var(--border-subtle)] flex items-start justify-between gap-2`}
+        style={{
+          background: `linear-gradient(180deg, ${meta.softBg} 0%, transparent 100%)`,
+        }}
+        className="px-4 py-3 border-b border-[var(--border-subtle)] flex flex-col gap-2"
       >
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <ProtocolBadge protocol={item.connection.protocol} />
-            <h2 className="text-sm font-semibold text-[var(--text-primary)] truncate">
-              {item.connection.name}
-            </h2>
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <ProtocolBadge protocol={item.connection.protocol} />
+              <h2 className="text-sm font-semibold text-[var(--text-primary)] truncate">
+                {item.connection.name}
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                onCopyHost(item.connection.host);
+                triggerCopied("host");
+              }}
+              title="Cliquer pour copier l'hôte"
+              className="mt-1 inline-flex items-center gap-1.5 font-mono-code text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer max-w-full"
+            >
+              <span className="truncate">{endpoint}</span>
+              {copiedKey === "host" ? (
+                <Check className="w-3 h-3 text-emerald-400 check-pop shrink-0" />
+              ) : (
+                <Copy className="w-3 h-3 opacity-50 shrink-0" />
+              )}
+            </button>
           </div>
-          <div className="font-mono-code text-xs text-[var(--text-secondary)] mt-1 allow-select truncate">
-            {endpoint}
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => onToggleFavorite(item.connection.id, isStarred)}
+              title={isStarred ? "Retirer des favoris" : "Ajouter aux favoris"}
+              className="p-1 rounded-md hover:bg-[var(--bg-surface-hover)] cursor-pointer"
+            >
+              <Star
+                className={`w-3.5 h-3.5 transition-transform duration-150 hover:scale-110 ${
+                  isStarred ? "text-amber-400 fill-amber-400" : "text-[var(--text-muted)]"
+                }`}
+              />
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
         </div>
-        <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            onClick={() => onToggleFavorite(item.connection.id, isStarred)}
-            title={isStarred ? "Retirer des favoris / épinglés" : "Marquer favori & épingler"}
-            className="p-1 rounded hover:bg-[var(--bg-surface-hover)] cursor-pointer"
-          >
-            <Star
-              className={`w-3.5 h-3.5 ${
-                isStarred ? "text-amber-400 fill-amber-400" : "text-[var(--text-muted)]"
-              }`}
-            />
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      </div>
 
-      <div
-        className={`flex-1 overflow-y-auto ${compact ? "p-3 gap-2.5" : "p-4 gap-4"} flex flex-col`}
-      >
         <div className="flex flex-wrap gap-1.5">
           <PillBadge tone={item.source_vault_kind === "shared" ? "neutral" : "indigo"}>
             {vault?.name ?? (item.source_vault_kind === "shared" ? "Partagé" : "Perso")}
@@ -179,43 +192,80 @@ export function ConnectionInspector({
           )}
           {item.is_orphaned_parent && <PillBadge tone="amber">Parent absent</PillBadge>}
         </div>
+      </div>
 
-        <div className="grid grid-cols-2 gap-2">
+      <div className="flex-1 overflow-y-auto px-4 flex flex-col">
+        <div className="py-3 border-b border-[var(--border-subtle)] flex flex-col gap-2">
           <Button
             variant="primary"
             icon={<Play className="w-3.5 h-3.5 shrink-0" />}
             onClick={() => onConnect(item)}
-            className="col-span-2"
+            className="w-full"
           >
             Connecter
           </Button>
-          <Button
-            variant="secondary"
-            icon={<Copy className="w-3.5 h-3.5 shrink-0" />}
-            onClick={() => onCopyHost(item.connection.host)}
-            className="min-w-0"
-          >
-            <span className="truncate">Copier l'hôte</span>
-          </Button>
-          <Button
-            variant="secondary"
-            icon={<KeyRound className="w-3.5 h-3.5 shrink-0" />}
-            onClick={() => onCopyPassword(item.connection.id)}
-            className="min-w-0"
-          >
-            <span className="truncate">Secret ({clipboardClearSecs}s)</span>
-          </Button>
-          {item.connection.wol && (
+          <div className={`grid gap-1.5 ${item.connection.wol ? "grid-cols-4" : "grid-cols-3"}`}>
             <Button
+              size="xs"
               variant="secondary"
-              icon={<Power className="w-3.5 h-3.5 text-sky-400 shrink-0" />}
-              onClick={() => onSendWol(item)}
-              title={`Envoyer Wake-on-LAN (${item.connection.wol.mac})`}
-              className="col-span-2 min-w-0"
+              icon={
+                copiedKey === "host" ? (
+                  <Check className="w-3 h-3 text-emerald-400 check-pop shrink-0" />
+                ) : (
+                  <Copy className="w-3 h-3 shrink-0" />
+                )
+              }
+              onClick={() => {
+                onCopyHost(item.connection.host);
+                triggerCopied("host");
+              }}
+              title="Copier l'hôte"
+              className="min-w-0"
             >
-              <span className="truncate">Wake-on-LAN ({item.connection.wol.mac})</span>
+              <span className="truncate">Hôte</span>
             </Button>
-          )}
+            <Button
+              size="xs"
+              variant="secondary"
+              icon={
+                copiedKey === "secret" ? (
+                  <Check className="w-3 h-3 text-emerald-400 check-pop shrink-0" />
+                ) : (
+                  <KeyRound className="w-3 h-3 shrink-0" />
+                )
+              }
+              onClick={() => {
+                onCopyPassword(item.connection.id);
+                triggerCopied("secret");
+              }}
+              title={`Copier le secret (${clipboardClearSecs}s)`}
+              className="min-w-0"
+            >
+              <span className="truncate">Secret</span>
+            </Button>
+            <Button
+              size="xs"
+              variant="secondary"
+              icon={<Activity className="w-3 h-3 text-emerald-400 shrink-0" />}
+              onClick={() => onOpenNetworkDiag(item)}
+              title="Diagnostic réseau"
+              className="min-w-0"
+            >
+              <span className="truncate">Diag</span>
+            </Button>
+            {item.connection.wol && (
+              <Button
+                size="xs"
+                variant="secondary"
+                icon={<Power className="w-3 h-3 text-sky-400 shrink-0" />}
+                onClick={() => onSendWol(item)}
+                title={`Envoyer Wake-on-LAN (${item.connection.wol.mac})`}
+                className="min-w-0"
+              >
+                <span className="truncate">WoL</span>
+              </Button>
+            )}
+          </div>
         </div>
 
         <InspectorNetworkPanel
@@ -223,23 +273,29 @@ export function ConnectionInspector({
           probe={probe}
           wolWatch={wolWatch}
           onProbeOne={onProbeOne}
-          onOpenNetworkDiag={onOpenNetworkDiag}
           onWakeAndWait={onWakeAndWait}
           onCancelWake={onCancelWake}
         />
 
-        <div className="rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-3 flex flex-col gap-2 text-xs">
+        <div className="py-3 border-b border-[var(--border-subtle)] flex flex-col gap-2 text-xs">
           <DetailRow label="Utilisateur" value={item.connection.username ?? "—"} mono />
           <DetailRow
-            label="Identifiant lié"
+            label="Identifiant"
             value={
               item.override_credential_id
                 ? `${item.credential_name ?? "Perso"} (surcharge)`
                 : item.credential_name ?? (item.has_inline_secret ? "Secret inline" : "—")
             }
           />
-          <DetailRow label="Dernière connexion" value={formatRelativeTime(item.last_connected_at)} />
+          <DetailRow label="Dernière session" value={formatRelativeTime(item.last_connected_at)} />
           <ProtocolDetails item={item} />
+          {item.tag_names.length > 0 && (
+            <div className="flex flex-wrap gap-1 pt-1">
+              {item.tag_names.map((t) => (
+                <PillBadge key={t}>#{t}</PillBadge>
+              ))}
+            </div>
+          )}
         </div>
 
         <InspectorTransferAndNotes
@@ -257,14 +313,6 @@ export function ConnectionInspector({
           onDuplicateToVault={onDuplicateToVault}
           onMoveToVault={onMoveToVault}
         />
-
-        {item.tag_names.length > 0 && (
-          <div className="flex flex-wrap gap-1">
-            {item.tag_names.map((t) => (
-              <PillBadge key={t}>#{t}</PillBadge>
-            ))}
-          </div>
-        )}
       </div>
 
       <div className="px-4 py-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">

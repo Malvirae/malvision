@@ -21,17 +21,18 @@ const UI_SETTINGS_FILE: &str = "ui_settings.json";
 #[serde(rename_all = "snake_case")]
 pub enum UiThemeMode {
     #[default]
+    #[serde(alias = "system")]
     Dark,
     Light,
-    System,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum UiDensity {
+pub enum DashboardLayout {
     #[default]
-    Comfortable,
-    Compact,
+    List,
+    #[serde(alias = "grid")]
+    Cards,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -39,7 +40,7 @@ pub struct UiSettings {
     #[serde(default)]
     pub theme_mode: UiThemeMode,
     #[serde(default)]
-    pub density: UiDensity,
+    pub dashboard_layout: DashboardLayout,
     #[serde(default = "default_sidebar_width")]
     pub sidebar_width: u16,
     #[serde(default)]
@@ -100,7 +101,7 @@ impl Default for UiSettings {
     fn default() -> Self {
         Self {
             theme_mode: UiThemeMode::Dark,
-            density: UiDensity::Comfortable,
+            dashboard_layout: DashboardLayout::List,
             sidebar_width: default_sidebar_width(),
             close_to_tray: false,
             lock_on_tray_minimize: false,
@@ -275,10 +276,13 @@ mod tests {
         let dir = tempdir().expect("tempdir");
         let path = dir.path().join(UI_SETTINGS_FILE);
 
-        for mode in [UiThemeMode::Dark, UiThemeMode::Light, UiThemeMode::System] {
+        for (mode, layout) in [
+            (UiThemeMode::Dark, DashboardLayout::List),
+            (UiThemeMode::Light, DashboardLayout::Cards),
+        ] {
             let settings = UiSettings {
                 theme_mode: mode,
-                density: UiDensity::Compact,
+                dashboard_layout: layout,
                 confirm_exit_active_sessions: false,
                 enable_status_probes: false,
                 status_probe_interval_secs: 120,
@@ -290,11 +294,20 @@ mod tests {
 
             let loaded = load_ui_settings(dir.path()).expect("reload").clamped();
             assert_eq!(loaded.theme_mode, mode);
-            assert_eq!(loaded.density, UiDensity::Compact);
+            assert_eq!(loaded.dashboard_layout, layout);
             assert!(!loaded.confirm_exit_active_sessions);
             assert!(!loaded.enable_status_probes);
             assert_eq!(loaded.status_probe_interval_secs, 120);
             assert_eq!(loaded.status_probe_timeout_ms, 2500);
         }
+    }
+
+    #[test]
+    fn legacy_json_migrates_system_theme_and_ignores_density() {
+        let legacy = r#"{"theme_mode":"system","density":"comfortable","sidebar_width":320}"#;
+        let parsed: UiSettings = serde_json::from_str(legacy).expect("legacy parse");
+        assert_eq!(parsed.theme_mode, UiThemeMode::Dark);
+        assert_eq!(parsed.dashboard_layout, DashboardLayout::List);
+        assert_eq!(parsed.sidebar_width, 320);
     }
 }

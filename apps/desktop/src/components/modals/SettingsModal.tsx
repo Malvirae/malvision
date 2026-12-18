@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { UiDensity, UiSettings, UiThemeMode } from "../../types/models";
+import type { DashboardLayout, UiSettings, UiThemeMode } from "../../types/models";
 import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
 import { Modal } from "../ui/Modal";
@@ -13,13 +13,6 @@ interface SettingsModalProps {
   dataDir: string;
   onClose: () => void;
   onSave: (next: UiSettings) => Promise<void>;
-}
-
-function resolveThemeMode(mode: UiThemeMode): "dark" | "light" {
-  if (mode === "system") {
-    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-  }
-  return mode;
 }
 
 export function SettingsModal({
@@ -42,13 +35,17 @@ export function SettingsModal({
 
   useEffect(() => {
     if (!open) return;
-    document.documentElement.setAttribute("data-theme", resolveThemeMode(draft.theme_mode));
-    document.documentElement.setAttribute("data-density", draft.density);
-  }, [open, draft.theme_mode, draft.density]);
+    document.documentElement.setAttribute(
+      "data-theme",
+      draft.theme_mode === "light" ? "light" : "dark",
+    );
+  }, [open, draft.theme_mode]);
 
   const handleCancel = () => {
-    document.documentElement.setAttribute("data-theme", resolveThemeMode(settings.theme_mode));
-    document.documentElement.setAttribute("data-density", settings.density);
+    document.documentElement.setAttribute(
+      "data-theme",
+      settings.theme_mode === "light" ? "light" : "dark",
+    );
     onClose();
   };
 
@@ -82,26 +79,29 @@ export function SettingsModal({
     >
       <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-3">
-          <span className="text-xs font-medium text-[var(--text-secondary)]">Thème d'interface</span>
+          <span className="text-xs font-medium text-[var(--text-secondary)]">
+            Thème d&apos;interface
+          </span>
           <SegmentedControl<UiThemeMode>
-            value={draft.theme_mode}
+            value={draft.theme_mode === "light" ? "light" : "dark"}
             onChange={(theme_mode) => setDraft((prev) => ({ ...prev, theme_mode }))}
             options={[
-              { value: "dark", label: "Obsidian" },
+              { value: "dark", label: "Obsidienne" },
               { value: "light", label: "Clair" },
-              { value: "system", label: "Système" },
             ]}
           />
         </div>
 
         <div className="flex items-center justify-between gap-3">
-          <span className="text-xs font-medium text-[var(--text-secondary)]">Densité</span>
-          <SegmentedControl<UiDensity>
-            value={draft.density}
-            onChange={(density) => setDraft((prev) => ({ ...prev, density }))}
+          <span className="text-xs font-medium text-[var(--text-secondary)]">
+            Disposition du Cockpit
+          </span>
+          <SegmentedControl<DashboardLayout>
+            value={draft.dashboard_layout === "cards" ? "cards" : "list"}
+            onChange={(dashboard_layout) => setDraft((prev) => ({ ...prev, dashboard_layout }))}
             options={[
-              { value: "comfortable", label: "Confort" },
-              { value: "compact", label: "Cockpit" },
+              { value: "list", label: "Liste" },
+              { value: "cards", label: "Cartes" },
             ]}
           />
         </div>

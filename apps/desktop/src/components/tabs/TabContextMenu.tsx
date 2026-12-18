@@ -80,8 +80,8 @@ export function TabContextMenu({
   return (
     <div
       ref={ref}
-      className="animate-modal-in fixed z-[85] w-56 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-strong)] py-1 text-xs"
-      style={{ left, top, boxShadow: "var(--shadow-popover)" }}
+      className="glass-elevated glass-modal-in fixed z-[85] w-56 rounded-xl py-1.5 text-xs"
+      style={{ left, top }}
     >
       {!isHome && (
         <>
@@ -132,8 +132,8 @@ export function TabContextMenu({
 
           {subMenu === mode && (
             <div
-              className="animate-modal-in absolute top-0 w-56 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-strong)] py-1 text-xs"
-              style={{ left: subLeft, boxShadow: "var(--shadow-popover)" }}
+              className="glass-elevated glass-modal-in absolute top-0 w-56 rounded-xl py-1.5 text-xs"
+              style={{ left: subLeft }}
             >
               {otherOpenSessions.map((s) => {
                 const meta = getProtocolMeta(s.protocol);

@@ -20,13 +20,13 @@ export function DetachedSessionApp({ sessionId }: DetachedSessionAppProps) {
   const { toasts, pushToast, dismissToast } = useToasts();
   const [settings, setSettings] = useState<UiSettings>({
     ...DEFAULT_UI_SETTINGS,
-    theme_mode: window.__MALVISION_INITIAL_THEME__ ?? "dark",
+    theme_mode: window.__MALVISION_INITIAL_THEME__ === "light" ? "light" : "dark",
   });
   const [sessions, setSessions] = useState<SessionTab[]>([]);
   const [workspace, setWorkspace] = useState<WorkspaceSnapshot | null>(null);
   const [maximized, setMaximized] = useState(false);
 
-  useTheme(settings.theme_mode, settings.density);
+  useTheme(settings.theme_mode);
 
   const loadAll = useCallback(async () => {
     try {
@@ -84,7 +84,7 @@ export function DetachedSessionApp({ sessionId }: DetachedSessionAppProps) {
   }, [session?.protocol, session?.session_id, windowLabel]);
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-[var(--bg-app)] text-[var(--text-primary)] overflow-hidden">
+    <div className="obsidian-shell h-screen w-screen flex flex-col text-[var(--text-primary)] overflow-hidden">
       <header
         data-tauri-drag-region
         className="h-9 shrink-0 flex items-center justify-between px-3 border-b border-[var(--border-subtle)] bg-[var(--bg-sidebar)] select-none"

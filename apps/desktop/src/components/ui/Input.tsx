@@ -17,7 +17,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
       <input
         ref={ref}
         {...rest}
-        className={`motion-fast h-8 px-2.5 rounded-md bg-[var(--bg-input)] border border-[var(--border-strong)] text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-ring)] ${mono ? "font-mono-code" : ""} ${className}`}
+        className={`motion-fast h-8 px-2.5 rounded-lg glass-input text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none ${mono ? "font-mono-code" : ""} ${className}`}
       />
     </label>
   );
@@ -35,7 +35,7 @@ export function TextArea({ label, className = "", ...rest }: TextAreaProps) {
       )}
       <textarea
         {...rest}
-        className={`motion-fast p-2.5 rounded-md bg-[var(--bg-input)] border border-[var(--border-strong)] text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-ring)] resize-y ${className}`}
+        className={`motion-fast p-2.5 rounded-lg glass-input text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none resize-y ${className}`}
       />
     </label>
   );

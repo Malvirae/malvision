@@ -10,7 +10,7 @@ import { useToasts } from "./hooks/useToasts";
 import { useWorkspace } from "./hooks/useWorkspace";
 import { useWorkspaceActions } from "./hooks/useWorkspaceActions";
 import { HOME_TAB_ID, useWorkspaceTabs } from "./hooks/useWorkspaceTabs";
-import type { UiThemeMode } from "./types/models";
+import type { DashboardLayout, UiThemeMode } from "./types/models";
 import { Titlebar } from "./components/layout/Titlebar";
 import { Sidebar } from "./components/layout/Sidebar";
 import { MainWorkspaceArea } from "./components/layout/MainWorkspaceArea";
@@ -35,7 +35,7 @@ export function App() {
   } = useWorkspace(pushToast);
 
   const settings = bootstrap?.ui_settings ?? DEFAULT_UI_SETTINGS;
-  useTheme(settings.theme_mode, settings.density);
+  useTheme(settings.theme_mode);
   const writableVaults = useMemo(
     () => workspace.vaults.filter((v) => v.status === "unlocked" && !v.is_read_only),
     [workspace.vaults],
@@ -77,14 +77,15 @@ export function App() {
     [workspace.connections, selectedConnectionId],
   );
 
-  const handleToggleDensity = useCallback(() => {
-    const next = settings.density === "comfortable" ? "compact" : "comfortable";
-    void updateUiSettings({ ...settings, density: next });
-  }, [settings, updateUiSettings]);
+  const handleChangeDashboardLayout = useCallback(
+    (dashboard_layout: DashboardLayout) => {
+      void updateUiSettings({ ...settings, dashboard_layout });
+    },
+    [settings, updateUiSettings],
+  );
 
-  const handleCycleTheme = useCallback(() => {
-    const order: UiThemeMode[] = ["dark", "light", "system"];
-    const next = order[(order.indexOf(settings.theme_mode) + 1) % order.length];
+  const handleToggleTheme = useCallback(() => {
+    const next: UiThemeMode = settings.theme_mode === "dark" ? "light" : "dark";
     void updateUiSettings({ ...settings, theme_mode: next });
   }, [settings, updateUiSettings]);
 
@@ -111,26 +112,24 @@ export function App() {
 
   if (loading || !bootstrap) {
     return (
-      <div className="h-screen w-screen flex items-center justify-center bg-[var(--bg-app)] text-xs text-[var(--text-secondary)]">
+      <div className="obsidian-shell h-screen w-screen flex items-center justify-center text-xs text-[var(--text-secondary)]">
         Chargement de Malvision 2.0…
       </div>
     );
   }
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-[var(--bg-app)] text-[var(--text-primary)] overflow-hidden">
+    <div className="obsidian-shell h-screen w-screen flex flex-col text-[var(--text-primary)] overflow-hidden">
       <Titlebar
         vaults={workspace.vaults}
         themeMode={settings.theme_mode}
-        density={settings.density}
         sidebarCollapsed={sidebarCollapsed}
         onToggleSidebar={() => setSidebarCollapsed((c) => !c)}
         onOpenPalette={() => overlays.setPaletteOpen(true)}
         onClickVault={(v) =>
           v.status === "locked" ? overlays.setUnlockTarget(v) : overlays.setVaultsOpen(true)
         }
-        onToggleDensity={handleToggleDensity}
-        onCycleTheme={handleCycleTheme}
+        onToggleTheme={handleToggleTheme}
         onOpenSettings={() => overlays.setSettingsOpen(true)}
       />
 
@@ -146,7 +145,6 @@ export function App() {
             {!sidebarCollapsed && (
               <Sidebar
                 width={sidebarWidthPreview ?? settings.sidebar_width}
-                density={settings.density}
                 onWidthPreview={setSidebarWidthPreview}
                 onWidthCommit={(next) => {
                   setSidebarWidthPreview(null);
@@ -202,7 +200,12 @@ export function App() {
               writableVaults={writableVaults}
               probeStatuses={net.statuses}
               wolWatches={net.wolWatches}
-              density={settings.density}
+              onlineCount={net.onlineCount}
+              offlineCount={net.offlineCount}
+              isScanningProbes={net.isScanning}
+              onRefreshProbes={() => void net.refreshAll()}
+              dashboardLayout={settings.dashboard_layout}
+              onChangeDashboardLayout={handleChangeDashboardLayout}
               clipboardClearSecs={settings.clipboard_clear_secs}
               personalVaultId={bootstrap.personal_vault_id}
               isObscured={overlays.isAnyModalOpen}
@@ -288,7 +291,6 @@ export function App() {
         offlineCount={net.offlineCount}
         isScanningProbes={net.isScanning}
         onRefreshProbes={() => void net.refreshAll()}
-        density={settings.density}
         lastSyncAt={lastSyncAt}
         onRefreshSync={() => void actions.handleRefreshSync()}
       />
@@ -353,8 +355,7 @@ export function App() {
         onOpenUnlock={overlays.setUnlockTarget}
         onOpenSettings={() => overlays.setSettingsOpen(true)}
         onNewConnection={() => overlays.openNewConnection()}
-        onToggleTheme={handleCycleTheme}
-        onToggleDensity={handleToggleDensity}
+        onToggleTheme={handleToggleTheme}
         onSelectFolder={(folderId) => {
           setSelectedFolderId(folderId);
           setExpandedIds((prev) => new Set(prev).add(folderId));

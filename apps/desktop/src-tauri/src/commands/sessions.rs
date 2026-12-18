@@ -200,9 +200,8 @@ pub async fn detach_session_to_window(
         .map(|s| s.theme_mode)
         .unwrap_or(UiThemeMode::Dark);
     let (bg_color, initial_theme) = match theme_mode {
-        UiThemeMode::Light => (Color(246, 247, 249, 255), "light"),
-        UiThemeMode::Dark => (Color(9, 10, 13, 255), "dark"),
-        UiThemeMode::System => (Color(9, 10, 13, 255), "system"),
+        UiThemeMode::Light => (Color(243, 245, 250, 255), "light"),
+        UiThemeMode::Dark => (Color(7, 8, 12, 255), "dark"),
     };
 
     let label = format!("detached-{session_id}");

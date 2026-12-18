@@ -12,12 +12,14 @@ export function ProtocolBadge({
   const meta = getProtocolMeta(protocol);
   return (
     <span
-      className="font-mono-code inline-flex items-center justify-center rounded font-semibold tracking-tight shrink-0"
+      className="font-mono-code inline-flex items-center justify-center rounded-md font-semibold tracking-tight shrink-0 border"
       style={{
         color: meta.accent,
         backgroundColor: meta.softBg,
+        borderColor: `${meta.accent}33`,
+        boxShadow: `0 0 12px ${meta.accent}1f`,
         fontSize: compact ? "9px" : "10px",
-        padding: compact ? "1px 4px" : "2px 6px",
+        padding: compact ? "1px 4.5px" : "2px 6.5px",
         lineHeight: 1.2,
       }}
     >
@@ -34,11 +36,12 @@ export function PillBadge({
   tone?: "neutral" | "indigo" | "amber" | "emerald" | "rose";
 }) {
   const tones: Record<string, string> = {
-    neutral: "bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] border-[var(--border-subtle)]",
-    indigo: "bg-indigo-500/15 text-indigo-400 border-indigo-500/25",
+    neutral:
+      "bg-[var(--glass-surface-bg)] text-[var(--text-secondary)] border-[var(--border-subtle)] shadow-[inset_0_1px_0_var(--glass-highlight)]",
+    indigo: "bg-indigo-500/15 text-indigo-400 border-indigo-500/30",
     amber: "bg-amber-500/15 text-amber-400 border-amber-500/30",
-    emerald: "bg-emerald-500/15 text-emerald-400 border-emerald-500/25",
-    rose: "bg-rose-500/15 text-rose-400 border-rose-500/25",
+    emerald: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
+    rose: "bg-rose-500/15 text-rose-400 border-rose-500/30",
   };
 
   return (

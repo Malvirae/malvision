@@ -2,8 +2,8 @@ export type VaultKind = "personal" | "shared";
 export type VaultProtection = "none" | "master_password";
 export type VaultRuntimeStatus = "unlocked" | "locked" | "missing_file" | "error";
 
-export type UiThemeMode = "dark" | "light" | "system";
-export type UiDensity = "comfortable" | "compact";
+export type UiThemeMode = "dark" | "light";
+export type DashboardLayout = "list" | "cards";
 
 export type Protocol =
   | "rdp"
@@ -148,7 +148,7 @@ export interface Snippet {
 
 export interface UiSettings {
   theme_mode: UiThemeMode;
-  density: UiDensity;
+  dashboard_layout: DashboardLayout;
   sidebar_width: number;
   close_to_tray: boolean;
   lock_on_tray_minimize: boolean;

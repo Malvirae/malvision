@@ -24,14 +24,13 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-[2px] p-4"
+      className="glass-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-md p-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div
-        className={`animate-modal-in w-full ${maxWidthClass} max-h-[88vh] flex flex-col rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-strong)] overflow-hidden`}
-        style={{ boxShadow: "var(--shadow-popover)" }}
+        className={`glass-modal glass-modal-in w-full ${maxWidthClass} max-h-[88vh] flex flex-col rounded-2xl overflow-hidden`}
       >
         <div className="flex items-start justify-between px-5 py-3.5 border-b border-[var(--border-subtle)]">
           <div>
@@ -43,14 +42,14 @@ export function Modal({
           <button
             type="button"
             onClick={onClose}
-            className="motion-fast p-1 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
+            className="motion-fast p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
         <div className="p-5 overflow-y-auto flex-1">{children}</div>
         {footer && (
-          <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-[var(--border-subtle)] bg-[var(--bg-sidebar)]">
+          <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-[var(--border-subtle)] bg-[var(--glass-rail-bg)]">
             {footer}
           </div>
         )}

@@ -59,7 +59,6 @@ interface AppModalsProps {
   onOpenSettings: () => void;
   onNewConnection: () => void;
   onToggleTheme: () => void;
-  onToggleDensity: () => void;
   onSelectFolder: (folderId: string) => void;
   onFocusSession: (sessionId: string) => void;
   onLaunchConnection: (item: MergedConnection) => void;
@@ -102,7 +101,6 @@ export function AppModals({
   onOpenSettings,
   onNewConnection,
   onToggleTheme,
-  onToggleDensity,
   onSelectFolder,
   onFocusSession,
   onLaunchConnection,
@@ -276,7 +274,6 @@ export function AppModals({
         }}
         onNewConnection={onNewConnection}
         onToggleTheme={onToggleTheme}
-        onToggleDensity={onToggleDensity}
         onOpenVaults={onOpenVaults}
         onLockAllVaults={() =>
           void api

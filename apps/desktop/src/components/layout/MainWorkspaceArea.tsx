@@ -3,10 +3,10 @@ import type { LayoutMode, PaneState } from "../../hooks/useWorkspaceTabs";
 import { HOME_TAB_ID } from "../../hooks/useWorkspaceTabs";
 import { api } from "../../lib/api";
 import type {
+  DashboardLayout,
   HostProbeResult,
   MergedConnection,
   SessionTab,
-  UiDensity,
   VaultSummary,
   WolWatchState,
   WorkspaceSnapshot,
@@ -24,7 +24,12 @@ interface MainWorkspaceAreaProps {
   writableVaults: VaultSummary[];
   probeStatuses: Map<string, HostProbeResult>;
   wolWatches: Map<string, WolWatchState>;
-  density: UiDensity;
+  onlineCount: number;
+  offlineCount: number;
+  isScanningProbes: boolean;
+  onRefreshProbes: () => void;
+  dashboardLayout: DashboardLayout;
+  onChangeDashboardLayout: (next: DashboardLayout) => void;
   clipboardClearSecs: number;
   personalVaultId: string;
   isObscured: boolean;
@@ -88,7 +93,12 @@ export function MainWorkspaceArea({
   writableVaults,
   probeStatuses,
   wolWatches,
-  density,
+  onlineCount,
+  offlineCount,
+  isScanningProbes,
+  onRefreshProbes,
+  dashboardLayout,
+  onChangeDashboardLayout,
   clipboardClearSecs,
   personalVaultId,
   isObscured,
@@ -215,11 +225,16 @@ export function MainWorkspaceArea({
         ) : activeTabId === HOME_TAB_ID || !activeSession ? (
           <div className="flex-1 min-w-0 min-h-0 flex">
             <HomeDashboard
-              density={density}
+              dashboardLayout={dashboardLayout}
+              onChangeDashboardLayout={onChangeDashboardLayout}
               vaults={workspace.vaults}
               folders={workspace.folders}
               connections={workspace.connections}
               probeStatuses={probeStatuses}
+              onlineCount={onlineCount}
+              offlineCount={offlineCount}
+              isScanningProbes={isScanningProbes}
+              onRefreshProbes={onRefreshProbes}
               recentEntries={workspace.recent_connections}
               selectedConnectionId={selectedConnectionId}
               selectedFolderId={selectedFolderId}
@@ -249,7 +264,6 @@ export function MainWorkspaceArea({
               otherVaults={writableVaults.filter(
                 (v) => v.id !== selectedConnection?.source_vault_id,
               )}
-              density={density}
               clipboardClearSecs={clipboardClearSecs}
               onClose={() => onSelectConnection(null)}
               onConnect={onLaunchConnection}

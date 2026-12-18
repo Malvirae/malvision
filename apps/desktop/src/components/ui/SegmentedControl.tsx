@@ -1,33 +1,110 @@
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+
 export interface SegmentOption<T extends string> {
   value: T;
   label: string;
+  icon?: ReactNode;
+  count?: number;
 }
 
 export function SegmentedControl<T extends string>({
   value,
   options,
   onChange,
+  size = "sm",
+  fullWidth = false,
+  className = "",
 }: {
   value: T;
   options: SegmentOption<T>[];
   onChange: (next: T) => void;
+  size?: "xs" | "sm";
+  fullWidth?: boolean;
+  className?: string;
 }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const btnRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const [pill, setPill] = useState<{ left: number; width: number; ready: boolean }>({
+    left: 0,
+    width: 0,
+    ready: false,
+  });
+
+  const measure = useCallback(() => {
+    const container = containerRef.current;
+    const activeBtn = btnRefs.current.get(value);
+    if (!container || !activeBtn) return;
+    setPill({
+      left: activeBtn.offsetLeft,
+      width: activeBtn.offsetWidth,
+      ready: true,
+    });
+  }, [value]);
+
+  useLayoutEffect(() => {
+    measure();
+    const container = containerRef.current;
+    if (!container) return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(container);
+    return () => ro.disconnect();
+  }, [measure, options.length]);
+
+  const padCls = size === "xs" ? "px-2 py-1 text-[10.5px]" : "px-2.5 py-1 text-[11px]";
+
   return (
-    <div className="inline-flex items-center rounded-md bg-[var(--bg-input)] border border-[var(--border-subtle)] p-0.5 gap-0.5">
+    <div
+      ref={containerRef}
+      className={`relative inline-flex items-center rounded-lg glass-input p-0.5 gap-0.5 ${
+        fullWidth ? "w-full" : ""
+      } ${className}`}
+    >
+      {pill.ready && (
+        <span
+          aria-hidden
+          style={{
+            transform: `translateX(${pill.left - 2}px)`,
+            width: `${pill.width}px`,
+            background: "var(--glass-pill-bg)",
+            borderColor: "var(--glass-pill-border)",
+            boxShadow: "var(--glass-pill-shadow)",
+            transition:
+              "transform 260ms cubic-bezier(0.16, 1, 0.3, 1), width 260ms cubic-bezier(0.16, 1, 0.3, 1)",
+          }}
+          className="absolute top-0.5 bottom-0.5 left-0.5 rounded-md border pointer-events-none"
+        />
+      )}
+
       {options.map((opt) => {
         const active = opt.value === value;
         return (
           <button
             key={opt.value}
+            ref={(el) => {
+              if (el) btnRefs.current.set(opt.value, el);
+              else btnRefs.current.delete(opt.value);
+            }}
             type="button"
             onClick={() => onChange(opt.value)}
-            className={`motion-fast px-2.5 py-1 rounded text-[11px] font-medium cursor-pointer whitespace-nowrap ${
+            className={`relative z-10 inline-flex items-center justify-center gap-1.5 rounded-md font-medium cursor-pointer whitespace-nowrap transition-colors duration-150 ${
+              fullWidth ? "flex-1" : ""
+            } ${padCls} ${
               active
-                ? "bg-[var(--accent)] text-white shadow-xs border border-transparent"
-                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent"
+                ? "text-[var(--text-primary)]"
+                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             }`}
           >
-            {opt.label}
+            {opt.icon}
+            <span>{opt.label}</span>
+            {typeof opt.count === "number" && (
+              <span
+                className={`font-mono-code text-[10px] ${
+                  active ? "text-[var(--accent-hover)]" : "text-[var(--text-muted)]"
+                }`}
+              >
+                {opt.count}
+              </span>
+            )}
           </button>
         );
       })}

@@ -10,20 +10,17 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const VARIANT_CLASSES: Record<Variant, string> = {
-  primary:
-    "bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white border border-transparent shadow-sm",
-  secondary:
-    "bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-primary)] border border-[var(--border-strong)]",
-  ghost:
-    "bg-transparent hover:bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent",
+  primary: "btn-primary-glass",
+  secondary: "btn-secondary-glass",
+  ghost: "btn-ghost-glass",
   danger:
-    "bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30",
+    "bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]",
 };
 
 const SIZE_CLASSES: Record<Size, string> = {
-  xs: "min-h-6 px-2 py-0.5 text-[11px] gap-1 rounded whitespace-nowrap",
-  sm: "min-h-7 px-2.5 py-1 text-xs gap-1.5 rounded-md whitespace-nowrap",
-  md: "min-h-8 px-3 py-1 text-[13px] gap-2 rounded-md whitespace-nowrap",
+  xs: "min-h-6 px-2 py-0.5 text-[11px] gap-1 rounded-md whitespace-nowrap",
+  sm: "min-h-7 px-2.5 py-1 text-xs gap-1.5 rounded-lg whitespace-nowrap",
+  md: "min-h-8 px-3 py-1 text-[13px] gap-2 rounded-lg whitespace-nowrap",
 };
 
 export function Button({

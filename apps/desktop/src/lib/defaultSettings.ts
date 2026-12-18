@@ -2,7 +2,7 @@ import type { UiSettings } from "../types/models";
 
 export const DEFAULT_UI_SETTINGS: UiSettings = {
   theme_mode: "dark",
-  density: "comfortable",
+  dashboard_layout: "list",
   sidebar_width: 296,
   close_to_tray: false,
   lock_on_tray_minimize: false,

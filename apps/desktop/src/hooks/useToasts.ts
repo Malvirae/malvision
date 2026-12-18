@@ -12,6 +12,7 @@ export interface ToastItem {
   title: string;
   detail?: string;
   tone: ToastTone;
+  durationMs: number;
   action?: ToastAction;
 }
 
@@ -31,7 +32,7 @@ export function useToasts() {
       action?: ToastAction,
     ) => {
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      setToasts((prev) => [...prev.slice(-4), { id, title, detail, tone, action }]);
+      setToasts((prev) => [...prev.slice(-4), { id, title, detail, tone, durationMs, action }]);
       window.setTimeout(() => {
         setToasts((prev) => prev.filter((t) => t.id !== id));
       }, durationMs);

@@ -68,7 +68,7 @@ export function TabBar({
           // Ignore malformed drop payload.
         }
       }}
-      className={`h-9 shrink-0 flex items-center justify-between px-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-tabbar)] select-none transition-colors ${
+      className={`glass-rail h-9 shrink-0 flex items-center justify-between px-1.5 border-b border-[var(--border-subtle)] select-none transition-colors ${
         dragOver ? "ring-1 ring-inset ring-[var(--accent)]" : ""
       } ${layoutMode !== "single" && isFocused ? "border-b-[var(--accent-ring)]" : ""}`}
     >
@@ -85,9 +85,9 @@ export function TabBar({
                   e.preventDefault();
                   onContextMenuTab(tabId, e.clientX, e.clientY);
                 }}
-                className={`motion-fast h-7 px-2.5 rounded-md inline-flex items-center gap-1.5 text-xs shrink-0 cursor-pointer border ${
+                className={`motion-fast h-7 px-2.5 rounded-lg inline-flex items-center gap-1.5 text-xs shrink-0 cursor-pointer border ${
                   active
-                    ? "bg-[var(--bg-surface)] text-[var(--text-primary)] border-[var(--border-strong)] font-medium"
+                    ? "glass-tab-active text-[var(--text-primary)] font-medium"
                     : "bg-transparent border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]"
                 }`}
               >
@@ -131,9 +131,14 @@ export function TabBar({
                 onContextMenuTab(tabId, e.clientX, e.clientY);
               }}
               title={`${session.title} — ${session.host}${session.port ? `:${session.port}` : ""}`}
-              className={`motion-fast group h-7 max-w-48 pl-2 pr-1.5 rounded-md inline-flex items-center gap-1.5 text-xs shrink-0 cursor-pointer border ${
+              style={
                 active
-                  ? "bg-[var(--bg-surface)] text-[var(--text-primary)] border-[var(--border-strong)] font-medium"
+                  ? { boxShadow: `inset 0 1px 0 var(--glass-highlight-strong), 0 0 16px ${meta.accent}1a` }
+                  : undefined
+              }
+              className={`motion-fast group h-7 max-w-48 pl-2 pr-1.5 rounded-lg inline-flex items-center gap-1.5 text-xs shrink-0 cursor-pointer border ${
+                active
+                  ? "glass-tab-active text-[var(--text-primary)] font-medium"
                   : "bg-transparent border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]"
               }`}
             >

@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from "lucide-react";
 import type { ToastItem, ToastTone } from "../../hooks/useToasts";
 
@@ -13,6 +14,13 @@ const TONE_COLOR: Record<ToastTone, string> = {
   success: "text-emerald-400",
   warning: "text-amber-400",
   error: "text-rose-400",
+};
+
+const TONE_BAR: Record<ToastTone, string> = {
+  info: "bg-[var(--accent)]",
+  success: "bg-emerald-400",
+  warning: "bg-amber-400",
+  error: "bg-rose-400",
 };
 
 export function ToastContainer({
@@ -31,11 +39,11 @@ export function ToastContainer({
         return (
           <div
             key={toast.id}
-            className="animate-modal-in pointer-events-auto flex items-start gap-2.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-strong)] px-3.5 py-2.5"
-            style={{ boxShadow: "var(--shadow-popover)" }}
+            style={{ "--toast-duration": `${toast.durationMs}ms` } as CSSProperties}
+            className="glass-elevated toast-in pointer-events-auto relative overflow-hidden flex items-start gap-2.5 rounded-xl px-3.5 py-2.5"
           >
             <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${TONE_COLOR[toast.tone]}`} />
-            <div className="flex-1 min-w-0">
+            <div className="flex-1 min-w-0 pb-0.5">
               <div className="text-xs font-medium text-[var(--text-primary)]">{toast.title}</div>
               {toast.detail && (
                 <div className="text-[11px] text-[var(--text-secondary)] mt-0.5 break-words">
@@ -49,7 +57,7 @@ export function ToastContainer({
                     toast.action?.onClick();
                     onDismiss(toast.id);
                   }}
-                  className="mt-1.5 h-6 px-2.5 rounded bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[11px] font-medium cursor-pointer"
+                  className="btn-primary-glass mt-1.5 h-6 px-2.5 rounded-md text-[11px] font-medium cursor-pointer"
                 >
                   {toast.action.label}
                 </button>
@@ -62,6 +70,10 @@ export function ToastContainer({
             >
               <X className="w-3.5 h-3.5" />
             </button>
+            <span
+              aria-hidden
+              className={`toast-progress-bar absolute bottom-0 left-0 right-0 h-[2px] opacity-80 ${TONE_BAR[toast.tone]}`}
+            />
           </div>
         );
       })}

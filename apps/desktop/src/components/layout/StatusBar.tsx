@@ -1,5 +1,5 @@
 import { Activity, Lock, RefreshCw } from "lucide-react";
-import type { UiDensity, VaultSummary } from "../../types/models";
+import type { VaultSummary } from "../../types/models";
 
 interface StatusBarProps {
   vaults: VaultSummary[];
@@ -8,7 +8,6 @@ interface StatusBarProps {
   offlineCount: number;
   isScanningProbes: boolean;
   onRefreshProbes: () => void;
-  density: UiDensity;
   lastSyncAt: Date;
   onRefreshSync: () => void;
 }
@@ -20,7 +19,6 @@ export function StatusBar({
   offlineCount,
   isScanningProbes,
   onRefreshProbes,
-  density,
   lastSyncAt,
   onRefreshSync,
 }: StatusBarProps) {
@@ -29,7 +27,7 @@ export function StatusBar({
   const hasShared = vaults.some((v) => v.kind === "shared");
 
   return (
-    <footer className="h-6 shrink-0 flex items-center justify-between px-3 border-t border-[var(--border-subtle)] bg-[var(--bg-sidebar)] text-[11px] text-[var(--text-muted)]">
+    <footer className="glass-rail h-6 shrink-0 flex items-center justify-between px-3 border-t border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)]">
       <div className="flex items-center gap-3">
         <span>
           {unlockedCount}/{vaults.length} coffre{vaults.length > 1 ? "s" : ""} actif
@@ -48,15 +46,14 @@ export function StatusBar({
           title="Actualiser toutes les sondes UP/DOWN"
           className="motion-fast inline-flex items-center gap-1.5 hover:text-[var(--text-primary)] cursor-pointer"
         >
-          <Activity className={`w-3 h-3 ${isScanningProbes ? "animate-pulse text-amber-400" : "text-emerald-400"}`} />
+          <Activity
+            className={`w-3 h-3 ${isScanningProbes ? "status-pulse text-amber-400" : "text-emerald-400"}`}
+          />
           <span>
-            <span className="text-emerald-400 font-mono-code">{onlineCount}</span> en ligne /{" "}
+            <span className="text-emerald-400 font-mono-code">{onlineCount}</span> en ligne ·{" "}
             <span className="text-rose-400 font-mono-code">{offlineCount}</span> hors ligne
           </span>
         </button>
-        <span className="hidden sm:inline">
-          Mode {density === "comfortable" ? "Confort" : "Cockpit"}
-        </span>
       </div>
 
       <div className="flex items-center gap-3">

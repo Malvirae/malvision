@@ -1,5 +1,5 @@
 import { useState, type DragEvent } from "react";
-import { ChevronDown, ChevronRight, Folder, FolderOpen, Lock, Star } from "lucide-react";
+import { ChevronRight, Folder, FolderOpen, Lock, Star } from "lucide-react";
 import type { FolderTreeNode } from "../../lib/tree";
 import type { HostProbeResult, MergedConnection, MergedFolder } from "../../types/models";
 import { ProtocolBadge } from "../ui/Badge";
@@ -88,16 +88,26 @@ export function TreeNode({
           onContextMenuFolder(node.folder, e.clientX, e.clientY);
         }}
         style={{ paddingLeft: `${8 + depth * 14}px`, height: "var(--row-h)" }}
-        className={`motion-fast group flex items-center gap-1.5 pr-2 rounded-md cursor-pointer text-[length:var(--text-row)] ${
+        className={`motion-fast relative group flex items-center gap-1.5 pr-2 rounded-lg cursor-pointer text-[length:var(--text-row)] ${
           dragOver
             ? "bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]"
             : isSelected
-              ? "bg-[var(--bg-surface-hover)] text-[var(--text-primary)]"
+              ? "bg-[var(--glass-surface-bg)] text-[var(--text-primary)] shadow-[inset_0_1px_0_var(--glass-highlight)]"
               : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]"
         }`}
       >
+        {isSelected && (
+          <span
+            aria-hidden
+            className="absolute left-0.5 top-1.5 bottom-1.5 w-[2.5px] rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent)]"
+          />
+        )}
         <span className="w-3.5 h-3.5 flex items-center justify-center shrink-0 text-[var(--text-muted)]">
-          {expanded ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
+          <ChevronRight
+            className={`w-3 h-3 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+              expanded ? "rotate-90 text-[var(--accent-hover)]" : ""
+            }`}
+          />
         </span>
         {expanded ? (
           <FolderOpen className="w-3.5 h-3.5 shrink-0 text-[var(--accent-hover)]" />
@@ -195,12 +205,18 @@ export function ConnectionTreeRow({
         onContextMenu(e.clientX, e.clientY);
       }}
       style={{ paddingLeft: `${12 + depth * 14}px`, height: "var(--row-h)" }}
-      className={`motion-fast group flex items-center gap-1.5 pr-2 rounded-md cursor-pointer text-[length:var(--text-row)] ${
+      className={`motion-fast relative group flex items-center gap-1.5 pr-2 rounded-lg cursor-pointer text-[length:var(--text-row)] ${
         selected
-          ? "bg-[var(--accent-soft)] text-[var(--text-primary)] ring-1 ring-[var(--accent-ring)]"
+          ? "bg-[var(--accent-soft)] text-[var(--text-primary)] ring-1 ring-[var(--accent-ring)] shadow-[inset_0_1px_0_var(--glass-highlight)]"
           : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]"
       }`}
     >
+      {selected && (
+        <span
+          aria-hidden
+          className="absolute left-0.5 top-1.5 bottom-1.5 w-[2.5px] rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent)]"
+        />
+      )}
       <ProtocolBadge protocol={item.connection.protocol} compact />
       <StatusDot probe={probe} />
       <span className="truncate flex-1">{item.connection.name}</span>
