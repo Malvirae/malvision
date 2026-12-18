@@ -1,3 +1,4 @@
+pub mod app_info;
 pub mod cred_resolver;
 pub mod external;
 pub mod files;

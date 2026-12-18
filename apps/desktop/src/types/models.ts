@@ -154,6 +154,8 @@ export interface UiSettings {
   lock_on_tray_minimize: boolean;
   start_minimized: boolean;
   clipboard_clear_secs: number;
+  lock_on_windows_lock: boolean;
+  idle_lock_minutes: number;
   confirm_exit_active_sessions: boolean;
   anydesk_path: string | null;
   rustdesk_path: string | null;
@@ -184,6 +186,27 @@ export interface BootstrapState {
   vaults: VaultSummary[];
   ui_settings: UiSettings;
   data_dir: string;
+  is_portable: boolean;
+}
+
+export interface AppInfoDto {
+  version: string;
+  is_portable: boolean;
+  data_dir: string;
+  vault_count: number;
+  connection_count: number;
+  rust_target: string;
+  updater_configured: boolean;
+}
+
+export interface UpdateCheckResultDto {
+  status: string;
+  current_version: string;
+  latest_version: string | null;
+  configured: boolean;
+  message: string;
+  release_notes: string | null;
+  download_url: string | null;
 }
 
 export interface MergedFolder {

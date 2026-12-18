@@ -11,9 +11,11 @@ interface CockpitTableProps {
   probeStatuses: Map<string, HostProbeResult>;
   vaults: VaultSummary[];
   selectedConnectionId: string | null;
+  selectedTag: string | null;
   onSelect: (id: string) => void;
   onLaunch: (item: MergedConnection) => void;
   onToggleFavorite: (id: string, current: boolean) => void;
+  onClickTag: (tag: string) => void;
   onCopyHost: (host: string) => void;
   onCopyPassword: (id: string) => void;
   onSendWol: (item: MergedConnection) => void;
@@ -25,9 +27,11 @@ export function CockpitTable({
   probeStatuses,
   vaults,
   selectedConnectionId,
+  selectedTag,
   onSelect,
   onLaunch,
   onToggleFavorite,
+  onClickTag,
   onCopyHost,
   onCopyPassword,
   onSendWol,
@@ -113,6 +117,27 @@ export function CockpitTable({
               {item.is_personal_in_shared && (
                 <Lock className="w-2.5 h-2.5 text-indigo-400 shrink-0" />
               )}
+              {item.tag_names.slice(0, 2).map((t) => {
+                const active = selectedTag?.toLowerCase() === t.toLowerCase();
+                return (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onClickTag(t);
+                    }}
+                    title={`Filtrer par #${t}`}
+                    className={`motion-fast hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-full text-[9.5px] border shrink-0 cursor-pointer ${
+                      active
+                        ? "bg-[var(--accent-soft)] border-[var(--accent-ring)] text-[var(--accent-hover)] font-medium"
+                        : "border-transparent bg-[var(--lg-pill-bg)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-subtle)]"
+                    }`}
+                  >
+                    #{t}
+                  </button>
+                );
+              })}
             </div>
 
             <div className="relative z-10 col-span-3 font-mono-code text-[11px] text-[var(--text-secondary)] truncate pr-2 allow-select">

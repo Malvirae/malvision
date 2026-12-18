@@ -1,8 +1,17 @@
 import { formatRelativeTime } from "../../lib/tree";
 import type { MergedConnection } from "../../types/models";
-import { PillBadge } from "../ui/Badge";
 
-export function InspectorMetadataSection({ item }: { item: MergedConnection }) {
+interface InspectorMetadataSectionProps {
+  item: MergedConnection;
+  selectedTag: string | null;
+  onClickTag: (tag: string) => void;
+}
+
+export function InspectorMetadataSection({
+  item,
+  selectedTag,
+  onClickTag,
+}: InspectorMetadataSectionProps) {
   return (
     <div className="py-3 border-b border-[var(--border-subtle)] flex flex-col gap-2 text-xs">
       <DetailRow label="Utilisateur" value={item.connection.username ?? "—"} mono />
@@ -18,9 +27,24 @@ export function InspectorMetadataSection({ item }: { item: MergedConnection }) {
       <ProtocolDetails item={item} />
       {item.tag_names.length > 0 && (
         <div className="flex flex-wrap gap-1 pt-1">
-          {item.tag_names.map((t) => (
-            <PillBadge key={t}>#{t}</PillBadge>
-          ))}
+          {item.tag_names.map((t) => {
+            const active = selectedTag?.toLowerCase() === t.toLowerCase();
+            return (
+              <button
+                key={t}
+                type="button"
+                onClick={() => onClickTag(t)}
+                title={`Filtrer le Cockpit par #${t}`}
+                className={`motion-fast px-2 py-0.5 rounded-full text-[10.5px] font-medium border cursor-pointer ${
+                  active
+                    ? "bg-[var(--accent-soft)] border-[var(--accent-ring)] text-[var(--accent-hover)] shadow-[0_0_12px_rgba(99,102,241,0.28)]"
+                    : "bg-[var(--lg-pill-bg)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--lg-card-hover-bg)]"
+                }`}
+              >
+                #{t}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>

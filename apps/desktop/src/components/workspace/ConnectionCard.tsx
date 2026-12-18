@@ -12,9 +12,11 @@ interface ConnectionCardProps {
   probe?: HostProbeResult;
   index?: number;
   selected: boolean;
+  selectedTag: string | null;
   onSelect: () => void;
   onLaunch: () => void;
   onToggleFavorite: () => void;
+  onClickTag: (tag: string) => void;
   onCopyHost: (host: string) => void;
   onSendWol?: () => void;
   onContextMenu: (x: number, y: number) => void;
@@ -25,9 +27,11 @@ export function ConnectionCard({
   probe,
   index = 0,
   selected,
+  selectedTag,
   onSelect,
   onLaunch,
   onToggleFavorite,
+  onClickTag,
   onCopyHost,
   onSendWol,
   onContextMenu,
@@ -116,11 +120,27 @@ export function ConnectionCard({
               "Perso"
             )}
           </PillBadge>
-          {item.tag_names.slice(0, 2).map((t) => (
-            <span key={t} className="text-[10px] text-[var(--text-muted)]">
-              #{t}
-            </span>
-          ))}
+          {item.tag_names.slice(0, 3).map((t) => {
+            const active = selectedTag?.toLowerCase() === t.toLowerCase();
+            return (
+              <button
+                key={t}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onClickTag(t);
+                }}
+                title={`Filtrer par #${t}`}
+                className={`motion-fast text-[10px] px-1.5 py-0.5 rounded-full border cursor-pointer ${
+                  active
+                    ? "bg-[var(--accent-soft)] border-[var(--accent-ring)] text-[var(--accent-hover)] font-medium shadow-[0_0_10px_rgba(99,102,241,0.28)]"
+                    : "border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--lg-card-hover-bg)] hover:border-[var(--border-subtle)]"
+                }`}
+              >
+                #{t}
+              </button>
+            );
+          })}
         </div>
 
         <div className="flex items-center gap-1 shrink-0 opacity-75 group-hover:opacity-100 transition-opacity duration-150">

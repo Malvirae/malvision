@@ -179,7 +179,7 @@ pub async fn copy_secret_to_clipboard(
     req: ClipboardTargetRequest,
     state: State<'_, AppState>,
 ) -> Result<ClipboardCopyResultDto, String> {
-    let (secret, clear_secs, gen_counter) = {
+    let (secret, clear_secs, gen_counter, last_copied) = {
         let mgr = state.lock_manager()?;
         let secret = match req {
             ClipboardTargetRequest::ConnectionSecret { connection_id } => mgr
@@ -194,11 +194,15 @@ pub async fn copy_secret_to_clipboard(
         .ok_or_else(|| "aucun secret enregistré pour cet élément".to_string())?;
 
         let clear_secs = state.lock_settings()?.clipboard_clear_secs;
-        let gen_counter = state.clipboard_gen.clone();
-        (secret, clear_secs, gen_counter)
+        (
+            secret,
+            clear_secs,
+            state.clipboard_gen.clone(),
+            state.last_copied_secret.clone(),
+        )
     };
 
-    copy_secret_with_clear(secret, clear_secs, gen_counter).await?;
+    copy_secret_with_clear(secret, clear_secs, gen_counter, last_copied).await?;
 
     Ok(ClipboardCopyResultDto {
         clear_after_secs: clear_secs,
@@ -209,8 +213,12 @@ pub(crate) async fn copy_secret_with_clear(
     secret: malvision_crypto::SecretString,
     clear_secs: u64,
     gen_counter: Arc<AtomicU64>,
+    last_copied: Arc<std::sync::Mutex<Option<SecretString>>>,
 ) -> Result<(), String> {
     let generation = gen_counter.fetch_add(1, Ordering::SeqCst).saturating_add(1);
+    if let Ok(mut guard) = last_copied.lock() {
+        *guard = Some(secret.clone());
+    }
     let secret_clone = secret.clone();
     tokio::task::spawn_blocking(move || -> Result<(), String> {
         let mut clipboard = arboard::Clipboard::new().map_err(|e| e.to_string())?;
@@ -226,6 +234,9 @@ pub(crate) async fn copy_secret_with_clear(
         tokio::time::sleep(Duration::from_secs(clear_secs)).await;
         if gen_counter.load(Ordering::SeqCst) != generation {
             return;
+        }
+        if let Ok(mut guard) = last_copied.lock() {
+            *guard = None;
         }
         let _ = tokio::task::spawn_blocking(move || {
             if let Ok(mut clipboard) = arboard::Clipboard::new()

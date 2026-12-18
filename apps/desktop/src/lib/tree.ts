@@ -31,6 +31,7 @@ export function connectionMatchesFilter(
 
   const q = filter.query.trim().toLowerCase();
   if (!q) return true;
+  const tagQuery = q.startsWith("#") ? q.slice(1) : q;
 
   return (
     item.connection.name.toLowerCase().includes(q) ||
@@ -39,8 +40,37 @@ export function connectionMatchesFilter(
     item.connection.notes_markdown.toLowerCase().includes(q) ||
     (item.personal_notes_markdown?.toLowerCase().includes(q) ?? false) ||
     (item.credential_name?.toLowerCase().includes(q) ?? false) ||
-    item.tag_names.some((t) => t.toLowerCase().includes(q))
+    (tagQuery.length > 0 &&
+      item.tag_names.some(
+        (t) => t.toLowerCase().includes(tagQuery) || `#${t.toLowerCase()}`.includes(q),
+      ))
   );
+}
+
+export function collectDescendantFolderIds(
+  rootFolderId: string,
+  folders: MergedFolder[],
+): Set<string> {
+  const childrenByParent = new Map<string, string[]>();
+  for (const f of folders) {
+    if (!f.folder.parent_id) continue;
+    const list = childrenByParent.get(f.folder.parent_id) ?? [];
+    list.push(f.folder.id);
+    childrenByParent.set(f.folder.parent_id, list);
+  }
+  const visited = new Set<string>([rootFolderId]);
+  const queue = [rootFolderId];
+  while (queue.length > 0) {
+    const current = queue.shift();
+    if (!current) continue;
+    for (const childId of childrenByParent.get(current) ?? []) {
+      if (!visited.has(childId)) {
+        visited.add(childId);
+        queue.push(childId);
+      }
+    }
+  }
+  return visited;
 }
 
 export function folderHasMatchingDescendant(

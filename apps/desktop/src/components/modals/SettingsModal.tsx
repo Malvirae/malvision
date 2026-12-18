@@ -1,27 +1,44 @@
 import { useEffect, useRef, useState } from "react";
-import type { DashboardLayout, UiSettings, UiThemeMode } from "../../types/models";
+import { Activity, Info, Plug, Shield, Sliders, X } from "lucide-react";
+import type { ToastTone } from "../../hooks/useToasts";
+import type { UiSettings } from "../../types/models";
 import { Button } from "../ui/Button";
-import { Input } from "../ui/Input";
-import { Modal } from "../ui/Modal";
-import { SegmentedControl } from "../ui/SegmentedControl";
+import { SettingsAboutSection } from "./SettingsAboutSection";
+import { SettingsGeneralTab } from "./SettingsGeneralTab";
 import { SettingsNetworkSection } from "./SettingsNetworkSection";
 import { SettingsProtocolsSection } from "./SettingsProtocolsSection";
+import { SettingsSecurityTab } from "./SettingsSecurityTab";
+
+type SettingsTabId = "general" | "security" | "network" | "protocols" | "about";
 
 interface SettingsModalProps {
   open: boolean;
   settings: UiSettings;
   dataDir: string;
+  isPortable: boolean;
   onClose: () => void;
   onSave: (next: UiSettings) => Promise<void>;
+  onToast?: (title: string, tone?: ToastTone, detail?: string) => void;
 }
+
+const TABS: { id: SettingsTabId; label: string; icon: React.ReactNode }[] = [
+  { id: "general", label: "Général", icon: <Sliders className="w-3.5 h-3.5" /> },
+  { id: "security", label: "Sécurité", icon: <Shield className="w-3.5 h-3.5" /> },
+  { id: "network", label: "Réseau", icon: <Activity className="w-3.5 h-3.5" /> },
+  { id: "protocols", label: "Protocoles", icon: <Plug className="w-3.5 h-3.5" /> },
+  { id: "about", label: "À propos", icon: <Info className="w-3.5 h-3.5" /> },
+];
 
 export function SettingsModal({
   open,
   settings,
   dataDir,
+  isPortable,
   onClose,
   onSave,
+  onToast,
 }: SettingsModalProps) {
+  const [activeTab, setActiveTab] = useState<SettingsTabId>("general");
   const [draft, setDraft] = useState<UiSettings>(settings);
   const [busy, setBusy] = useState(false);
   const wasOpenRef = useRef(false);
@@ -29,6 +46,7 @@ export function SettingsModal({
   useEffect(() => {
     if (open && !wasOpenRef.current) {
       setDraft(settings);
+      setActiveTab("general");
     }
     wasOpenRef.current = open;
   }, [open, settings]);
@@ -40,6 +58,8 @@ export function SettingsModal({
       draft.theme_mode === "light" ? "light" : "dark",
     );
   }, [open, draft.theme_mode]);
+
+  if (!open) return null;
 
   const handleCancel = () => {
     document.documentElement.setAttribute(
@@ -60,125 +80,85 @@ export function SettingsModal({
   };
 
   return (
-    <Modal
-      open={open}
-      onClose={handleCancel}
-      title="Paramètres de Malvision 2.0"
-      subtitle="Préférences locales enregistrées dans ui_settings.json"
-      maxWidthClass="max-w-lg"
-      footer={
-        <>
+    <div
+      className="glass-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-md p-4"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) handleCancel();
+      }}
+    >
+      <div className="lg-modal glass-modal-in w-[760px] max-w-[92vw] h-[540px] max-h-[85vh] flex flex-col rounded-[24px] overflow-hidden">
+        <div className="relative z-10 flex items-center justify-between px-5 py-3.5 border-b border-[var(--border-subtle)] shrink-0">
+          <div>
+            <h2 className="text-sm font-semibold text-[var(--text-primary)]">Paramètres</h2>
+            <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+              Préférences locales · Malvision 2.0.0
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleCancel}
+            className="motion-fast p-1.5 rounded-full text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="relative z-10 flex-1 min-h-0 flex">
+          <nav className="w-48 shrink-0 p-3 border-r border-[var(--border-subtle)] bg-black/10 flex flex-col gap-1">
+            {TABS.map((t) => {
+              const active = activeTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setActiveTab(t.id)}
+                  className={`motion-fast h-9 px-3 rounded-xl flex items-center gap-2.5 text-xs font-medium text-left cursor-pointer ${
+                    active
+                      ? "lg-tab-active text-[var(--text-primary)]"
+                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--lg-card-hover-bg)]"
+                  }`}
+                >
+                  <span
+                    className={`relative z-10 shrink-0 ${
+                      active ? "text-[var(--accent-hover)]" : "opacity-75"
+                    }`}
+                  >
+                    {t.icon}
+                  </span>
+                  <span className="relative z-10 truncate">{t.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="flex-1 min-w-0 overflow-y-auto px-6 py-4">
+            <div key={activeTab} className="view-fade-in">
+              {activeTab === "general" && <SettingsGeneralTab draft={draft} onChange={setDraft} />}
+              {activeTab === "security" && <SettingsSecurityTab draft={draft} onChange={setDraft} />}
+              {activeTab === "network" && <SettingsNetworkSection draft={draft} onChange={setDraft} />}
+              {activeTab === "protocols" && (
+                <SettingsProtocolsSection draft={draft} onChange={setDraft} />
+              )}
+              {activeTab === "about" && (
+                <SettingsAboutSection
+                  dataDir={dataDir}
+                  isPortable={isPortable}
+                  onToast={onToast}
+                />
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="relative z-10 flex items-center justify-end gap-2 px-5 py-3.5 border-t border-[var(--border-subtle)] shrink-0">
           <Button variant="ghost" onClick={handleCancel}>
             Annuler
           </Button>
           <Button variant="primary" disabled={busy} onClick={() => void handleSave()}>
             Enregistrer
           </Button>
-        </>
-      }
-    >
-      <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-xs font-medium text-[var(--text-secondary)]">
-            Thème d&apos;interface
-          </span>
-          <SegmentedControl<UiThemeMode>
-            value={draft.theme_mode === "light" ? "light" : "dark"}
-            onChange={(theme_mode) => setDraft((prev) => ({ ...prev, theme_mode }))}
-            options={[
-              { value: "dark", label: "Obsidienne" },
-              { value: "light", label: "Clair" },
-            ]}
-          />
-        </div>
-
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-xs font-medium text-[var(--text-secondary)]">
-            Disposition du Cockpit
-          </span>
-          <SegmentedControl<DashboardLayout>
-            value={draft.dashboard_layout === "cards" ? "cards" : "list"}
-            onChange={(dashboard_layout) => setDraft((prev) => ({ ...prev, dashboard_layout }))}
-            options={[
-              { value: "list", label: "Liste" },
-              { value: "cards", label: "Cartes" },
-            ]}
-          />
-        </div>
-
-        <Input
-          label="Effacement automatique du presse-papiers (secondes)"
-          type="number"
-          mono
-          min={5}
-          max={300}
-          value={draft.clipboard_clear_secs}
-          onChange={(e) =>
-            setDraft((prev) => ({
-              ...prev,
-              clipboard_clear_secs: Math.max(5, Math.min(300, Number(e.target.value) || 20)),
-            }))
-          }
-        />
-
-        <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
-          <input
-            type="checkbox"
-            checked={draft.confirm_exit_active_sessions}
-            onChange={(e) =>
-              setDraft((prev) => ({ ...prev, confirm_exit_active_sessions: e.target.checked }))
-            }
-          />
-          Demander confirmation avant de quitter si des sessions sont ouvertes
-        </label>
-
-        <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
-          <input
-            type="checkbox"
-            checked={draft.close_to_tray}
-            onChange={(e) => setDraft((prev) => ({ ...prev, close_to_tray: e.target.checked }))}
-          />
-          Fermer dans la zone de notification (tray)
-        </label>
-
-        <label
-          className={`flex items-center gap-2 pl-5 text-xs cursor-pointer ${
-            draft.close_to_tray
-              ? "text-[var(--text-secondary)]"
-              : "text-[var(--text-muted)] opacity-60 cursor-not-allowed"
-          }`}
-        >
-          <input
-            type="checkbox"
-            disabled={!draft.close_to_tray}
-            checked={draft.lock_on_tray_minimize}
-            onChange={(e) =>
-              setDraft((prev) => ({ ...prev, lock_on_tray_minimize: e.target.checked }))
-            }
-          />
-          Verrouiller automatiquement les coffres lors de la réduction dans le tray
-        </label>
-
-        <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
-          <input
-            type="checkbox"
-            checked={draft.start_minimized}
-            onChange={(e) => setDraft((prev) => ({ ...prev, start_minimized: e.target.checked }))}
-          />
-          Démarrer réduit dans la zone de notification
-        </label>
-
-        <SettingsNetworkSection draft={draft} onChange={setDraft} />
-
-        <SettingsProtocolsSection draft={draft} onChange={setDraft} />
-
-        <div className="rounded-lg bg-[var(--bg-input)] border border-[var(--border-subtle)] p-3 text-[11px]">
-          <div className="text-[var(--text-muted)]">Répertoire local v2 (isolé de la v1)</div>
-          <div className="font-mono-code text-[var(--text-primary)] mt-1 break-all allow-select">
-            {dataDir}
-          </div>
         </div>
       </div>
-    </Modal>
+    </div>
   );
 }

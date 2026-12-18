@@ -8,6 +8,8 @@ export const DEFAULT_UI_SETTINGS: UiSettings = {
   lock_on_tray_minimize: false,
   start_minimized: false,
   clipboard_clear_secs: 20,
+  lock_on_windows_lock: true,
+  idle_lock_minutes: 15,
   confirm_exit_active_sessions: true,
   anydesk_path: null,
   rustdesk_path: null,

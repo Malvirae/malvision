@@ -21,6 +21,7 @@ import type { UiThemeMode, VaultSummary } from "../../types/models";
 interface TitlebarProps {
   vaults: VaultSummary[];
   themeMode: UiThemeMode;
+  isPortable: boolean;
   sidebarCollapsed: boolean;
   onToggleSidebar: () => void;
   onOpenPalette: () => void;
@@ -32,6 +33,7 @@ interface TitlebarProps {
 export function Titlebar({
   vaults,
   themeMode,
+  isPortable,
   sidebarCollapsed,
   onToggleSidebar,
   onOpenPalette,
@@ -86,6 +88,11 @@ export function Titlebar({
           <span className="font-mono-code text-[9.5px] px-1.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-hover)] font-semibold">
             2.0
           </span>
+          {isPortable && (
+            <span className="font-mono-code text-[9px] px-1.5 py-0.5 rounded-full bg-emerald-500/18 border border-emerald-400/35 text-emerald-400 font-semibold tracking-wider">
+              PORTABLE
+            </span>
+          )}
         </div>
 
         <div className="hidden lg:flex items-center gap-1.5">

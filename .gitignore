@@ -10,6 +10,7 @@ build/
 .vite/
 apps/desktop/src-tauri/target/
 apps/desktop/src-tauri/gen/
+dist-release/
 *.log
 .env
 .env.local

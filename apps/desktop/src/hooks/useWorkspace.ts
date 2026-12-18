@@ -58,10 +58,33 @@ export function useWorkspace(
       }
     });
 
+    const unlistenAppLocked = listen<string>("app:locked", async (ev) => {
+      try {
+        await reloadAll();
+        const reason = ev.payload;
+        if (reason === "windows_lock") {
+          pushToast(
+            "Coffres verrouillés (Win+L)",
+            "warning",
+            "Session Windows verrouillée — presse-papiers purgé.",
+          );
+        } else if (reason === "idle") {
+          pushToast(
+            "Coffres verrouillés après inactivité",
+            "warning",
+            "Délai d'inactivité dépassé — presse-papiers purgé.",
+          );
+        } else {
+          pushToast("Coffres protégés verrouillés", "warning");
+        }
+      } catch {
+        // ignore
+      }
+    });
+
     const unlistenLocked = listen("vaults:locked", async () => {
       try {
         await reloadAll();
-        pushToast("Coffres protégés verrouillés", "warning");
       } catch {
         // ignore
       }
@@ -83,6 +106,7 @@ export function useWorkspace(
 
     return () => {
       void unlistenExternal.then((fn) => fn());
+      void unlistenAppLocked.then((fn) => fn());
       void unlistenLocked.then((fn) => fn());
       void unlistenWorkspace.then((fn) => fn());
       void unlistenSettings.then((fn) => fn());

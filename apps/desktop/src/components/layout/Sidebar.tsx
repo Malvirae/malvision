@@ -130,49 +130,23 @@ export function Sidebar({
       className="lg-island relative shrink-0 h-full rounded-[22px] overflow-hidden flex flex-col"
     >
       <div className="relative z-10 p-3 gap-2.5 flex flex-col border-b border-[var(--border-subtle)]">
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={onNewConnection}
-            className="motion-fast btn-primary-glass flex-1 h-7 px-3 rounded-full text-xs font-medium inline-flex items-center justify-center gap-1 cursor-pointer"
+            className="motion-fast btn-primary-glass flex-1 min-w-0 h-8 px-3 rounded-full text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" />
-            Connexion
+            <Plus className="w-3.5 h-3.5 shrink-0" />
+            <span>Connexion</span>
           </button>
           <button
             type="button"
             onClick={onNewFolder}
             title="Nouveau dossier"
-            className="motion-fast btn-secondary-glass h-7 px-2.5 rounded-full text-xs inline-flex items-center gap-1 cursor-pointer"
+            className="motion-fast btn-secondary-glass h-8 px-3 rounded-full text-xs inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer"
           >
-            <FolderPlus className="w-3.5 h-3.5" />
-            Dossier
-          </button>
-          <button
-            type="button"
-            onClick={onExpandAll}
-            title="Tout déplier"
-            className="motion-fast h-7 w-7 rounded-full hover:bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center cursor-pointer"
-          >
-            <ChevronsUpDown className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={onCollapseAll}
-            title="Tout replier"
-            className="motion-fast h-7 w-7 rounded-full hover:bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center cursor-pointer"
-          >
-            <ChevronsDownUp className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={onRefreshProbes}
-            title="Actualiser les statuts UP/DOWN"
-            className="motion-fast h-7 w-7 rounded-full hover:bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center cursor-pointer"
-          >
-            <Activity
-              className={`w-3.5 h-3.5 ${isScanningProbes ? "animate-spin text-emerald-400" : ""}`}
-            />
+            <FolderPlus className="w-3.5 h-3.5 shrink-0" />
+            <span>Dossier</span>
           </button>
         </div>
 
@@ -195,7 +169,7 @@ export function Sidebar({
             title="Filtrer par protocole"
             className="h-7 px-2.5 rounded-full glass-input text-[11px] text-[var(--text-secondary)] focus:outline-none shrink-0"
           >
-            <option value="all">Proto</option>
+            <option value="all">Protocole</option>
             {PROTOCOLS.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.label}
@@ -260,8 +234,38 @@ export function Sidebar({
         )}
 
         <div>
-          <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-            Arborescence
+          <div className="px-2 pb-1 flex items-center justify-between gap-1">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              Arborescence
+            </span>
+            <div className="flex items-center gap-0.5">
+              <button
+                type="button"
+                onClick={onExpandAll}
+                title="Tout déplier"
+                className="motion-fast h-5 w-5 rounded-full hover:bg-[var(--lg-card-hover-bg)] text-[var(--text-muted)] hover:text-[var(--text-primary)] inline-flex items-center justify-center cursor-pointer"
+              >
+                <ChevronsUpDown className="w-3 h-3" />
+              </button>
+              <button
+                type="button"
+                onClick={onCollapseAll}
+                title="Tout replier"
+                className="motion-fast h-5 w-5 rounded-full hover:bg-[var(--lg-card-hover-bg)] text-[var(--text-muted)] hover:text-[var(--text-primary)] inline-flex items-center justify-center cursor-pointer"
+              >
+                <ChevronsDownUp className="w-3 h-3" />
+              </button>
+              <button
+                type="button"
+                onClick={onRefreshProbes}
+                title="Actualiser les statuts UP/DOWN"
+                className="motion-fast h-5 w-5 rounded-full hover:bg-[var(--lg-card-hover-bg)] text-[var(--text-muted)] hover:text-[var(--text-primary)] inline-flex items-center justify-center cursor-pointer"
+              >
+                <Activity
+                  className={`w-3 h-3 ${isScanningProbes ? "animate-spin text-emerald-400" : ""}`}
+                />
+              </button>
+            </div>
           </div>
           <SidebarTree
             roots={roots}

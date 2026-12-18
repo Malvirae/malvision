@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { api } from "./lib/api";
 import { DEFAULT_UI_SETTINGS } from "./lib/defaultSettings";
-import type { TreeFilter } from "./lib/tree";
+import { useAppFilters } from "./hooks/useAppFilters";
 import { useAppOverlayState } from "./hooks/useAppOverlayState";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useNetworkProbes } from "./hooks/useNetworkProbes";
@@ -44,12 +44,30 @@ export function App() {
 
   const [sidebarWidthPreview, setSidebarWidthPreview] = useState<number | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [filter, setFilter] = useState<TreeFilter>({ query: "", scope: "all", protocol: "all" });
-  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
-  const [selectedConnectionId, setSelectedConnectionId] = useState<string | null>(null);
-  const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const tabs = useWorkspaceTabs({ applyWorkspace, pushToast });
+
+  const {
+    filter,
+    expandedIds,
+    setExpandedIds,
+    selectedConnectionId,
+    setSelectedConnectionId,
+    selectedFolderId,
+    setSelectedFolderId,
+    selectedTag,
+    setSelectedTag,
+    handleToggleExpand,
+    handleSelectFolder,
+    handleSelectFolderFromPalette,
+    handleSelectConnection,
+    handleToggleTag,
+    handleFilterChange,
+    handleSelectTab,
+    resetDashboardFilters,
+  } = useAppFilters({ workspace, focusTab: tabs.focusTab });
+
   const overlays = useAppOverlayState(selectedFolderId);
 
   const actions = useWorkspaceActions({
@@ -63,8 +81,6 @@ export function App() {
     reloadAll,
     pushToast,
   });
-
-  const tabs = useWorkspaceTabs({ applyWorkspace, pushToast });
 
   const net = useNetworkProbes({
     connections: workspace.connections,
@@ -126,6 +142,7 @@ export function App() {
       <Titlebar
         vaults={workspace.vaults}
         themeMode={settings.theme_mode}
+        isPortable={bootstrap.is_portable}
         sidebarCollapsed={sidebarCollapsed}
         onToggleSidebar={() => setSidebarCollapsed((c) => !c)}
         onOpenPalette={() => overlays.setPaletteOpen(true)}
@@ -155,7 +172,7 @@ export function App() {
                 }}
                 searchInputRef={searchInputRef}
                 filter={filter}
-                onFilterChange={setFilter}
+                onFilterChange={handleFilterChange}
                 folders={workspace.folders}
                 connections={workspace.connections}
                 expandedIds={expandedIds}
@@ -164,23 +181,13 @@ export function App() {
                 onRefreshProbes={() => void net.refreshAll()}
                 selectedConnectionId={selectedConnectionId}
                 selectedFolderId={selectedFolderId}
-                onToggleExpand={(id) =>
-                  setExpandedIds((prev) => {
-                    const next = new Set(prev);
-                    if (next.has(id)) next.delete(id);
-                    else next.add(id);
-                    return next;
-                  })
-                }
+                onToggleExpand={handleToggleExpand}
                 onExpandAll={() =>
                   setExpandedIds(new Set(workspace.folders.map((f) => f.folder.id)))
                 }
                 onCollapseAll={() => setExpandedIds(new Set())}
-                onSelectFolder={(id) => {
-                  setSelectedFolderId(id);
-                  tabs.focusTab(0, HOME_TAB_ID);
-                }}
-                onSelectConnection={setSelectedConnectionId}
+                onSelectFolder={handleSelectFolder}
+                onSelectConnection={handleSelectConnection}
                 onLaunchConnection={(item) => void tabs.openSessionForConnection(item)}
                 onContextMenuFolder={(item, x, y) =>
                   overlays.setContextMenu({ kind: "folder", item, x, y })
@@ -215,6 +222,7 @@ export function App() {
               selectedConnection={selectedConnection}
               selectedConnectionId={selectedConnectionId}
               selectedFolderId={selectedFolderId}
+              selectedTag={selectedTag}
               sessions={tabs.sessions}
               panes={tabs.panes}
               layoutMode={tabs.layoutMode}
@@ -222,7 +230,7 @@ export function App() {
               focusedPaneIndex={tabs.focusedPaneIndex}
               onRatioChange={tabs.setSplitRatio}
               onFocusPane={tabs.setFocusedPaneIndex}
-              onSelectTab={tabs.focusTab}
+              onSelectTab={handleSelectTab}
               onCloseTab={(sid) => void tabs.closeTab(sid)}
               onCloseOtherTabs={(p, keep) => void tabs.closeOtherTabs(p, keep)}
               onDuplicateSession={(sid) => void tabs.duplicateSessionTab(sid)}
@@ -238,7 +246,11 @@ export function App() {
               onCloseSplit={tabs.closeSplit}
               onOpenPalette={() => overlays.setPaletteOpen(true)}
               onClearFolderFilter={() => setSelectedFolderId(null)}
-              onSelectConnection={setSelectedConnectionId}
+              onSelectTag={setSelectedTag}
+              onToggleTag={handleToggleTag}
+              onClearTagFilter={() => setSelectedTag(null)}
+              onResetAllFilters={resetDashboardFilters}
+              onSelectConnection={handleSelectConnection}
               onLaunchConnection={(item) => void tabs.openSessionForConnection(item)}
               onLaunchConnectionInPane={(item, pane) =>
                 void tabs.openSessionForConnection(item, pane)
@@ -359,11 +371,8 @@ export function App() {
         onOpenSettings={() => overlays.setSettingsOpen(true)}
         onNewConnection={() => overlays.openNewConnection()}
         onToggleTheme={handleToggleTheme}
-        onSelectFolder={(folderId) => {
-          setSelectedFolderId(folderId);
-          setExpandedIds((prev) => new Set(prev).add(folderId));
-          tabs.focusTab(0, HOME_TAB_ID);
-        }}
+        onSelectFolder={handleSelectFolderFromPalette}
+        onSelectTag={handleToggleTag}
         onFocusSession={tabs.focusSessionById}
         onLaunchConnection={(item) => void tabs.openSessionForConnection(item)}
         onImportV1={() => void actions.handleImportV1Action()}

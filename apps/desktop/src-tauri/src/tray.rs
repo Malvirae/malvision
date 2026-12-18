@@ -1,8 +1,11 @@
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 
+use crate::rdp_manager::destroy_all_rdp_sessions;
+use crate::session_lock::{lock_all_protected_vaults, shutdown_session_lock_watcher};
 use crate::state::AppState;
+use crate::web_manager::close_all_web_sessions;
 
 const MENU_OPEN: &str = "tray_open";
 const MENU_LOCK_ALL: &str = "tray_lock_all";
@@ -27,7 +30,17 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(|app, event| match event.id().as_ref() {
             MENU_OPEN => show_main_window(app),
             MENU_LOCK_ALL => lock_protected_vaults(app),
-            MENU_QUIT => app.exit(0),
+            MENU_QUIT => {
+                let state = app.state::<AppState>();
+                state.purge_clipboard_if_owned();
+                state.disconnect_all_ssh_sessions();
+                state.disconnect_all_file_sessions();
+                state.cancel_all_net_tasks();
+                shutdown_session_lock_watcher(&state);
+                destroy_all_rdp_sessions(app);
+                close_all_web_sessions(app);
+                app.exit(0);
+            }
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {
@@ -58,18 +71,5 @@ pub fn show_main_window(app: &AppHandle) {
 }
 
 pub(crate) fn lock_protected_vaults(app: &AppHandle) {
-    let state = app.state::<AppState>();
-    if let Ok(mut mgr) = state.lock_manager() {
-        let ids: Vec<_> = mgr
-            .registry()
-            .vaults()
-            .iter()
-            .filter(|v| v.protection == malvision_core::VaultProtection::MasterPassword)
-            .map(|v| v.id)
-            .collect();
-        for id in ids {
-            let _ = mgr.lock_vault(id);
-        }
-        let _ = app.emit("vaults:locked", ());
-    }
+    lock_all_protected_vaults(app, "tray");
 }

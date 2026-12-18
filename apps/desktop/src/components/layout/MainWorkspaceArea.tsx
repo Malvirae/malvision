@@ -36,6 +36,7 @@ interface MainWorkspaceAreaProps {
   selectedConnection: MergedConnection | null;
   selectedConnectionId: string | null;
   selectedFolderId: string | null;
+  selectedTag: string | null;
   sessions: SessionTab[];
   panes: [PaneState, PaneState];
   layoutMode: LayoutMode;
@@ -63,6 +64,10 @@ interface MainWorkspaceAreaProps {
   onCloseSplit: () => void;
   onOpenPalette: () => void;
   onClearFolderFilter: () => void;
+  onSelectTag: (tag: string | null) => void;
+  onToggleTag: (tag: string) => void;
+  onClearTagFilter: () => void;
+  onResetAllFilters: () => void;
   onSelectConnection: (id: string | null) => void;
   onLaunchConnection: (item: MergedConnection) => void;
   onLaunchConnectionInPane: (item: MergedConnection, paneIndex: 0 | 1) => void;
@@ -105,6 +110,7 @@ export function MainWorkspaceArea({
   selectedConnection,
   selectedConnectionId,
   selectedFolderId,
+  selectedTag,
   sessions,
   panes,
   layoutMode,
@@ -128,6 +134,10 @@ export function MainWorkspaceArea({
   onCloseSplit,
   onOpenPalette,
   onClearFolderFilter,
+  onSelectTag,
+  onToggleTag,
+  onClearTagFilter,
+  onResetAllFilters,
   onSelectConnection,
   onLaunchConnection,
   onLaunchConnectionInPane,
@@ -237,7 +247,12 @@ export function MainWorkspaceArea({
             recentEntries={workspace.recent_connections}
             selectedConnectionId={selectedConnectionId}
             selectedFolderId={selectedFolderId}
+            selectedTag={selectedTag}
             onClearFolderFilter={onClearFolderFilter}
+            onSelectTag={onSelectTag}
+            onToggleTag={onToggleTag}
+            onClearTagFilter={onClearTagFilter}
+            onResetAllFilters={onResetAllFilters}
             onSelectConnection={onSelectConnection}
             onLaunchConnection={onLaunchConnection}
             onToggleFavorite={onToggleFavorite}
@@ -306,6 +321,8 @@ export function MainWorkspaceArea({
             (v) => v.id !== selectedConnection.source_vault_id,
           )}
           clipboardClearSecs={clipboardClearSecs}
+          selectedTag={selectedTag}
+          onClickTag={onToggleTag}
           onClose={() => onSelectConnection(null)}
           onConnect={onLaunchConnection}
           onSendWol={onSendWol}

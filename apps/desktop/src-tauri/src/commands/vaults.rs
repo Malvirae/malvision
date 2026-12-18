@@ -20,7 +20,12 @@ pub fn get_bootstrap_state(state: State<'_, AppState>) -> Result<BootstrapStateD
     let mgr = state.lock_manager()?;
     let settings = state.lock_settings()?;
     let data_dir = state.data_dir.display().to_string();
-    Ok(build_bootstrap_state(&mgr, &settings, &data_dir))
+    Ok(build_bootstrap_state(
+        &mgr,
+        &settings,
+        &data_dir,
+        state.is_portable,
+    ))
 }
 
 #[tauri::command]
@@ -33,7 +38,12 @@ pub fn set_onboarding_completed(
         .map_err(|e| e.to_string())?;
     let settings = state.lock_settings()?;
     let data_dir = state.data_dir.display().to_string();
-    Ok(build_bootstrap_state(&mgr, &settings, &data_dir))
+    Ok(build_bootstrap_state(
+        &mgr,
+        &settings,
+        &data_dir,
+        state.is_portable,
+    ))
 }
 
 #[tauri::command]
@@ -102,6 +112,7 @@ pub fn lock_vault(
 ) -> Result<WorkspaceSnapshotDto, String> {
     let mut mgr = state.lock_manager()?;
     mgr.lock_vault(vault_id).map_err(|e| e.to_string())?;
+    state.purge_clipboard_if_owned();
     build_workspace_snapshot(&mgr)
 }
 
@@ -121,8 +132,11 @@ pub fn lock_all_vaults(
     for id in ids {
         let _ = mgr.lock_vault(id);
     }
+    state.purge_clipboard_if_owned();
     let snapshot = build_workspace_snapshot(&mgr)?;
     let _ = app.emit("vaults:locked", ());
+    let _ = app.emit("vaults:changed", ());
+    let _ = app.emit("app:locked", "manual");
     Ok(snapshot)
 }
 

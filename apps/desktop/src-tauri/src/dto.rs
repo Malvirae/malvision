@@ -30,6 +30,7 @@ pub struct BootstrapStateDto {
     pub vaults: Vec<VaultSummaryDto>,
     pub ui_settings: UiSettings,
     pub data_dir: String,
+    pub is_portable: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -153,6 +154,7 @@ pub fn build_bootstrap_state(
     manager: &VaultManager,
     settings: &UiSettings,
     data_dir: &str,
+    is_portable: bool,
 ) -> BootstrapStateDto {
     BootstrapStateDto {
         onboarding_completed: manager.registry().onboarding_completed(),
@@ -160,6 +162,7 @@ pub fn build_bootstrap_state(
         vaults: build_vault_summaries(manager),
         ui_settings: settings.clone(),
         data_dir: data_dir.to_string(),
+        is_portable,
     }
 }
 

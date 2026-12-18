@@ -60,6 +60,7 @@ interface AppModalsProps {
   onNewConnection: () => void;
   onToggleTheme: () => void;
   onSelectFolder: (folderId: string) => void;
+  onSelectTag: (tagName: string) => void;
   onFocusSession: (sessionId: string) => void;
   onLaunchConnection: (item: MergedConnection) => void;
   onImportV1: () => void;
@@ -102,6 +103,7 @@ export function AppModals({
   onNewConnection,
   onToggleTheme,
   onSelectFolder,
+  onSelectTag,
   onFocusSession,
   onLaunchConnection,
   onImportV1,
@@ -233,8 +235,10 @@ export function AppModals({
         open={settingsOpen}
         settings={settings}
         dataDir={bootstrap.data_dir}
+        isPortable={bootstrap.is_portable}
         onClose={onCloseSettings}
         onSave={onSaveSettings}
+        onToast={pushToast}
       />
 
       <NetworkDiagnosticsModal
@@ -268,6 +272,7 @@ export function AppModals({
         onFocusSession={onFocusSession}
         onLaunchConnection={onLaunchConnection}
         onSelectFolder={onSelectFolder}
+        onSelectTag={onSelectTag}
         onCopySnippet={(s: Snippet) => {
           void navigator.clipboard.writeText(s.command);
           pushToast("Snippet copié", "success", s.name);

@@ -4,6 +4,7 @@ import {
   Code2,
   Database,
   Folder,
+  Hash,
   Lock,
   Monitor,
   MonitorCheck,
@@ -20,9 +21,10 @@ import { ProtocolBadge } from "../ui/Badge";
 
 interface PaletteItem {
   id: string;
-  group: "Sessions ouvertes" | "Connexions" | "Dossiers" | "Snippets" | "Actions";
+  group: "Sessions ouvertes" | "Connexions" | "Dossiers" | "Tags" | "Snippets" | "Actions";
   title: string;
   subtitle?: string;
+  searchExtra?: string;
   icon?: React.ReactNode;
   connection?: MergedConnection;
   onExecute: () => void;
@@ -38,6 +40,7 @@ interface CommandPaletteProps {
   onFocusSession: (sessionId: string) => void;
   onLaunchConnection: (item: MergedConnection) => void;
   onSelectFolder: (folderId: string) => void;
+  onSelectTag: (tagName: string) => void;
   onCopySnippet: (snippet: Snippet) => void;
   onNewConnection: () => void;
   onToggleTheme: () => void;
@@ -59,6 +62,7 @@ export function CommandPalette({
   onFocusSession,
   onLaunchConnection,
   onSelectFolder,
+  onSelectTag,
   onCopySnippet,
   onNewConnection,
   onToggleTheme,
@@ -99,8 +103,28 @@ export function CommandPalette({
       group: "Connexions",
       title: c.connection.name,
       subtitle: formatHostPort(c.connection.host, c.connection.protocol, c.connection.port),
+      searchExtra: c.tag_names.map((t) => `${t} #${t}`).join(" "),
       connection: c,
       onExecute: () => onLaunchConnection(c),
+    }));
+
+    const tagCounts = new Map<string, { display: string; count: number }>();
+    for (const c of connections) {
+      for (const t of c.tag_names) {
+        const key = t.toLowerCase();
+        const prev = tagCounts.get(key);
+        if (prev) prev.count += 1;
+        else tagCounts.set(key, { display: t, count: 1 });
+      }
+    }
+    const tagItems: PaletteItem[] = Array.from(tagCounts.values()).map((t) => ({
+      id: `tag-${t.display}`,
+      group: "Tags",
+      title: `#${t.display}`,
+      subtitle: `Filtrer le Cockpit (${t.count} connexion${t.count > 1 ? "s" : ""})`,
+      searchExtra: t.display,
+      icon: <Hash className="w-3.5 h-3.5 text-[var(--accent-hover)]" />,
+      onExecute: () => onSelectTag(t.display),
     }));
 
     const folderItems: PaletteItem[] = folders.map((f) => ({
@@ -183,7 +207,7 @@ export function CommandPalette({
       },
     ];
 
-    return [...sessionItems, ...connItems, ...folderItems, ...snippetItems, ...actions];
+    return [...sessionItems, ...connItems, ...folderItems, ...tagItems, ...snippetItems, ...actions];
   }, [
     sessions,
     connections,
@@ -192,6 +216,7 @@ export function CommandPalette({
     onFocusSession,
     onLaunchConnection,
     onSelectFolder,
+    onSelectTag,
     onCopySnippet,
     onNewConnection,
     onToggleTheme,
@@ -206,15 +231,18 @@ export function CommandPalette({
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return allItems.slice(0, 18);
+    const bareQ = q.startsWith("#") ? q.slice(1) : q;
     return allItems
       .map((item) => {
-        const hay = `${item.title} ${item.subtitle ?? ""} ${item.group}`.toLowerCase();
-        if (hay.includes(q)) return { item, score: item.title.toLowerCase().startsWith(q) ? 3 : 2 };
-        let qi = 0;
-        for (let i = 0; i < hay.length && qi < q.length; i += 1) {
-          if (hay[i] === q[qi]) qi += 1;
+        const hay = `${item.title} ${item.subtitle ?? ""} ${item.searchExtra ?? ""} ${item.group}`.toLowerCase();
+        if (hay.includes(q) || (bareQ.length > 0 && hay.includes(bareQ))) {
+          return { item, score: item.title.toLowerCase().startsWith(q) ? 3 : 2 };
         }
-        return qi === q.length ? { item, score: 1 } : null;
+        let qi = 0;
+        for (let i = 0; i < hay.length && qi < bareQ.length; i += 1) {
+          if (hay[i] === bareQ[qi]) qi += 1;
+        }
+        return bareQ.length > 0 && qi === bareQ.length ? { item, score: 1 } : null;
       })
       .filter((x): x is { item: PaletteItem; score: number } => Boolean(x))
       .sort((a, b) => b.score - a.score)

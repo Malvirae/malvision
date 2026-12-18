@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import type {
+  AppInfoDto,
   BootstrapState,
   DetectedExternalApps,
   ExternalLaunchResult,
@@ -17,6 +18,7 @@ import type {
   SshSessionSnapshot,
   TunnelStatusInfo,
   UiSettings,
+  UpdateCheckResultDto,
   V1ImportReport,
   VaultSummary,
   WebBounds,
@@ -269,6 +271,11 @@ export const api = {
   detectExternalApps: () => invoke<DetectedExternalApps>("detect_external_apps"),
   externalLaunch: (sessionId: string) =>
     invoke<ExternalLaunchResult>("external_launch", { sessionId }),
+
+  appGetInfo: () => invoke<AppInfoDto>("app_get_info"),
+  appOpenDataDir: () => invoke<void>("app_open_data_dir"),
+  appCheckUpdates: () => invoke<UpdateCheckResultDto>("app_check_updates"),
+  appExportDiagnostics: () => invoke<string>("app_export_diagnostics"),
 };
 
 export async function pickVaultToOpen(): Promise<string | null> {

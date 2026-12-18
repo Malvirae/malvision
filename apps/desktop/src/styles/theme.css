@@ -29,6 +29,13 @@
     rgba(255, 255, 255, 0.03) 66%,
     rgba(255, 255, 255, 0.19) 100%
   );
+  --lg-card-border-gradient: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.08) 45%,
+    rgba(255, 255, 255, 0.03) 70%,
+    rgba(255, 255, 255, 0.10) 100%
+  );
   --lg-pill-slider-bg: linear-gradient(
     180deg,
     rgba(124, 134, 255, 0.36) 0%,
@@ -103,6 +110,13 @@
     rgba(255, 255, 255, 0.42) 45%,
     rgba(148, 163, 184, 0.18) 70%,
     rgba(255, 255, 255, 0.85) 100%
+  );
+  --lg-card-border-gradient: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(255, 255, 255, 0.32) 45%,
+    rgba(148, 163, 184, 0.12) 70%,
+    rgba(255, 255, 255, 0.62) 100%
   );
   --lg-pill-slider-bg: linear-gradient(
     180deg,

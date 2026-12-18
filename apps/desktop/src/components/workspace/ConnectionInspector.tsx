@@ -33,6 +33,8 @@ interface ConnectionInspectorProps {
   vault?: VaultSummary;
   otherVaults: VaultSummary[];
   clipboardClearSecs: number;
+  selectedTag: string | null;
+  onClickTag: (tag: string) => void;
   onClose: () => void;
   onConnect: (item: MergedConnection) => void;
   onSendWol: (item: MergedConnection) => void;
@@ -59,6 +61,8 @@ export function ConnectionInspector({
   vault,
   otherVaults,
   clipboardClearSecs,
+  selectedTag,
+  onClickTag,
   onClose,
   onConnect,
   onSendWol,
@@ -296,7 +300,11 @@ export function ConnectionInspector({
           onCancelWake={onCancelWake}
         />
 
-        <InspectorMetadataSection item={item} />
+        <InspectorMetadataSection
+          item={item}
+          selectedTag={selectedTag}
+          onClickTag={onClickTag}
+        />
 
         <InspectorTransferAndNotes
           connectionId={item.connection.id}

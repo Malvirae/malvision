@@ -5,11 +5,14 @@ mod dto;
 mod dto_requests;
 mod file_manager;
 mod net_monitor;
+mod paths;
 mod rdp_manager;
+mod session_lock;
 mod sessions;
 mod ssh_manager;
 mod state;
 mod tray;
+mod updater;
 mod web_manager;
 
 use std::sync::atomic::Ordering;
@@ -70,6 +73,7 @@ pub fn run() {
             });
 
             net_monitor::spawn_net_monitor_loop(app.handle().clone());
+            session_lock::spawn_session_security_watchers(app.handle().clone());
 
             Ok(())
         })
@@ -131,9 +135,11 @@ pub fn run() {
                     }
                 }
 
+                state.purge_clipboard_if_owned();
                 state.disconnect_all_ssh_sessions();
                 state.disconnect_all_file_sessions();
                 state.cancel_all_net_tasks();
+                session_lock::shutdown_session_lock_watcher(&state);
                 destroy_all_rdp_sessions(app);
                 close_all_web_sessions(app);
                 app.exit(0);
@@ -237,6 +243,10 @@ pub fn run() {
             commands::net::net_diag_cancel,
             commands::net::net_wol_wake_and_wait,
             commands::net::net_wol_cancel_wait,
+            commands::app_info::app_get_info,
+            commands::app_info::app_open_data_dir,
+            commands::app_info::app_check_updates,
+            commands::app_info::app_export_diagnostics,
         ]);
 
     #[allow(clippy::expect_used)]

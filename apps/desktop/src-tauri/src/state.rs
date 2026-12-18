@@ -1,11 +1,11 @@
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use malvision_crypto::WindowsDpapiSealer;
+use malvision_crypto::{SecretString, WindowsDpapiSealer};
 use malvision_vault::VaultManager;
-use malvision_vault::fs_util::{atomic_write_file, default_v2_data_dir};
+use malvision_vault::fs_util::atomic_write_file;
 use serde::{Deserialize, Serialize};
 
 use crate::file_manager::FileSessionManager;
@@ -51,6 +51,10 @@ pub struct UiSettings {
     pub start_minimized: bool,
     #[serde(default = "default_clipboard_clear_secs")]
     pub clipboard_clear_secs: u64,
+    #[serde(default = "default_lock_on_windows_lock")]
+    pub lock_on_windows_lock: bool,
+    #[serde(default = "default_idle_lock_minutes")]
+    pub idle_lock_minutes: u32,
     #[serde(default = "default_confirm_exit_active_sessions")]
     pub confirm_exit_active_sessions: bool,
     #[serde(default)]
@@ -75,6 +79,14 @@ const fn default_sidebar_width() -> u16 {
 
 const fn default_clipboard_clear_secs() -> u64 {
     20
+}
+
+const fn default_lock_on_windows_lock() -> bool {
+    true
+}
+
+const fn default_idle_lock_minutes() -> u32 {
+    15
 }
 
 const fn default_confirm_exit_active_sessions() -> bool {
@@ -107,6 +119,8 @@ impl Default for UiSettings {
             lock_on_tray_minimize: false,
             start_minimized: false,
             clipboard_clear_secs: default_clipboard_clear_secs(),
+            lock_on_windows_lock: default_lock_on_windows_lock(),
+            idle_lock_minutes: default_idle_lock_minutes(),
             confirm_exit_active_sessions: default_confirm_exit_active_sessions(),
             anydesk_path: None,
             rustdesk_path: None,
@@ -123,6 +137,7 @@ impl UiSettings {
     pub fn clamped(mut self) -> Self {
         self.sidebar_width = self.sidebar_width.clamp(240, 460);
         self.clipboard_clear_secs = self.clipboard_clear_secs.clamp(5, 300);
+        self.idle_lock_minutes = self.idle_lock_minutes.min(240);
         self.status_probe_interval_secs = self.status_probe_interval_secs.clamp(15, 600);
         self.status_probe_timeout_ms = self.status_probe_timeout_ms.clamp(500, 10_000);
         if !matches!(
@@ -146,13 +161,17 @@ pub struct AppState {
     pub net: Arc<Mutex<NetMonitorState>>,
     pub net_notify: Arc<tokio::sync::Notify>,
     pub quitting_confirmed: AtomicBool,
+    pub is_portable: bool,
     pub data_dir: PathBuf,
     pub clipboard_gen: Arc<AtomicU64>,
+    pub last_copied_secret: Arc<Mutex<Option<SecretString>>>,
+    pub session_lock_hwnd: Arc<AtomicIsize>,
 }
 
 impl AppState {
     pub fn bootstrap() -> Result<Self, String> {
-        let data_dir = default_v2_data_dir().map_err(|e| e.to_string())?;
+        let paths = crate::paths::resolve_app_paths()?;
+        let data_dir = paths.data_dir;
         let sealer = WindowsDpapiSealer;
         let manager = VaultManager::initialize(&data_dir, &sealer).map_err(|e| e.to_string())?;
         let settings = load_ui_settings(&data_dir)?.clamped();
@@ -168,9 +187,30 @@ impl AppState {
             net: Arc::new(Mutex::new(NetMonitorState::default())),
             net_notify: Arc::new(tokio::sync::Notify::new()),
             quitting_confirmed: AtomicBool::new(false),
+            is_portable: paths.is_portable,
             data_dir,
             clipboard_gen: Arc::new(AtomicU64::new(0)),
+            last_copied_secret: Arc::new(Mutex::new(None)),
+            session_lock_hwnd: Arc::new(AtomicIsize::new(0)),
         })
+    }
+
+    pub fn purge_clipboard_if_owned(&self) {
+        self.clipboard_gen.fetch_add(1, Ordering::SeqCst);
+        let secret_opt = self
+            .last_copied_secret
+            .lock()
+            .ok()
+            .and_then(|mut guard| guard.take());
+        let Some(secret) = secret_opt else {
+            return;
+        };
+        if let Ok(mut clipboard) = arboard::Clipboard::new()
+            && let Ok(current) = clipboard.get_text()
+            && current == secret.expose_secret()
+        {
+            let _ = clipboard.clear();
+        }
     }
 
     pub fn lock_manager(&self) -> Result<MutexGuard<'_, VaultManager>, String> {
@@ -283,6 +323,8 @@ mod tests {
             let settings = UiSettings {
                 theme_mode: mode,
                 dashboard_layout: layout,
+                lock_on_windows_lock: false,
+                idle_lock_minutes: 30,
                 confirm_exit_active_sessions: false,
                 enable_status_probes: false,
                 status_probe_interval_secs: 120,
@@ -295,6 +337,8 @@ mod tests {
             let loaded = load_ui_settings(dir.path()).expect("reload").clamped();
             assert_eq!(loaded.theme_mode, mode);
             assert_eq!(loaded.dashboard_layout, layout);
+            assert!(!loaded.lock_on_windows_lock);
+            assert_eq!(loaded.idle_lock_minutes, 30);
             assert!(!loaded.confirm_exit_active_sessions);
             assert!(!loaded.enable_status_probes);
             assert_eq!(loaded.status_probe_interval_secs, 120);
@@ -309,5 +353,7 @@ mod tests {
         assert_eq!(parsed.theme_mode, UiThemeMode::Dark);
         assert_eq!(parsed.dashboard_layout, DashboardLayout::List);
         assert_eq!(parsed.sidebar_width, 320);
+        assert!(parsed.lock_on_windows_lock);
+        assert_eq!(parsed.idle_lock_minutes, 15);
     }
 }

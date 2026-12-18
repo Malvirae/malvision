@@ -51,7 +51,7 @@ pub async fn external_launch(
         ext_cfg.remote_id.clone()
     };
 
-    let (anydesk_custom, rustdesk_custom, allow_rustdesk_cli, clear_secs, gen_counter) = {
+    let (anydesk_custom, rustdesk_custom, allow_rustdesk_cli, clear_secs, gen_counter, last_copied) = {
         let s = state.lock_settings()?;
         (
             s.anydesk_path.clone(),
@@ -59,6 +59,7 @@ pub async fn external_launch(
             s.allow_rustdesk_cli_password,
             s.clipboard_clear_secs,
             state.clipboard_gen.clone(),
+            state.last_copied_secret.clone(),
         )
     };
 
@@ -102,7 +103,7 @@ pub async fn external_launch(
     if outcome.password_mode == ExternalPasswordMode::ClipboardRecommended
         && let Some(sec) = secret
     {
-        copy_secret_with_clear(sec, clear_secs, gen_counter).await?;
+        copy_secret_with_clear(sec, clear_secs, gen_counter, last_copied).await?;
         copied_clear_secs = Some(clear_secs);
     }
 

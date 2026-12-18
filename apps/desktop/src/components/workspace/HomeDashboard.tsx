@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
-import { Activity, LayoutGrid, List, Plus } from "lucide-react";
+import { Activity, Folder, Hash, LayoutGrid, List, Plus, X } from "lucide-react";
 import { getProtocolMeta } from "../../lib/protocols";
+import { collectDescendantFolderIds } from "../../lib/tree";
 import type {
   DashboardLayout,
   HostProbeResult,
@@ -14,6 +15,7 @@ import { Button } from "../ui/Button";
 import { SegmentedControl, type SegmentOption } from "../ui/SegmentedControl";
 import { CockpitTable } from "./CockpitTable";
 import { ConnectionCard } from "./ConnectionCard";
+import { TagFilterPopover, type TagCountItem } from "./TagFilterPopover";
 
 type DashboardTab = "all" | "favorites" | "recent" | "offline";
 
@@ -31,7 +33,12 @@ interface HomeDashboardProps {
   recentEntries: RecentEntry[];
   selectedConnectionId: string | null;
   selectedFolderId: string | null;
+  selectedTag: string | null;
   onClearFolderFilter: () => void;
+  onSelectTag: (tag: string | null) => void;
+  onToggleTag: (tag: string) => void;
+  onClearTagFilter: () => void;
+  onResetAllFilters: () => void;
   onSelectConnection: (id: string) => void;
   onLaunchConnection: (item: MergedConnection) => void;
   onToggleFavorite: (id: string, current: boolean) => void;
@@ -56,7 +63,12 @@ export function HomeDashboard({
   recentEntries,
   selectedConnectionId,
   selectedFolderId,
+  selectedTag,
   onClearFolderFilter,
+  onSelectTag,
+  onToggleTag,
+  onClearTagFilter,
+  onResetAllFilters,
   onSelectConnection,
   onLaunchConnection,
   onToggleFavorite,
@@ -73,13 +85,40 @@ export function HomeDashboard({
     ? folders.find((f) => f.folder.id === selectedFolderId) ?? null
     : null;
 
-  const baseConnections = useMemo(
+  const descendantFolderIds = useMemo(
     () =>
-      selectedFolderId
-        ? connections.filter((c) => c.connection.folder_id === selectedFolderId)
-        : connections,
-    [connections, selectedFolderId],
+      selectedFolderId ? collectDescendantFolderIds(selectedFolderId, folders) : null,
+    [folders, selectedFolderId],
   );
+
+  const tagCounts = useMemo<TagCountItem[]>(() => {
+    const counts = new Map<string, { display: string; count: number }>();
+    for (const c of connections) {
+      for (const t of c.tag_names) {
+        const key = t.toLowerCase();
+        const prev = counts.get(key);
+        if (prev) {
+          prev.count += 1;
+        } else {
+          counts.set(key, { display: t, count: 1 });
+        }
+      }
+    }
+    return Array.from(counts.values())
+      .map((v) => ({ name: v.display, count: v.count }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  }, [connections]);
+
+  const baseConnections = useMemo(() => {
+    const byFolder = descendantFolderIds
+      ? connections.filter(
+          (c) => Boolean(c.connection.folder_id && descendantFolderIds.has(c.connection.folder_id)),
+        )
+      : connections;
+    if (!selectedTag) return byFolder;
+    const tagLower = selectedTag.toLowerCase();
+    return byFolder.filter((c) => c.tag_names.some((t) => t.toLowerCase() === tagLower));
+  }, [connections, descendantFolderIds, selectedTag]);
 
   const favoriteItems = useMemo(
     () => baseConnections.filter((c) => c.is_favorite || c.is_pinned),
@@ -132,6 +171,18 @@ export function HomeDashboard({
     [protoFilter, tabItems],
   );
 
+  const activeFilterCount =
+    (activeFolder ? 1 : 0) +
+    (selectedTag ? 1 : 0) +
+    (protoFilter !== "all" ? 1 : 0) +
+    (effectiveTab !== "all" ? 1 : 0);
+
+  const handleResetEverything = () => {
+    setProtoFilter("all");
+    setTab("all");
+    onResetAllFilters();
+  };
+
   const tabOptions: SegmentOption<DashboardTab>[] = [
     { value: "all", label: "Toutes", count: baseConnections.length },
     { value: "favorites", label: "Favoris", count: favoriteItems.length },
@@ -149,23 +200,53 @@ export function HomeDashboard({
   return (
     <div className="flex-1 h-full overflow-y-auto px-5 py-4 flex flex-col gap-3.5">
       <div className="flex items-center justify-between gap-4 flex-wrap">
-        <div className="min-w-0">
-          <h1 className="text-base font-semibold tracking-tight text-[var(--text-primary)] truncate">
-            {activeFolder ? `Dossier : ${activeFolder.folder.name}` : "Cockpit Connexions"}
-          </h1>
-          <p className="text-[11.5px] text-[var(--text-secondary)] mt-0.5">
-            {activeFolder
-              ? `${baseConnections.length} connexion(s) dans ce dossier`
+        <div className="min-w-0 flex flex-col gap-1.5">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h1 className="text-base font-semibold tracking-tight text-[var(--text-primary)] truncate">
+              Cockpit Connexions
+            </h1>
+            {activeFolder && (
+              <button
+                type="button"
+                onClick={onClearFolderFilter}
+                title="Retirer le filtre dossier"
+                className="motion-fast lg-pill h-6 px-2.5 rounded-full inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--lg-card-hover-bg)] cursor-pointer"
+              >
+                <Folder className="w-3 h-3 text-[var(--accent-hover)] shrink-0" />
+                <span className="truncate max-w-44">{activeFolder.folder.name}</span>
+                <X className="w-3 h-3 text-[var(--text-muted)] shrink-0" />
+              </button>
+            )}
+            {selectedTag && (
+              <button
+                type="button"
+                onClick={onClearTagFilter}
+                title="Retirer le filtre tag"
+                className="motion-fast h-6 px-2.5 rounded-full inline-flex items-center gap-1 text-[11px] font-medium bg-[var(--accent-soft)] border border-[var(--accent-ring)] text-[var(--accent-hover)] shadow-[0_0_12px_rgba(99,102,241,0.22)] cursor-pointer"
+              >
+                <Hash className="w-3 h-3 shrink-0" />
+                <span>{selectedTag}</span>
+                <X className="w-3 h-3 opacity-80 shrink-0" />
+              </button>
+            )}
+            {activeFilterCount >= 2 && (
+              <button
+                type="button"
+                onClick={handleResetEverything}
+                className="motion-fast text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)] underline underline-offset-2 cursor-pointer"
+              >
+                Réinitialiser les filtres
+              </button>
+            )}
+          </div>
+          <p className="text-[11.5px] text-[var(--text-secondary)]">
+            {activeFolder || selectedTag
+              ? `${baseConnections.length} connexion(s) correspondante(s)`
               : `${baseConnections.length} connexions · ${vaults.filter((v) => v.status === "unlocked").length}/${vaults.length} coffres actifs`}
           </p>
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
-          {activeFolder && (
-            <Button size="xs" variant="ghost" onClick={onClearFolderFilter}>
-              Tout afficher
-            </Button>
-          )}
           <button
             type="button"
             onClick={onRefreshProbes}
@@ -242,21 +323,33 @@ export function HomeDashboard({
               </button>
             );
           })}
+          <TagFilterPopover
+            tagCounts={tagCounts}
+            selectedTag={selectedTag}
+            onSelectTag={onSelectTag}
+          />
         </div>
       </div>
 
       {displayedConnections.length === 0 ? (
         <div className="lg-card rounded-2xl p-10 text-center flex flex-col items-center gap-3">
           <p className="text-xs text-[var(--text-secondary)]">
-            {baseConnections.length === 0
-              ? "Aucune connexion pour le moment."
-              : "Aucune connexion dans ce filtre."}
+            {activeFolder || selectedTag || protoFilter !== "all" || effectiveTab !== "all"
+              ? "Aucune connexion ne correspond aux filtres actifs."
+              : "Aucune connexion pour le moment."}
           </p>
-          {baseConnections.length === 0 && (
-            <Button variant="primary" size="sm" icon={<Plus className="w-3.5 h-3.5" />} onClick={onNewConnection}>
-              Créer une connexion
-            </Button>
-          )}
+          <div className="flex items-center gap-2">
+            {(activeFolder || selectedTag || protoFilter !== "all" || effectiveTab !== "all") && (
+              <Button variant="secondary" size="sm" onClick={handleResetEverything}>
+                Voir toutes les connexions
+              </Button>
+            )}
+            {baseConnections.length === 0 && (
+              <Button variant="primary" size="sm" icon={<Plus className="w-3.5 h-3.5" />} onClick={onNewConnection}>
+                Créer une connexion
+              </Button>
+            )}
+          </div>
         </div>
       ) : dashboardLayout === "list" ? (
         <CockpitTable
@@ -264,9 +357,11 @@ export function HomeDashboard({
           probeStatuses={probeStatuses}
           vaults={vaults}
           selectedConnectionId={selectedConnectionId}
+          selectedTag={selectedTag}
           onSelect={onSelectConnection}
           onLaunch={onLaunchConnection}
           onToggleFavorite={onToggleFavorite}
+          onClickTag={onToggleTag}
           onCopyHost={onCopyHost}
           onCopyPassword={onCopyPassword}
           onSendWol={onSendWol}
@@ -281,11 +376,13 @@ export function HomeDashboard({
               index={idx}
               probe={probeStatuses.get(item.connection.id)}
               selected={selectedConnectionId === item.connection.id}
+              selectedTag={selectedTag}
               onSelect={() => onSelectConnection(item.connection.id)}
               onLaunch={() => onLaunchConnection(item)}
               onToggleFavorite={() =>
                 onToggleFavorite(item.connection.id, item.is_favorite || item.is_pinned)
               }
+              onClickTag={onToggleTag}
               onCopyHost={onCopyHost}
               onSendWol={() => onSendWol(item)}
               onContextMenu={(x, y) => onContextMenuConnection(item, x, y)}
