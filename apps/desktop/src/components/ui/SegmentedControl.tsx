@@ -50,12 +50,12 @@ export function SegmentedControl<T extends string>({
     return () => ro.disconnect();
   }, [measure, options.length]);
 
-  const padCls = size === "xs" ? "px-2 py-1 text-[10.5px]" : "px-2.5 py-1 text-[11px]";
+  const padCls = size === "xs" ? "px-2.5 py-1 text-[10.5px]" : "px-3 py-1 text-[11px]";
 
   return (
     <div
       ref={containerRef}
-      className={`relative inline-flex items-center rounded-lg glass-input p-0.5 gap-0.5 ${
+      className={`relative inline-flex items-center rounded-full glass-input p-0.5 gap-0.5 ${
         fullWidth ? "w-full" : ""
       } ${className}`}
     >
@@ -65,13 +65,12 @@ export function SegmentedControl<T extends string>({
           style={{
             transform: `translateX(${pill.left - 2}px)`,
             width: `${pill.width}px`,
-            background: "var(--glass-pill-bg)",
-            borderColor: "var(--glass-pill-border)",
-            boxShadow: "var(--glass-pill-shadow)",
+            background: "var(--lg-pill-slider-bg)",
+            boxShadow: "var(--lg-pill-slider-shadow)",
             transition:
-              "transform 260ms cubic-bezier(0.16, 1, 0.3, 1), width 260ms cubic-bezier(0.16, 1, 0.3, 1)",
+              "transform 320ms cubic-bezier(0.34, 1.45, 0.64, 1), width 320ms cubic-bezier(0.34, 1.45, 0.64, 1)",
           }}
-          className="absolute top-0.5 bottom-0.5 left-0.5 rounded-md border pointer-events-none"
+          className="absolute top-0.5 bottom-0.5 left-0.5 rounded-full border border-[var(--glass-highlight)] pointer-events-none"
         />
       )}
 
@@ -86,7 +85,7 @@ export function SegmentedControl<T extends string>({
             }}
             type="button"
             onClick={() => onChange(opt.value)}
-            className={`relative z-10 inline-flex items-center justify-center gap-1.5 rounded-md font-medium cursor-pointer whitespace-nowrap transition-colors duration-150 ${
+            className={`relative z-10 inline-flex items-center justify-center gap-1.5 rounded-full font-medium cursor-pointer whitespace-nowrap transition-colors duration-150 ${
               fullWidth ? "flex-1" : ""
             } ${padCls} ${
               active

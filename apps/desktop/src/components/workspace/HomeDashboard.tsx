@@ -170,14 +170,18 @@ export function HomeDashboard({
             type="button"
             onClick={onRefreshProbes}
             title="Actualiser les sondes UP/DOWN"
-            className="glass-surface glass-surface-interactive h-7 px-2.5 rounded-lg inline-flex items-center gap-1.5 text-[11px] cursor-pointer"
+            className="motion-fast lg-pill h-7 px-3 rounded-full inline-flex items-center gap-1.5 text-[11px] hover:-translate-y-[1px] cursor-pointer"
           >
             <Activity
-              className={`w-3.5 h-3.5 ${isScanningProbes ? "status-pulse text-amber-400" : "text-emerald-400"}`}
+              className={`relative z-10 w-3.5 h-3.5 ${isScanningProbes ? "animate-spin text-amber-400" : "text-emerald-400"}`}
             />
-            <span className="font-mono-code font-medium text-emerald-400">{onlineCount} UP</span>
-            <span className="text-[var(--text-muted)]">·</span>
-            <span className="font-mono-code font-medium text-rose-400">{offlineCount} DOWN</span>
+            <span className="relative z-10 font-mono-code font-medium text-emerald-400">
+              {onlineCount} UP
+            </span>
+            <span className="relative z-10 text-[var(--text-muted)]">·</span>
+            <span className="relative z-10 font-mono-code font-medium text-rose-400">
+              {offlineCount} DOWN
+            </span>
           </button>
 
           <SegmentedControl<DashboardLayout>
@@ -189,7 +193,7 @@ export function HomeDashboard({
         </div>
       </div>
 
-      <div className="glass-surface rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-3 flex-wrap">
+      <div className="lg-card rounded-2xl px-3 py-2 flex items-center justify-between gap-3 flex-wrap">
         <SegmentedControl<DashboardTab>
           value={effectiveTab}
           onChange={setTab}
@@ -197,14 +201,14 @@ export function HomeDashboard({
           size="xs"
         />
 
-        <div className="flex items-center gap-1 flex-wrap">
+        <div className="relative z-10 flex items-center gap-1 flex-wrap">
           <button
             type="button"
             onClick={() => setProtoFilter("all")}
-            className={`motion-fast px-2 py-1 rounded-md text-[10.5px] font-medium cursor-pointer border ${
+            className={`motion-fast px-2.5 py-1 rounded-full text-[10.5px] font-medium cursor-pointer border ${
               protoFilter === "all"
                 ? "bg-[var(--accent-soft)] border-[var(--accent-ring)] text-[var(--accent-hover)]"
-                : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]"
+                : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--lg-card-hover-bg)]"
             }`}
           >
             Tous
@@ -223,13 +227,14 @@ export function HomeDashboard({
                         color: meta.accent,
                         backgroundColor: meta.softBg,
                         borderColor: `${meta.accent}55`,
+                        boxShadow: `0 0 12px ${meta.accent}24`,
                       }
                     : undefined
                 }
-                className={`motion-fast font-mono-code px-2 py-1 rounded-md text-[10.5px] font-medium cursor-pointer border inline-flex items-center gap-1 ${
+                className={`motion-fast font-mono-code px-2.5 py-1 rounded-full text-[10.5px] font-medium cursor-pointer border inline-flex items-center gap-1 ${
                   active
                     ? ""
-                    : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]"
+                    : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--lg-card-hover-bg)]"
                 }`}
               >
                 <span>{meta.badge}</span>
@@ -241,7 +246,7 @@ export function HomeDashboard({
       </div>
 
       {displayedConnections.length === 0 ? (
-        <div className="glass-surface rounded-xl border-dashed p-10 text-center flex flex-col items-center gap-3">
+        <div className="lg-card rounded-2xl p-10 text-center flex flex-col items-center gap-3">
           <p className="text-xs text-[var(--text-secondary)]">
             {baseConnections.length === 0
               ? "Aucune connexion pour le moment."

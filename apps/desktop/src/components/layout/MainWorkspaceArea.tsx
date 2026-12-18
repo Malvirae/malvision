@@ -223,67 +223,30 @@ export function MainWorkspaceArea({
             onCloseSplit={onCloseSplit}
           />
         ) : activeTabId === HOME_TAB_ID || !activeSession ? (
-          <div className="flex-1 min-w-0 min-h-0 flex">
-            <HomeDashboard
-              dashboardLayout={dashboardLayout}
-              onChangeDashboardLayout={onChangeDashboardLayout}
-              vaults={workspace.vaults}
-              folders={workspace.folders}
-              connections={workspace.connections}
-              probeStatuses={probeStatuses}
-              onlineCount={onlineCount}
-              offlineCount={offlineCount}
-              isScanningProbes={isScanningProbes}
-              onRefreshProbes={onRefreshProbes}
-              recentEntries={workspace.recent_connections}
-              selectedConnectionId={selectedConnectionId}
-              selectedFolderId={selectedFolderId}
-              onClearFolderFilter={onClearFolderFilter}
-              onSelectConnection={onSelectConnection}
-              onLaunchConnection={onLaunchConnection}
-              onToggleFavorite={onToggleFavorite}
-              onCopyHost={onCopyHost}
-              onCopyPassword={onCopyPassword}
-              onSendWol={onSendWol}
-              onNewConnection={onNewConnection}
-              onContextMenuConnection={onContextMenuConnection}
-            />
-            <ConnectionInspector
-              item={selectedConnection}
-              probe={
-                selectedConnection
-                  ? probeStatuses.get(selectedConnection.connection.id)
-                  : undefined
-              }
-              wolWatch={
-                selectedConnection
-                  ? wolWatches.get(selectedConnection.connection.id)
-                  : undefined
-              }
-              vault={workspace.vaults.find((v) => v.id === selectedConnection?.source_vault_id)}
-              otherVaults={writableVaults.filter(
-                (v) => v.id !== selectedConnection?.source_vault_id,
-              )}
-              clipboardClearSecs={clipboardClearSecs}
-              onClose={() => onSelectConnection(null)}
-              onConnect={onLaunchConnection}
-              onSendWol={onSendWol}
-              onProbeOne={onProbeOne}
-              onOpenNetworkDiag={onOpenNetworkDiag}
-              onWakeAndWait={onWakeAndWait}
-              onCancelWake={onCancelWake}
-              onCopyHost={onCopyHost}
-              onCopyPassword={onCopyPassword}
-              onToggleFavorite={onToggleFavorite}
-              onSavePersonalNotes={onSavePersonalNotes}
-              onSaveSharedNotes={onSaveSharedNotes}
-              onEdit={onEditConnection}
-              onDuplicate={onDuplicateConnection}
-              onMoveToVault={onMoveToVault}
-              onDuplicateToVault={onDuplicateToVault}
-              onDelete={onDeleteConnection}
-            />
-          </div>
+          <HomeDashboard
+            dashboardLayout={dashboardLayout}
+            onChangeDashboardLayout={onChangeDashboardLayout}
+            vaults={workspace.vaults}
+            folders={workspace.folders}
+            connections={workspace.connections}
+            probeStatuses={probeStatuses}
+            onlineCount={onlineCount}
+            offlineCount={offlineCount}
+            isScanningProbes={isScanningProbes}
+            onRefreshProbes={onRefreshProbes}
+            recentEntries={workspace.recent_connections}
+            selectedConnectionId={selectedConnectionId}
+            selectedFolderId={selectedFolderId}
+            onClearFolderFilter={onClearFolderFilter}
+            onSelectConnection={onSelectConnection}
+            onLaunchConnection={onLaunchConnection}
+            onToggleFavorite={onToggleFavorite}
+            onCopyHost={onCopyHost}
+            onCopyPassword={onCopyPassword}
+            onSendWol={onSendWol}
+            onNewConnection={onNewConnection}
+            onContextMenuConnection={onContextMenuConnection}
+          />
         ) : (
           <SessionViewport
             session={activeSession}
@@ -315,17 +278,53 @@ export function MainWorkspaceArea({
     );
   };
 
+  const showInspectorIsland =
+    Boolean(selectedConnection) &&
+    (pane0Active === HOME_TAB_ID || (layoutMode !== "single" && pane1Active === HOME_TAB_ID));
+
   return (
-    <>
-      <SplitContainer
-        layoutMode={layoutMode}
-        splitRatio={splitRatio}
-        focusedPaneIndex={focusedPaneIndex}
-        onRatioChange={onRatioChange}
-        onFocusPane={onFocusPane}
-        primaryPane={renderPane(0)}
-        secondaryPane={renderPane(1)}
-      />
+    <div className="flex-1 min-w-0 min-h-0 flex gap-2.5">
+      <div className="lg-island flex-1 min-w-0 min-h-0 flex flex-col rounded-[22px] overflow-hidden">
+        <SplitContainer
+          layoutMode={layoutMode}
+          splitRatio={splitRatio}
+          focusedPaneIndex={focusedPaneIndex}
+          onRatioChange={onRatioChange}
+          onFocusPane={onFocusPane}
+          primaryPane={renderPane(0)}
+          secondaryPane={renderPane(1)}
+        />
+      </div>
+
+      {showInspectorIsland && selectedConnection && (
+        <ConnectionInspector
+          item={selectedConnection}
+          probe={probeStatuses.get(selectedConnection.connection.id)}
+          wolWatch={wolWatches.get(selectedConnection.connection.id)}
+          vault={workspace.vaults.find((v) => v.id === selectedConnection.source_vault_id)}
+          otherVaults={writableVaults.filter(
+            (v) => v.id !== selectedConnection.source_vault_id,
+          )}
+          clipboardClearSecs={clipboardClearSecs}
+          onClose={() => onSelectConnection(null)}
+          onConnect={onLaunchConnection}
+          onSendWol={onSendWol}
+          onProbeOne={onProbeOne}
+          onOpenNetworkDiag={onOpenNetworkDiag}
+          onWakeAndWait={onWakeAndWait}
+          onCancelWake={onCancelWake}
+          onCopyHost={onCopyHost}
+          onCopyPassword={onCopyPassword}
+          onToggleFavorite={onToggleFavorite}
+          onSavePersonalNotes={onSavePersonalNotes}
+          onSaveSharedNotes={onSaveSharedNotes}
+          onEdit={onEditConnection}
+          onDuplicate={onDuplicateConnection}
+          onMoveToVault={onMoveToVault}
+          onDuplicateToVault={onDuplicateToVault}
+          onDelete={onDeleteConnection}
+        />
+      )}
 
       <TabContextMenu
         menu={tabMenu}
@@ -340,6 +339,6 @@ export function MainWorkspaceArea({
         onCloseOthers={onCloseOtherTabs}
         onCloseTab={onCloseTab}
       />
-    </>
+    </div>
   );
 }

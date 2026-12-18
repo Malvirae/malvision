@@ -88,23 +88,17 @@ export function TreeNode({
           onContextMenuFolder(node.folder, e.clientX, e.clientY);
         }}
         style={{ paddingLeft: `${8 + depth * 14}px`, height: "var(--row-h)" }}
-        className={`motion-fast relative group flex items-center gap-1.5 pr-2 rounded-lg cursor-pointer text-[length:var(--text-row)] ${
+        className={`motion-fast relative group flex items-center gap-1.5 pr-2.5 rounded-xl cursor-pointer text-[length:var(--text-row)] ${
           dragOver
             ? "bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]"
             : isSelected
-              ? "bg-[var(--glass-surface-bg)] text-[var(--text-primary)] shadow-[inset_0_1px_0_var(--glass-highlight)]"
-              : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]"
+              ? "bg-[var(--accent-soft)] text-[var(--text-primary)] shadow-[inset_0_1px_0_var(--glass-highlight)]"
+              : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--lg-card-hover-bg)]"
         }`}
       >
-        {isSelected && (
-          <span
-            aria-hidden
-            className="absolute left-0.5 top-1.5 bottom-1.5 w-[2.5px] rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent)]"
-          />
-        )}
         <span className="w-3.5 h-3.5 flex items-center justify-center shrink-0 text-[var(--text-muted)]">
           <ChevronRight
-            className={`w-3 h-3 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+            className={`w-3 h-3 transition-transform duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
               expanded ? "rotate-90 text-[var(--accent-hover)]" : ""
             }`}
           />
@@ -205,23 +199,17 @@ export function ConnectionTreeRow({
         onContextMenu(e.clientX, e.clientY);
       }}
       style={{ paddingLeft: `${12 + depth * 14}px`, height: "var(--row-h)" }}
-      className={`motion-fast relative group flex items-center gap-1.5 pr-2 rounded-lg cursor-pointer text-[length:var(--text-row)] ${
+      className={`motion-fast relative group flex items-center gap-1.5 pr-2.5 rounded-xl cursor-pointer text-[length:var(--text-row)] ${
         selected
           ? "bg-[var(--accent-soft)] text-[var(--text-primary)] ring-1 ring-[var(--accent-ring)] shadow-[inset_0_1px_0_var(--glass-highlight)]"
-          : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]"
+          : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--lg-card-hover-bg)]"
       }`}
     >
-      {selected && (
-        <span
-          aria-hidden
-          className="absolute left-0.5 top-1.5 bottom-1.5 w-[2.5px] rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent)]"
-        />
-      )}
       <ProtocolBadge protocol={item.connection.protocol} compact />
       <StatusDot probe={probe} />
       <span className="truncate flex-1">{item.connection.name}</span>
       {item.is_favorite && (
-        <Star className="w-3 h-3 text-amber-400 fill-amber-400 shrink-0" />
+        <Star className="w-3 h-3 text-amber-400 fill-amber-400 drop-shadow-[0_0_6px_rgba(251,191,36,0.55)] shrink-0" />
       )}
       {item.is_personal_in_shared && (
         <span

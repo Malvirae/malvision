@@ -13,6 +13,7 @@ import {
   Settings,
   Upload,
 } from "lucide-react";
+import { useSpotlight } from "../../hooks/useSpotlight";
 import { formatHostPort } from "../../lib/protocols";
 import type { MergedConnection, MergedFolder, SessionTab, Snippet } from "../../types/models";
 import { ProtocolBadge } from "../ui/Badge";
@@ -71,6 +72,7 @@ export function CommandPalette({
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const spotlight = useSpotlight();
 
   useEffect(() => {
     if (open) {
@@ -234,13 +236,17 @@ export function CommandPalette({
 
   return (
     <div
-      className="glass-backdrop-in fixed inset-0 z-[90] flex items-start justify-center pt-[13vh] bg-black/55 backdrop-blur-md px-4"
+      className="glass-backdrop-in fixed inset-0 z-[90] flex items-start justify-center pt-[13vh] bg-black/45 backdrop-blur-md px-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="glass-modal glass-modal-in w-full max-w-2xl rounded-2xl overflow-hidden">
-        <div className="flex items-center gap-2.5 px-4 py-3 border-b border-[var(--border-subtle)]">
+      <div
+        onMouseMove={spotlight.onMouseMove}
+        onMouseLeave={spotlight.onMouseLeave}
+        className="lg-modal spotlight-card glass-modal-in w-full max-w-2xl rounded-[24px] overflow-hidden"
+      >
+        <div className="relative z-10 flex items-center gap-2.5 px-4 py-3.5 border-b border-[var(--border-subtle)]">
           <Search className="w-4 h-4 text-[var(--text-muted)]" />
           <input
             ref={inputRef}
@@ -267,7 +273,7 @@ export function CommandPalette({
           <kbd>Esc</kbd>
         </div>
 
-        <div className="max-h-96 overflow-y-auto p-1.5">
+        <div className="relative z-10 max-h-96 overflow-y-auto p-2 flex flex-col gap-0.5">
           {filtered.length === 0 ? (
             <div className="py-10 text-center text-xs text-[var(--text-muted)]">
               Aucun résultat pour « {query} ».
@@ -281,18 +287,12 @@ export function CommandPalette({
                   type="button"
                   onMouseEnter={() => setActiveIndex(idx)}
                   onClick={() => execute(item)}
-                  className={`motion-fast relative w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left cursor-pointer ${
+                  className={`motion-fast relative w-full flex items-center gap-3 px-3 py-2 rounded-xl text-left cursor-pointer ${
                     active
                       ? "bg-[var(--accent-soft)] text-[var(--text-primary)] shadow-[inset_0_1px_0_var(--glass-highlight)]"
-                      : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)]"
+                      : "text-[var(--text-secondary)] hover:bg-[var(--lg-card-hover-bg)]"
                   }`}
                 >
-                  {active && (
-                    <span
-                      aria-hidden
-                      className="absolute left-0.5 top-1.5 bottom-1.5 w-[2.5px] rounded-full bg-[var(--accent)]"
-                    />
-                  )}
                   {item.connection ? (
                     <ProtocolBadge protocol={item.connection.connection.protocol} compact />
                   ) : (

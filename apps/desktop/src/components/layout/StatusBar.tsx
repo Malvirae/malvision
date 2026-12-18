@@ -27,42 +27,42 @@ export function StatusBar({
   const hasShared = vaults.some((v) => v.kind === "shared");
 
   return (
-    <footer className="glass-rail h-6 shrink-0 flex items-center justify-between px-3 border-t border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)]">
-      <div className="flex items-center gap-3">
-        <span>
-          {unlockedCount}/{vaults.length} coffre{vaults.length > 1 ? "s" : ""} actif
-          {unlockedCount > 1 ? "s" : ""}
-        </span>
-        {lockedCount > 0 && (
-          <span className="inline-flex items-center gap-1 text-amber-400">
-            <Lock className="w-3 h-3" />
-            {lockedCount} verrouillé{lockedCount > 1 ? "s" : ""}
-          </span>
-        )}
-        <span>{connectionCount} connexions</span>
+    <footer className="relative z-10 h-7 shrink-0 flex items-center justify-between px-1 text-[11px] text-[var(--text-muted)] select-none">
+      <div className="lg-pill h-6 px-3 rounded-full flex items-center gap-3">
         <button
           type="button"
           onClick={onRefreshProbes}
           title="Actualiser toutes les sondes UP/DOWN"
-          className="motion-fast inline-flex items-center gap-1.5 hover:text-[var(--text-primary)] cursor-pointer"
+          className="motion-fast relative z-10 inline-flex items-center gap-1.5 hover:text-[var(--text-primary)] cursor-pointer"
         >
           <Activity
-            className={`w-3 h-3 ${isScanningProbes ? "status-pulse text-amber-400" : "text-emerald-400"}`}
+            className={`w-3 h-3 ${isScanningProbes ? "animate-spin text-amber-400" : "text-emerald-400"}`}
           />
           <span>
-            <span className="text-emerald-400 font-mono-code">{onlineCount}</span> en ligne ·{" "}
-            <span className="text-rose-400 font-mono-code">{offlineCount}</span> hors ligne
+            <span className="text-emerald-400 font-mono-code font-medium">{onlineCount} UP</span> ·{" "}
+            <span className="text-rose-400 font-mono-code font-medium">{offlineCount} DOWN</span>
           </span>
         </button>
+        <span className="opacity-35">·</span>
+        <span className="relative z-10">
+          {unlockedCount}/{vaults.length} coffre{vaults.length > 1 ? "s" : ""}
+        </span>
+        {lockedCount > 0 && (
+          <span className="relative z-10 inline-flex items-center gap-1 text-amber-400">
+            <Lock className="w-3 h-3" />
+            {lockedCount}
+          </span>
+        )}
+        <span className="relative z-10 hidden sm:inline">{connectionCount} connexions</span>
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="lg-pill h-6 px-3 rounded-full flex items-center gap-3">
         {hasShared && (
           <button
             type="button"
             onClick={onRefreshSync}
             title="Synchroniser les coffres partagés maintenant"
-            className="motion-fast inline-flex items-center gap-1 hover:text-[var(--text-primary)] cursor-pointer"
+            className="motion-fast relative z-10 inline-flex items-center gap-1 hover:text-[var(--text-primary)] cursor-pointer"
           >
             <RefreshCw className="w-3 h-3 text-emerald-400" />
             <span>
@@ -70,15 +70,12 @@ export function StatusBar({
             </span>
           </button>
         )}
-        <span className="hidden md:flex items-center gap-2">
+        <span className="relative z-10 hidden md:flex items-center gap-2">
           <span>
             <kbd>Ctrl</kbd> <kbd>K</kbd> Palette
           </span>
           <span>
             <kbd>Ctrl</kbd> <kbd>N</kbd> Connexion
-          </span>
-          <span>
-            <kbd>Ctrl</kbd> <kbd>F</kbd> Filtrer
           </span>
         </span>
       </div>

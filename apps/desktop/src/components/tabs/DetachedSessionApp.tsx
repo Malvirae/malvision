@@ -10,6 +10,7 @@ import { DEFAULT_UI_SETTINGS } from "../../lib/defaultSettings";
 import type { SessionTab, UiSettings, WorkspaceSnapshot } from "../../types/models";
 import { Button } from "../ui/Button";
 import { ToastContainer } from "../ui/ToastContainer";
+import { AmbientBackdrop } from "../layout/AmbientBackdrop";
 import { SessionViewport } from "./SessionViewport";
 
 interface DetachedSessionAppProps {
@@ -84,25 +85,30 @@ export function DetachedSessionApp({ sessionId }: DetachedSessionAppProps) {
   }, [session?.protocol, session?.session_id, windowLabel]);
 
   return (
-    <div className="obsidian-shell h-screen w-screen flex flex-col text-[var(--text-primary)] overflow-hidden">
+    <div className="obsidian-shell h-screen w-screen flex flex-col p-2.5 gap-2.5 text-[var(--text-primary)] overflow-hidden">
+      <AmbientBackdrop />
       <header
         data-tauri-drag-region
-        className="h-9 shrink-0 flex items-center justify-between px-3 border-b border-[var(--border-subtle)] bg-[var(--bg-sidebar)] select-none"
+        className="relative z-10 h-10 shrink-0 flex items-center justify-between px-1 select-none"
       >
-        <div className="flex items-center gap-2 min-w-0 pointer-events-none">
-          <img src={malvisionLogo} alt="Malvision" className="w-4 h-4 rounded object-contain" />
-          <span className="text-xs font-semibold truncate">
+        <div className="lg-pill h-8 px-3 rounded-full flex items-center gap-2 min-w-0">
+          <img
+            src={malvisionLogo}
+            alt="Malvision"
+            className="relative z-10 w-4 h-4 rounded object-contain"
+          />
+          <span className="relative z-10 text-xs font-semibold truncate">
             {session ? session.title : "Session détachée"}
           </span>
           {session && (
-            <span className="font-mono-code text-[11px] text-[var(--text-muted)] truncate">
+            <span className="relative z-10 font-mono-code text-[11px] text-[var(--text-muted)] truncate">
               {session.host}
               {session.port ? `:${session.port}` : ""}
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           <Button
             size="xs"
             variant="secondary"
@@ -111,35 +117,37 @@ export function DetachedSessionApp({ sessionId }: DetachedSessionAppProps) {
           >
             Réattacher
           </Button>
-          <div className="w-px h-4 bg-[var(--border-subtle)] mx-0.5" />
-          <button
-            type="button"
-            onClick={() => void appWindow.minimize()}
-            aria-label="Réduire"
-            className="motion-fast h-6 w-7 rounded inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
-          >
-            <Minus className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => void appWindow.toggleMaximize()}
-            aria-label="Agrandir"
-            className="motion-fast h-6 w-7 rounded inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
-          >
-            {maximized ? <Copy className="w-3 h-3" /> : <Square className="w-3 h-3" />}
-          </button>
-          <button
-            type="button"
-            onClick={() => void appWindow.close()}
-            aria-label="Fermer"
-            className="motion-fast h-6 w-7 rounded inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-white hover:bg-rose-500 cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
+          <div className="lg-pill h-8 px-1 rounded-full flex items-center gap-0.5">
+            <button
+              type="button"
+              onClick={() => void appWindow.minimize()}
+              aria-label="Réduire"
+              className="motion-fast relative z-10 h-6 w-7 rounded-full inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--lg-card-hover-bg)] cursor-pointer"
+            >
+              <Minus className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => void appWindow.toggleMaximize()}
+              aria-label="Agrandir"
+              className="motion-fast relative z-10 h-6 w-7 rounded-full inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--lg-card-hover-bg)] cursor-pointer"
+            >
+              {maximized ? <Copy className="w-3 h-3" /> : <Square className="w-3 h-3" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => void appWindow.close()}
+              aria-label="Fermer"
+              className="motion-fast relative z-10 h-6 w-7 rounded-full inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-white hover:bg-rose-500 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       </header>
 
-      {session ? (
+      <div className="lg-island relative z-10 flex-1 min-w-0 min-h-0 flex rounded-[22px] overflow-hidden">
+        {session ? (
         <SessionViewport
           session={session}
           connection={connection}
@@ -231,6 +239,7 @@ export function DetachedSessionApp({ sessionId }: DetachedSessionAppProps) {
           Session introuvable ou fermée.
         </div>
       )}
+      </div>
 
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </div>

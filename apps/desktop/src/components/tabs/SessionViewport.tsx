@@ -123,7 +123,7 @@ export function SessionViewport({
       : null;
 
   return (
-    <div className="flex-1 min-w-0 min-h-0 flex flex-col bg-[var(--bg-app)]">
+    <div className="flex-1 min-w-0 min-h-0 flex flex-col bg-transparent">
       <SessionToolbar
         session={session}
         connection={connection}
@@ -176,24 +176,28 @@ export function SessionViewport({
             onNotify={onNotify}
           />
         ) : isRdp ? (
-          <RdpSessionView
-            ref={rdpRef}
-            sessionId={session.session_id}
-            windowLabel={windowLabel}
-            defaultMultiMonitor={Boolean(rdpConfig?.multi_monitor)}
-            isObscured={isObscured}
-            onNotify={onNotify}
-          />
+          <div className="flex-1 min-w-0 min-h-0 flex p-2">
+            <RdpSessionView
+              ref={rdpRef}
+              sessionId={session.session_id}
+              windowLabel={windowLabel}
+              defaultMultiMonitor={Boolean(rdpConfig?.multi_monitor)}
+              isObscured={isObscured}
+              onNotify={onNotify}
+            />
+          </div>
         ) : isWeb ? (
-          <WebSessionView
-            sessionId={session.session_id}
-            windowLabel={windowLabel}
-            initialUrl={webConfig?.url || `https://${session.host}`}
-            isolatedSession={webConfig?.isolated_session ?? true}
-            ignoreCertErrors={webConfig?.ignore_cert_errors ?? false}
-            isObscured={isObscured}
-            onNotify={onNotify}
-          />
+          <div className="flex-1 min-w-0 min-h-0 flex p-2">
+            <WebSessionView
+              sessionId={session.session_id}
+              windowLabel={windowLabel}
+              initialUrl={webConfig?.url || `https://${session.host}`}
+              isolatedSession={webConfig?.isolated_session ?? true}
+              ignoreCertErrors={webConfig?.ignore_cert_errors ?? false}
+              isObscured={isObscured}
+              onNotify={onNotify}
+            />
+          </div>
         ) : isExternal ? (
           <ExternalSessionView
             session={session}

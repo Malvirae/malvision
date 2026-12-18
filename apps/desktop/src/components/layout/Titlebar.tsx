@@ -58,7 +58,7 @@ export function Titlebar({
   return (
     <header
       data-tauri-drag-region
-      className="glass-rail h-11 shrink-0 flex items-center justify-between px-3 border-b border-[var(--border-subtle)] select-none z-20"
+      className="relative z-20 h-10 shrink-0 flex items-center justify-between px-1 select-none"
     >
       <div className="flex items-center gap-2 min-w-0" data-tauri-drag-region>
         <button
@@ -69,28 +69,26 @@ export function Titlebar({
               ? "Afficher l'arborescence (Ctrl+B)"
               : "Masquer l'arborescence (Ctrl+B)"
           }
-          className="motion-fast h-7 w-7 rounded-lg inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer shrink-0"
+          className="motion-fast lg-pill h-8 w-8 rounded-full inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:-translate-y-[1px] active:scale-[0.95] cursor-pointer shrink-0"
         >
           {sidebarCollapsed ? (
-            <PanelLeftOpen className="w-4 h-4" />
+            <PanelLeftOpen className="w-3.5 h-3.5" />
           ) : (
-            <PanelLeftClose className="w-4 h-4" />
+            <PanelLeftClose className="w-3.5 h-3.5" />
           )}
         </button>
 
-        <div className="flex items-center gap-2 pointer-events-none">
-          <div className="w-6 h-6 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-ring)] flex items-center justify-center shadow-[0_0_16px_rgba(99,102,241,0.22)]">
-            <img src={malvisionLogo} alt="Malvision" className="w-4 h-4 object-contain" />
-          </div>
-          <span className="text-[13px] font-semibold tracking-tight text-[var(--text-primary)]">
+        <div className="lg-pill h-8 px-3 rounded-full flex items-center gap-2 pointer-events-none">
+          <img src={malvisionLogo} alt="Malvision" className="w-4 h-4 object-contain" />
+          <span className="text-[12.5px] font-semibold tracking-tight text-[var(--text-primary)]">
             Malvision
           </span>
-          <span className="font-mono-code text-[10px] px-1.5 py-0.5 rounded-md bg-[var(--accent-soft)] border border-[var(--accent-ring)] text-[var(--accent-hover)] font-semibold">
+          <span className="font-mono-code text-[9.5px] px-1.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-hover)] font-semibold">
             2.0
           </span>
         </div>
 
-        <div className="hidden lg:flex items-center gap-1.5 ml-2">
+        <div className="hidden lg:flex items-center gap-1.5">
           {vaults.map((v) => {
             const locked = v.status === "locked";
             const Icon = v.kind === "shared" ? Users : User;
@@ -100,15 +98,17 @@ export function Titlebar({
                 type="button"
                 onClick={() => onClickVault(v)}
                 title={`${v.name} (${v.kind === "shared" ? "Partagé" : "Perso"}) — ${v.status}`}
-                className={`motion-fast inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full text-[11px] font-medium border cursor-pointer ${
+                className={`motion-fast inline-flex items-center gap-1.5 h-7 px-3 rounded-full text-[11px] font-medium cursor-pointer hover:-translate-y-[1px] active:scale-[0.96] ${
                   locked
-                    ? "bg-amber-500/12 border-amber-500/35 text-amber-400 hover:bg-amber-500/20"
-                    : "glass-surface glass-surface-interactive text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    ? "bg-amber-500/16 border border-amber-400/40 text-amber-400 hover:bg-amber-500/24"
+                    : "lg-pill text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 }`}
               >
                 <span
                   className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                    locked ? "bg-amber-400" : "bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.55)]"
+                    locked
+                      ? "bg-amber-400"
+                      : "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]"
                   }`}
                 />
                 <Icon className="w-3 h-3 shrink-0 opacity-75" />
@@ -123,78 +123,80 @@ export function Titlebar({
       <button
         type="button"
         onClick={onOpenPalette}
-        className="motion-fast group flex items-center justify-between w-80 max-w-[38vw] h-7 px-3 rounded-lg glass-input hover:border-[var(--border-strong)] hover:shadow-[inset_0_1px_0_var(--glass-highlight)] text-xs text-[var(--text-muted)] hover:text-[var(--text-secondary)] cursor-pointer"
+        className="motion-fast lg-pill group flex items-center justify-between w-80 max-w-[36vw] h-8 px-3.5 rounded-full text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:-translate-y-[1px] active:scale-[0.98] cursor-pointer"
       >
-        <span className="flex items-center gap-2 truncate">
-          <Search className="w-3.5 h-3.5 shrink-0 group-hover:text-[var(--accent-hover)] transition-colors" />
+        <span className="relative z-10 flex items-center gap-2 truncate">
+          <Search className="w-3.5 h-3.5 shrink-0 text-[var(--accent-hover)]" />
           <span className="truncate">Rechercher, lancer ou diagnostiquer…</span>
         </span>
-        <span className="flex items-center gap-1 shrink-0">
+        <span className="relative z-10 flex items-center gap-1 shrink-0">
           <kbd>Ctrl</kbd>
           <kbd>K</kbd>
         </span>
       </button>
 
-      <div className="flex items-center gap-1">
-        <button
-          type="button"
-          onClick={onToggleTheme}
-          title={
-            isLight
-              ? "Thème : Clair (passer en Obsidienne)"
-              : "Thème : Obsidienne (passer en Clair)"
-          }
-          className="motion-fast h-7 w-7 rounded-lg inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
-        >
-          <span className="relative w-3.5 h-3.5 flex items-center justify-center">
-            <Moon
-              className={`w-3.5 h-3.5 absolute transition-all duration-200 ${
-                isLight ? "opacity-0 rotate-90 scale-50" : "opacity-100 rotate-0 scale-100"
-              }`}
-            />
-            <Sun
-              className={`w-3.5 h-3.5 absolute text-amber-500 transition-all duration-200 ${
-                isLight ? "opacity-100 rotate-0 scale-100" : "opacity-0 -rotate-90 scale-50"
-              }`}
-            />
-          </span>
-        </button>
+      <div className="flex items-center gap-2">
+        <div className="lg-pill h-8 px-1 rounded-full flex items-center gap-0.5">
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            title={
+              isLight
+                ? "Thème : Clair (passer en Obsidienne)"
+                : "Thème : Obsidienne (passer en Clair)"
+            }
+            className="motion-fast relative z-10 h-6 w-7 rounded-full inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--lg-card-hover-bg)] cursor-pointer"
+          >
+            <span className="relative w-3.5 h-3.5 flex items-center justify-center">
+              <Moon
+                className={`w-3.5 h-3.5 absolute transition-all duration-200 ${
+                  isLight ? "opacity-0 rotate-90 scale-50" : "opacity-100 rotate-0 scale-100"
+                }`}
+              />
+              <Sun
+                className={`w-3.5 h-3.5 absolute text-amber-500 transition-all duration-200 ${
+                  isLight ? "opacity-100 rotate-0 scale-100" : "opacity-0 -rotate-90 scale-50"
+                }`}
+              />
+            </span>
+          </button>
 
-        <button
-          type="button"
-          onClick={onOpenSettings}
-          title="Paramètres (Ctrl+,)"
-          className="motion-fast h-7 w-7 rounded-lg inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
-        >
-          <Settings className="w-3.5 h-3.5" />
-        </button>
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            title="Paramètres (Ctrl+,)"
+            className="motion-fast relative z-10 h-6 w-7 rounded-full inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--lg-card-hover-bg)] cursor-pointer"
+          >
+            <Settings className="w-3.5 h-3.5" />
+          </button>
+        </div>
 
-        <div className="w-px h-4 bg-[var(--border-subtle)] mx-1" />
-
-        <button
-          type="button"
-          onClick={() => void appWindow.minimize()}
-          aria-label="Réduire"
-          className="motion-fast h-7 w-8 rounded-md inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
-        >
-          <Minus className="w-3.5 h-3.5" />
-        </button>
-        <button
-          type="button"
-          onClick={() => void appWindow.toggleMaximize()}
-          aria-label={maximized ? "Restaurer" : "Agrandir"}
-          className="motion-fast h-7 w-8 rounded-md inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
-        >
-          {maximized ? <Copy className="w-3 h-3" /> : <Square className="w-3 h-3" />}
-        </button>
-        <button
-          type="button"
-          onClick={() => void appWindow.close()}
-          aria-label="Fermer"
-          className="motion-fast h-7 w-8 rounded-md inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-white hover:bg-rose-600 cursor-pointer"
-        >
-          <X className="w-3.5 h-3.5" />
-        </button>
+        <div className="lg-pill h-8 px-1 rounded-full flex items-center gap-0.5">
+          <button
+            type="button"
+            onClick={() => void appWindow.minimize()}
+            aria-label="Réduire"
+            className="motion-fast relative z-10 h-6 w-7 rounded-full inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--lg-card-hover-bg)] cursor-pointer"
+          >
+            <Minus className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => void appWindow.toggleMaximize()}
+            aria-label={maximized ? "Restaurer" : "Agrandir"}
+            className="motion-fast relative z-10 h-6 w-7 rounded-full inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--lg-card-hover-bg)] cursor-pointer"
+          >
+            {maximized ? <Copy className="w-3 h-3" /> : <Square className="w-3 h-3" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => void appWindow.close()}
+            aria-label="Fermer"
+            className="motion-fast relative z-10 h-6 w-7 rounded-full inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-white hover:bg-rose-600 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </div>
     </header>
   );

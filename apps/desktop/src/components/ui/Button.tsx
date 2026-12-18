@@ -14,13 +14,13 @@ const VARIANT_CLASSES: Record<Variant, string> = {
   secondary: "btn-secondary-glass",
   ghost: "btn-ghost-glass",
   danger:
-    "bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]",
+    "bg-rose-500/18 hover:bg-rose-500/28 text-rose-400 border border-rose-500/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] active:scale-[0.96]",
 };
 
 const SIZE_CLASSES: Record<Size, string> = {
-  xs: "min-h-6 px-2 py-0.5 text-[11px] gap-1 rounded-md whitespace-nowrap",
-  sm: "min-h-7 px-2.5 py-1 text-xs gap-1.5 rounded-lg whitespace-nowrap",
-  md: "min-h-8 px-3 py-1 text-[13px] gap-2 rounded-lg whitespace-nowrap",
+  xs: "min-h-6 px-2.5 py-0.5 text-[11px] gap-1 rounded-full whitespace-nowrap",
+  sm: "min-h-7 px-3 py-1 text-xs gap-1.5 rounded-full whitespace-nowrap",
+  md: "min-h-8 px-3.5 py-1 text-[13px] gap-2 rounded-xl whitespace-nowrap",
 };
 
 export function Button({

@@ -80,7 +80,7 @@ export function TabContextMenu({
   return (
     <div
       ref={ref}
-      className="glass-elevated glass-modal-in fixed z-[85] w-56 rounded-xl py-1.5 text-xs"
+      className="lg-menu glass-modal-in fixed z-[85] w-56 rounded-2xl py-1.5 text-xs"
       style={{ left, top }}
     >
       {!isHome && (
@@ -132,7 +132,7 @@ export function TabContextMenu({
 
           {subMenu === mode && (
             <div
-              className="glass-elevated glass-modal-in absolute top-0 w-56 rounded-xl py-1.5 text-xs"
+              className="lg-menu glass-modal-in absolute top-0 w-56 rounded-2xl py-1.5 text-xs"
               style={{ left: subLeft }}
             >
               {otherOpenSessions.map((s) => {

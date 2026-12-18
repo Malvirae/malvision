@@ -1,0 +1,157 @@
+/* GPU Spring & Aurora Animations */
+@keyframes auroraDriftA {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(4vw, 3vh, 0) scale(1.08); }
+}
+
+@keyframes auroraDriftB {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(-4vw, 4vh, 0) scale(1.06); }
+}
+
+@keyframes auroraDriftC {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(3vw, -3vh, 0) scale(1.07); }
+}
+
+@keyframes auroraDriftD {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(-3vw, -4vh, 0) scale(1.05); }
+}
+
+@keyframes glassSpringIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes glassBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes inspectorSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes cardStaggerIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.982);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateX(18px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes toastProgress {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+@keyframes statusPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.26);
+    opacity: 0.7;
+  }
+}
+
+@keyframes starPop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.38); }
+  100% { transform: scale(1); }
+}
+
+@keyframes checkPop {
+  0% { transform: scale(0.65); }
+  55% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+
+.glass-modal-in,
+.animate-modal-in {
+  animation: glassSpringIn 250ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.glass-backdrop-in {
+  animation: glassBackdropIn 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.inspector-slide-in {
+  animation: inspectorSlideIn 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.card-stagger-in {
+  animation: cardStaggerIn 250ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.toast-in {
+  animation: toastIn 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.toast-progress-bar {
+  transform-origin: left center;
+  animation: toastProgress var(--toast-duration, 3600ms) linear forwards;
+}
+
+.status-pulse {
+  animation: statusPulse 2.2s ease-in-out infinite;
+}
+
+.star-pop {
+  animation: starPop 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.check-pop {
+  animation: checkPop 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora-orb,
+  .glass-modal-in,
+  .animate-modal-in,
+  .glass-backdrop-in,
+  .inspector-slide-in,
+  .card-stagger-in,
+  .toast-in,
+  .toast-progress-bar,
+  .status-pulse,
+  .star-pop,
+  .check-pop {
+    animation: none !important;
+  }
+  .motion-fast,
+  .lg-card,
+  .spotlight-card::before,
+  .btn-primary-glass::before {
+    transition: none !important;
+  }
+}

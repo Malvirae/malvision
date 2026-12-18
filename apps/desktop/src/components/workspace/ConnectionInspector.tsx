@@ -14,7 +14,6 @@ import {
   X,
 } from "lucide-react";
 import { formatHostPort, getProtocolMeta } from "../../lib/protocols";
-import { formatRelativeTime } from "../../lib/tree";
 import type {
   HostProbeResult,
   MergedConnection,
@@ -23,6 +22,7 @@ import type {
 } from "../../types/models";
 import { PillBadge, ProtocolBadge } from "../ui/Badge";
 import { Button } from "../ui/Button";
+import { InspectorMetadataSection } from "./InspectorMetadataSection";
 import { InspectorNetworkPanel } from "./InspectorNetworkPanel";
 import { InspectorTransferAndNotes } from "./InspectorTransferAndNotes";
 
@@ -82,6 +82,7 @@ export function ConnectionInspector({
   const [personalDraft, setPersonalDraft] = useState("");
   const [savingNotes, setSavingNotes] = useState(false);
   const [copiedKey, setCopiedKey] = useState<"host" | "secret" | null>(null);
+  const [starPopKey, setStarPopKey] = useState(0);
 
   useEffect(() => {
     if (!item) return;
@@ -125,12 +126,24 @@ export function ConnectionInspector({
   };
 
   return (
-    <aside className="glass-rail w-80 xl:w-96 shrink-0 h-full border-l border-[var(--border-subtle)] flex flex-col">
+    <aside
+      key={item.connection.id}
+      className="lg-island inspector-slide-in w-80 xl:w-[348px] shrink-0 h-full rounded-[22px] overflow-hidden flex flex-col"
+    >
+      <div
+        aria-hidden
+        className="h-[2px] w-full shrink-0"
+        style={{
+          background: `linear-gradient(90deg, transparent 5%, ${meta.accent} 50%, transparent 95%)`,
+          boxShadow: `0 0 18px ${meta.accent}`,
+        }}
+      />
+
       <div
         style={{
           background: `linear-gradient(180deg, ${meta.softBg} 0%, transparent 100%)`,
         }}
-        className="px-4 py-3 border-b border-[var(--border-subtle)] flex flex-col gap-2"
+        className="relative z-10 px-4 py-3 border-b border-[var(--border-subtle)] flex flex-col gap-2"
       >
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
@@ -153,27 +166,33 @@ export function ConnectionInspector({
               {copiedKey === "host" ? (
                 <Check className="w-3 h-3 text-emerald-400 check-pop shrink-0" />
               ) : (
-                <Copy className="w-3 h-3 opacity-50 shrink-0" />
+                <Copy className="w-3 h-3 opacity-55 shrink-0" />
               )}
             </button>
           </div>
           <div className="flex items-center gap-1 shrink-0">
             <button
+              key={starPopKey}
               type="button"
-              onClick={() => onToggleFavorite(item.connection.id, isStarred)}
+              onClick={() => {
+                setStarPopKey((k) => k + 1);
+                onToggleFavorite(item.connection.id, isStarred);
+              }}
               title={isStarred ? "Retirer des favoris" : "Ajouter aux favoris"}
-              className="p-1 rounded-md hover:bg-[var(--bg-surface-hover)] cursor-pointer"
+              className="p-1.5 rounded-full hover:bg-[var(--lg-card-hover-bg)] cursor-pointer"
             >
               <Star
-                className={`w-3.5 h-3.5 transition-transform duration-150 hover:scale-110 ${
-                  isStarred ? "text-amber-400 fill-amber-400" : "text-[var(--text-muted)]"
+                className={`w-3.5 h-3.5 star-pop ${
+                  isStarred
+                    ? "text-amber-400 fill-amber-400 drop-shadow-[0_0_8px_rgba(251,191,36,0.65)]"
+                    : "text-[var(--text-muted)]"
                 }`}
               />
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="p-1 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
+              className="p-1.5 rounded-full text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--lg-card-hover-bg)] cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -194,7 +213,7 @@ export function ConnectionInspector({
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-4 flex flex-col">
+      <div className="relative z-10 flex-1 overflow-y-auto px-4 flex flex-col">
         <div className="py-3 border-b border-[var(--border-subtle)] flex flex-col gap-2">
           <Button
             variant="primary"
@@ -277,26 +296,7 @@ export function ConnectionInspector({
           onCancelWake={onCancelWake}
         />
 
-        <div className="py-3 border-b border-[var(--border-subtle)] flex flex-col gap-2 text-xs">
-          <DetailRow label="Utilisateur" value={item.connection.username ?? "—"} mono />
-          <DetailRow
-            label="Identifiant"
-            value={
-              item.override_credential_id
-                ? `${item.credential_name ?? "Perso"} (surcharge)`
-                : item.credential_name ?? (item.has_inline_secret ? "Secret inline" : "—")
-            }
-          />
-          <DetailRow label="Dernière session" value={formatRelativeTime(item.last_connected_at)} />
-          <ProtocolDetails item={item} />
-          {item.tag_names.length > 0 && (
-            <div className="flex flex-wrap gap-1 pt-1">
-              {item.tag_names.map((t) => (
-                <PillBadge key={t}>#{t}</PillBadge>
-              ))}
-            </div>
-          )}
-        </div>
+        <InspectorMetadataSection item={item} />
 
         <InspectorTransferAndNotes
           connectionId={item.connection.id}
@@ -315,7 +315,7 @@ export function ConnectionInspector({
         />
       </div>
 
-      <div className="px-4 py-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
+      <div className="relative z-10 px-4 py-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
           <Button size="xs" icon={<Edit3 className="w-3 h-3" />} onClick={() => onEdit(item)}>
             Modifier
@@ -339,50 +339,4 @@ export function ConnectionInspector({
       </div>
     </aside>
   );
-}
-
-function DetailRow({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
-  return (
-    <div className="flex items-center justify-between gap-2">
-      <span className="text-[var(--text-muted)] shrink-0">{label}</span>
-      <span className={`text-[var(--text-primary)] truncate allow-select ${mono ? "font-mono-code" : ""}`}>
-        {value}
-      </span>
-    </div>
-  );
-}
-
-function ProtocolDetails({ item }: { item: MergedConnection }) {
-  const cfg = item.connection.protocol_config;
-  switch (cfg.type) {
-    case "rdp":
-      return (
-        <>
-          <DetailRow label="Domaine RDP" value={cfg.domain ?? "—"} mono />
-          <DetailRow label="Gateway" value={cfg.gateway_host ?? "—"} mono />
-          <DetailRow
-            label="Affichage"
-            value={cfg.multi_monitor ? "Multi-écrans" : cfg.dynamic_resolution ? "Dynamique" : "Fixe"}
-          />
-        </>
-      );
-    case "ssh":
-      return (
-        <>
-          <DetailRow label="Jump Host" value={cfg.jump_host ?? "—"} mono />
-          <DetailRow label="Tunnels" value={String(cfg.port_forwards.length)} mono />
-        </>
-      );
-    case "file_transfer":
-      return (
-        <>
-          <DetailRow label="Chemin initial" value={cfg.initial_remote_path ?? "/"} mono />
-          <DetailRow label="Mode" value={cfg.passive_mode ? "Passif" : "Actif"} />
-        </>
-      );
-    case "web":
-      return <DetailRow label="URL" value={cfg.url} mono />;
-    case "external_app":
-      return <DetailRow label="ID distant" value={cfg.remote_id || item.connection.host} mono />;
-  }
 }

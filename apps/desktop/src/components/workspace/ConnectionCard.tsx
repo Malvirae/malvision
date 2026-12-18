@@ -1,4 +1,5 @@
-import { Copy, Lock, Play, Power, Star } from "lucide-react";
+import { useState } from "react";
+import { Check, Copy, Lock, Play, Power, Star } from "lucide-react";
 import { useSpotlight } from "../../hooks/useSpotlight";
 import { formatHostPort } from "../../lib/protocols";
 import { formatRelativeTime } from "../../lib/tree";
@@ -32,6 +33,8 @@ export function ConnectionCard({
   onContextMenu,
 }: ConnectionCardProps) {
   const spotlight = useSpotlight();
+  const [copiedHost, setCopiedHost] = useState(false);
+  const [starPopKey, setStarPopKey] = useState(0);
   const isStarred = item.is_favorite || item.is_pinned;
   const endpoint = formatHostPort(
     item.connection.host,
@@ -51,9 +54,9 @@ export function ConnectionCard({
         onContextMenu(e.clientX, e.clientY);
       }}
       style={{ padding: "var(--card-pad)", animationDelay: `${delayMs}ms` }}
-      className={`glass-surface glass-surface-interactive spotlight-card card-stagger-in group flex flex-col gap-2.5 rounded-xl cursor-pointer ${
+      className={`lg-card lg-card-interactive spotlight-card card-stagger-in group flex flex-col gap-2.5 rounded-2xl cursor-pointer hover:-translate-y-1 ${
         selected
-          ? "!bg-[var(--accent-soft)] !border-[var(--accent-ring)]"
+          ? "!bg-[var(--accent-soft)] ring-1 ring-[var(--accent-ring)] shadow-[0_12px_32px_-8px_rgba(99,102,241,0.45)]"
           : ""
       }`}
     >
@@ -67,17 +70,21 @@ export function ConnectionCard({
         <div className="flex items-center gap-1.5 shrink-0">
           <StatusDot probe={probe} showLatency />
           <button
+            key={starPopKey}
             type="button"
             onClick={(e) => {
               e.stopPropagation();
+              setStarPopKey((k) => k + 1);
               onToggleFavorite();
             }}
-            className="p-0.5 rounded hover:bg-[var(--bg-surface-hover)] cursor-pointer"
+            className="p-0.5 rounded-full hover:bg-[var(--bg-surface-hover)] cursor-pointer"
             title={isStarred ? "Retirer des favoris" : "Ajouter aux favoris"}
           >
             <Star
-              className={`w-3.5 h-3.5 transition-transform duration-150 hover:scale-110 ${
-                isStarred ? "text-amber-400 fill-amber-400" : "text-[var(--text-muted)]"
+              className={`w-3.5 h-3.5 star-pop ${
+                isStarred
+                  ? "text-amber-400 fill-amber-400 drop-shadow-[0_0_8px_rgba(251,191,36,0.65)]"
+                  : "text-[var(--text-muted)]"
               }`}
             />
           </button>
@@ -116,17 +123,23 @@ export function ConnectionCard({
           ))}
         </div>
 
-        <div className="flex items-center gap-1 shrink-0 opacity-65 group-hover:opacity-100 transition-opacity duration-150">
+        <div className="flex items-center gap-1 shrink-0 opacity-75 group-hover:opacity-100 transition-opacity duration-150">
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
               onCopyHost(item.connection.host);
+              setCopiedHost(true);
+              window.setTimeout(() => setCopiedHost(false), 1100);
             }}
             title="Copier l'hôte"
-            className="motion-fast p-1 rounded-md text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
+            className="motion-fast p-1.5 rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
           >
-            <Copy className="w-3.5 h-3.5" />
+            {copiedHost ? (
+              <Check className="w-3.5 h-3.5 text-emerald-400 check-pop" />
+            ) : (
+              <Copy className="w-3.5 h-3.5" />
+            )}
           </button>
           {item.connection.wol && onSendWol && (
             <button
@@ -136,7 +149,7 @@ export function ConnectionCard({
                 onSendWol();
               }}
               title="Wake-on-LAN"
-              className="motion-fast p-1 rounded-md text-sky-400 hover:bg-sky-500/15 cursor-pointer"
+              className="motion-fast p-1.5 rounded-full text-sky-400 hover:bg-sky-500/18 cursor-pointer"
             >
               <Power className="w-3.5 h-3.5" />
             </button>
@@ -148,10 +161,10 @@ export function ConnectionCard({
               onLaunch();
             }}
             title="Connecter"
-            className="motion-fast h-6 px-2 rounded-md bg-[var(--glass-surface-bg)] group-hover:bg-[var(--accent-soft)] border border-[var(--border-subtle)] group-hover:border-[var(--accent-ring)] text-[var(--text-secondary)] group-hover:text-[var(--accent-hover)] text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+            className="motion-fast h-6 px-2.5 rounded-full bg-[var(--lg-pill-bg)] group-hover:btn-primary-glass border border-[var(--border-subtle)] group-hover:border-transparent text-[var(--text-secondary)] group-hover:text-white text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
           >
             <Play className="w-3 h-3" />
-            Ouvrir
+            Connecter
           </button>
         </div>
       </div>

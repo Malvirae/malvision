@@ -91,7 +91,7 @@ export function ContextMenu({
   return (
     <div
       ref={ref}
-      className="glass-elevated glass-modal-in fixed z-[80] w-56 rounded-xl py-1.5 text-xs"
+      className="lg-menu glass-modal-in fixed z-[80] w-56 rounded-2xl py-1.5 text-xs"
       style={{ left, top }}
     >
       {menu.kind === "connection" ? (

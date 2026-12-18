@@ -68,11 +68,11 @@ export function TabBar({
           // Ignore malformed drop payload.
         }
       }}
-      className={`glass-rail h-9 shrink-0 flex items-center justify-between px-1.5 border-b border-[var(--border-subtle)] select-none transition-colors ${
+      className={`relative z-10 h-11 shrink-0 flex items-center justify-between px-3 py-1.5 border-b border-[var(--border-subtle)] select-none transition-colors ${
         dragOver ? "ring-1 ring-inset ring-[var(--accent)]" : ""
       } ${layoutMode !== "single" && isFocused ? "border-b-[var(--accent-ring)]" : ""}`}
     >
-      <div className="flex items-center gap-0.5 overflow-x-auto min-w-0 flex-1 pr-2">
+      <div className="flex items-center gap-1.5 overflow-x-auto min-w-0 flex-1 pr-2">
         {tabs.map((tabId) => {
           const active = tabId === activeTabId;
           if (tabId === HOME_TAB_ID) {
@@ -85,14 +85,14 @@ export function TabBar({
                   e.preventDefault();
                   onContextMenuTab(tabId, e.clientX, e.clientY);
                 }}
-                className={`motion-fast h-7 px-2.5 rounded-lg inline-flex items-center gap-1.5 text-xs shrink-0 cursor-pointer border ${
+                className={`motion-fast h-7 px-3 rounded-full inline-flex items-center gap-1.5 text-xs shrink-0 cursor-pointer ${
                   active
-                    ? "glass-tab-active text-[var(--text-primary)] font-medium"
-                    : "bg-transparent border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]"
+                    ? "lg-tab-active text-[var(--text-primary)] font-medium"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--lg-card-hover-bg)]"
                 }`}
               >
-                <Home className="w-3.5 h-3.5 text-[var(--accent-hover)] shrink-0" />
-                <span>Accueil</span>
+                <Home className="relative z-10 w-3.5 h-3.5 text-[var(--accent-hover)] shrink-0" />
+                <span className="relative z-10">Accueil</span>
               </button>
             );
           }
@@ -133,23 +133,25 @@ export function TabBar({
               title={`${session.title} — ${session.host}${session.port ? `:${session.port}` : ""}`}
               style={
                 active
-                  ? { boxShadow: `inset 0 1px 0 var(--glass-highlight-strong), 0 0 16px ${meta.accent}1a` }
+                  ? {
+                      boxShadow: `inset 0 1px 0.5px var(--glass-highlight-strong), 0 6px 20px -4px ${meta.accent}3a`,
+                    }
                   : undefined
               }
-              className={`motion-fast group h-7 max-w-48 pl-2 pr-1.5 rounded-lg inline-flex items-center gap-1.5 text-xs shrink-0 cursor-pointer border ${
+              className={`motion-fast group h-7 max-w-48 pl-2.5 pr-1.5 rounded-full inline-flex items-center gap-1.5 text-xs shrink-0 cursor-pointer ${
                 active
-                  ? "glass-tab-active text-[var(--text-primary)] font-medium"
-                  : "bg-transparent border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]"
+                  ? "lg-tab-active text-[var(--text-primary)] font-medium"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--lg-card-hover-bg)]"
               }`}
             >
               <span
-                className="font-mono-code text-[9px] px-1 py-0.5 rounded font-semibold shrink-0"
+                className="relative z-10 font-mono-code text-[9px] px-1.5 py-0.5 rounded-full font-semibold shrink-0"
                 style={{ color: meta.accent, backgroundColor: meta.softBg }}
               >
                 {meta.badge}
               </span>
-              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${statusDot}`} />
-              <span className="truncate">{session.title}</span>
+              <span className={`relative z-10 w-1.5 h-1.5 rounded-full shrink-0 ${statusDot}`} />
+              <span className="relative z-10 truncate">{session.title}</span>
               <button
                 type="button"
                 onClick={(e) => {
@@ -157,7 +159,7 @@ export function TabBar({
                   onCloseTab(tabId);
                 }}
                 aria-label={`Fermer ${session.title}`}
-                className="p-0.5 rounded opacity-60 group-hover:opacity-100 hover:bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
+                className="relative z-10 p-0.5 rounded-full opacity-55 group-hover:opacity-100 hover:bg-[var(--bg-surface-hover)] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
               >
                 <X className="w-3 h-3" />
               </button>

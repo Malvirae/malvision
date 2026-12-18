@@ -12,14 +12,14 @@ export function ProtocolBadge({
   const meta = getProtocolMeta(protocol);
   return (
     <span
-      className="font-mono-code inline-flex items-center justify-center rounded-md font-semibold tracking-tight shrink-0 border"
+      className="font-mono-code inline-flex items-center justify-center rounded-lg font-semibold tracking-tight shrink-0 border"
       style={{
         color: meta.accent,
         backgroundColor: meta.softBg,
-        borderColor: `${meta.accent}33`,
-        boxShadow: `0 0 12px ${meta.accent}1f`,
+        borderColor: `${meta.accent}42`,
+        boxShadow: `inset 0 1px 0 rgba(255,255,255,0.20), 0 0 14px ${meta.accent}24`,
         fontSize: compact ? "9px" : "10px",
-        padding: compact ? "1px 4.5px" : "2px 6.5px",
+        padding: compact ? "1.5px 5px" : "2.5px 7px",
         lineHeight: 1.2,
       }}
     >
@@ -37,16 +37,16 @@ export function PillBadge({
 }) {
   const tones: Record<string, string> = {
     neutral:
-      "bg-[var(--glass-surface-bg)] text-[var(--text-secondary)] border-[var(--border-subtle)] shadow-[inset_0_1px_0_var(--glass-highlight)]",
-    indigo: "bg-indigo-500/15 text-indigo-400 border-indigo-500/30",
-    amber: "bg-amber-500/15 text-amber-400 border-amber-500/30",
-    emerald: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
-    rose: "bg-rose-500/15 text-rose-400 border-rose-500/30",
+      "bg-[var(--lg-pill-bg)] text-[var(--text-secondary)] border-[var(--border-subtle)] shadow-[inset_0_1px_0_var(--glass-highlight)]",
+    indigo: "bg-indigo-500/18 text-indigo-400 border-indigo-400/35",
+    amber: "bg-amber-500/18 text-amber-400 border-amber-400/35",
+    emerald: "bg-emerald-500/18 text-emerald-400 border-emerald-400/35",
+    rose: "bg-rose-500/18 text-rose-400 border-rose-400/35",
   };
 
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium whitespace-nowrap shrink-0 ${tones[tone]}`}
+      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-medium whitespace-nowrap shrink-0 ${tones[tone]}`}
     >
       {children}
     </span>
