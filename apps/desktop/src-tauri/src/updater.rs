@@ -1,29 +1,57 @@
-use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use url::Url;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ReleaseAsset {
-    pub url: String,
-    pub sha256: String,
-    pub size: u64,
-    #[serde(default)]
-    pub signature_ed25519: Option<String>,
+use crate::updater_verify::{extract_sha256_from_sums, parse_github_digest};
+
+pub const DEFAULT_GITHUB_REPO: &str = "Malvirae/malvision";
+
+pub fn github_repo() -> &'static str {
+    option_env!("MALVISION_GITHUB_REPO")
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(DEFAULT_GITHUB_REPO)
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ReleaseManifest {
-    pub version: String,
+pub fn github_releases_page_url() -> String {
+    format!("https://github.com/{}/releases", github_repo())
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct GithubAsset {
+    pub name: String,
+    pub browser_download_url: String,
+    pub size: u64,
     #[serde(default)]
-    pub pub_date: String,
+    pub digest: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct GithubRelease {
+    pub tag_name: String,
     #[serde(default)]
+    pub body: Option<String>,
+    pub html_url: String,
+    #[serde(default)]
+    pub published_at: Option<String>,
+    #[serde(default)]
+    pub draft: bool,
+    #[serde(default)]
+    pub prerelease: bool,
+    #[serde(default)]
+    pub assets: Vec<GithubAsset>,
+}
+
+#[derive(Debug, Clone)]
+pub struct SelectedRelease {
+    pub version_str: String,
+    pub semver: (u64, u64, u64),
+    pub pub_date: Option<String>,
     pub notes: String,
-    #[serde(default)]
-    pub setup: Option<ReleaseAsset>,
-    #[serde(default)]
-    pub portable: Option<ReleaseAsset>,
+    pub html_url: String,
+    pub asset: GithubAsset,
+    pub sums_asset: Option<GithubAsset>,
+    pub is_portable_asset: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -32,13 +60,12 @@ pub struct UpdateCheckResultDto {
     pub current_version: String,
     pub latest_version: Option<String>,
     pub pub_date: Option<String>,
-    pub configured: bool,
     pub message: String,
     pub release_notes: Option<String>,
+    pub html_url: String,
     pub download_url: Option<String>,
-    pub asset_sha256: Option<String>,
+    pub asset_name: Option<String>,
     pub asset_size: Option<u64>,
-    pub asset_signature_ed25519: Option<String>,
     pub is_portable_asset: bool,
 }
 
@@ -50,129 +77,81 @@ pub struct UpdaterProgressEvent {
     pub stage: String,
 }
 
-pub fn configured_update_endpoint(settings_url: &str) -> Option<String> {
-    let trimmed = settings_url.trim();
-    if !trimmed.is_empty() {
-        return Some(trimmed.to_string());
+pub fn parse_semver(raw: &str) -> Option<(u64, u64, u64)> {
+    let clean = raw.trim().trim_start_matches(['v', 'V']);
+    let core = clean.split(['-', '+']).next()?;
+    let mut parts = core.split('.');
+    let major = parts.next()?.parse::<u64>().ok()?;
+    let minor = parts.next()?.parse::<u64>().ok()?;
+    let patch = parts.next()?.parse::<u64>().ok()?;
+    if parts.next().is_some() {
+        return None;
     }
-    std::env::var("MALVISION_UPDATE_URL")
-        .ok()
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-}
-
-pub fn configured_update_pubkey() -> Option<String> {
-    option_env!("MALVISION_UPDATE_PUBKEY")
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(ToOwned::to_owned)
-        .or_else(|| {
-            std::env::var("MALVISION_UPDATE_PUBKEY")
-                .ok()
-                .map(|s| s.trim().to_string())
-                .filter(|s| !s.is_empty())
-        })
+    Some((major, minor, patch))
 }
 
 pub fn is_newer_semver(current: &str, candidate: &str) -> bool {
-    let parse = |raw: &str| -> (u64, u64, u64) {
-        let clean = raw.trim().trim_start_matches('v').trim_start_matches('V');
-        let core = clean.split(['-', '+']).next().unwrap_or(clean);
-        let mut parts = core.split('.').map(|p| p.parse::<u64>().unwrap_or(0));
-        (
-            parts.next().unwrap_or(0),
-            parts.next().unwrap_or(0),
-            parts.next().unwrap_or(0),
-        )
-    };
-    parse(candidate) > parse(current)
-}
-
-pub fn is_http_url(source: &str) -> bool {
-    let lower = source.trim().to_ascii_lowercase();
-    lower.starts_with("https://") || lower.starts_with("http://")
-}
-
-pub fn file_url_to_path(source: &str) -> Result<PathBuf, String> {
-    let trimmed = source.trim();
-    if trimmed.to_ascii_lowercase().starts_with("file://") {
-        let parsed = Url::parse(trimmed).map_err(|e| format!("URL file:// invalide : {e}"))?;
-        parsed
-            .to_file_path()
-            .map_err(|()| format!("Chemin local impossible à extraire depuis : {trimmed}"))
-    } else {
-        Ok(PathBuf::from(trimmed))
+    match (parse_semver(current), parse_semver(candidate)) {
+        (Some(cur), Some(cand)) => cand > cur,
+        _ => false,
     }
 }
 
-pub fn resolve_asset_url(feed_source: &str, asset_url: &str) -> Result<String, String> {
-    let feed = feed_source.trim();
-    let asset = asset_url.trim();
-    if asset.is_empty() {
-        return Err("URL d'artefact vide dans le manifeste.".to_string());
-    }
-
-    let asset_lower = asset.to_ascii_lowercase();
-    if asset_lower.starts_with("https://")
-        || asset_lower.starts_with("http://")
-        || asset_lower.starts_with("file://")
-        || asset.starts_with(r"\\")
-        || Path::new(asset).is_absolute()
-    {
-        return Ok(asset.to_string());
-    }
-
-    if is_http_url(feed) {
-        let base = Url::parse(feed).map_err(|e| format!("URL du flux invalide : {e}"))?;
-        let joined = base
-            .join(asset)
-            .map_err(|e| format!("Impossible de résoudre l'URL relative '{asset}' : {e}"))?;
-        return Ok(joined.to_string());
-    }
-
-    let feed_path = file_url_to_path(feed)?;
-    let parent = feed_path
-        .parent()
-        .ok_or_else(|| format!("Dossier parent introuvable pour '{feed}'"))?;
-    let sep = if parent.to_string_lossy().contains('\\') || cfg!(windows) {
-        '\\'
-    } else {
-        '/'
-    };
-    let clean_asset = asset.replace('/', &sep.to_string());
-    let base_str = parent.to_string_lossy();
-    let base_trimmed = base_str.trim_end_matches(['\\', '/']);
-    let rel_trimmed = clean_asset.trim_start_matches(['\\', '/']);
-    Ok(format!("{base_trimmed}{sep}{rel_trimmed}"))
-}
-
-pub fn parse_manifest(bytes: &[u8]) -> Result<ReleaseManifest, String> {
-    let clean = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
-    let manifest: ReleaseManifest = serde_json::from_slice(clean)
-        .map_err(|e| format!("Manifeste latest.json invalide : {e}"))?;
-    if manifest.version.trim().is_empty() {
-        return Err("Champ 'version' manquant dans latest.json.".to_string());
-    }
-    Ok(manifest)
-}
-
-pub fn select_asset(
-    manifest: &ReleaseManifest,
+/// Sélectionne la release GitHub v2+ publiée la plus récente contenant l'asset
+/// adapté au mode courant (`-Setup.exe` ou `-portable.zip`).
+/// Ignore strictement les `v1.x.y`, brouillons (`draft`) et pré-versions (`prerelease`).
+pub fn select_latest_v2_release(
+    releases: &[GithubRelease],
     is_portable: bool,
-) -> Result<(&ReleaseAsset, bool), String> {
-    if is_portable {
-        manifest
-            .portable
-            .as_ref()
-            .map(|a| (a, true))
-            .ok_or_else(|| "Aucun artefact portable défini dans latest.json.".to_string())
+) -> Option<SelectedRelease> {
+    let suffix = if is_portable {
+        "-portable.zip"
     } else {
-        manifest
-            .setup
-            .as_ref()
-            .map(|a| (a, false))
-            .ok_or_else(|| "Aucun installeur Setup défini dans latest.json.".to_string())
+        "-setup.exe"
+    };
+
+    let mut best: Option<SelectedRelease> = None;
+    for rel in releases {
+        if rel.draft || rel.prerelease {
+            continue;
+        }
+        let Some(semver) = parse_semver(&rel.tag_name) else {
+            continue;
+        };
+        if semver.0 < 2 {
+            continue;
+        }
+        let Some(asset) = rel
+            .assets
+            .iter()
+            .find(|a| a.name.to_ascii_lowercase().ends_with(suffix))
+        else {
+            continue;
+        };
+        let sums_asset = rel
+            .assets
+            .iter()
+            .find(|a| a.name.eq_ignore_ascii_case("SHA256SUMS.txt"))
+            .cloned();
+
+        let is_better = match &best {
+            None => true,
+            Some(prev) => semver > prev.semver,
+        };
+        if is_better {
+            best = Some(SelectedRelease {
+                version_str: format!("{}.{}.{}", semver.0, semver.1, semver.2),
+                semver,
+                pub_date: rel.published_at.clone(),
+                notes: rel.body.clone().unwrap_or_default(),
+                html_url: rel.html_url.clone(),
+                asset: asset.clone(),
+                sums_asset,
+                is_portable_asset: is_portable,
+            });
+        }
     }
+    best
 }
 
 pub fn build_http_client(timeout_secs: u64) -> Result<reqwest::Client, String> {
@@ -183,105 +162,125 @@ pub fn build_http_client(timeout_secs: u64) -> Result<reqwest::Client, String> {
         .map_err(|e| format!("Impossible d'initialiser le client HTTP : {e}"))
 }
 
-pub async fn fetch_manifest_bytes(feed_source: &str) -> Result<Vec<u8>, String> {
-    if is_http_url(feed_source) {
-        let client = build_http_client(15)?;
-        let resp = client
-            .get(feed_source.trim())
-            .send()
-            .await
-            .map_err(|e| format!("Impossible de joindre la source de mise à jour : {e}"))?;
-        if !resp.status().is_success() {
-            return Err(format!(
-                "Réponse HTTP inattendue du serveur de mise à jour : {}",
-                resp.status()
-            ));
-        }
-        resp.bytes()
-            .await
-            .map(|b| b.to_vec())
-            .map_err(|e| format!("Impossible de lire latest.json : {e}"))
-    } else {
-        let path = file_url_to_path(feed_source)?;
-        tokio::fs::read(&path)
-            .await
-            .map_err(|e| format!("Impossible de lire '{}' : {e}", path.display()))
+pub async fn fetch_github_releases() -> Result<Vec<GithubRelease>, String> {
+    let url = format!(
+        "https://api.github.com/repos/{}/releases?per_page=30",
+        github_repo()
+    );
+    let client = build_http_client(15)?;
+    let resp = client
+        .get(&url)
+        .header("Accept", "application/vnd.github+json")
+        .send()
+        .await
+        .map_err(|e| format!("Impossible de contacter GitHub Releases : {e}"))?;
+
+    if !resp.status().is_success() {
+        return Err(format!(
+            "Réponse inattendue de GitHub Releases : HTTP {}",
+            resp.status()
+        ));
     }
+
+    resp.json::<Vec<GithubRelease>>()
+        .await
+        .map_err(|e| format!("Réponse GitHub Releases invalide : {e}"))
 }
 
-pub async fn check_for_updates(
-    feed_source: Option<&str>,
-    is_portable: bool,
-) -> Result<UpdateCheckResultDto, String> {
+/// Récupère l'empreinte SHA-256 attendue depuis `asset.digest` GitHub,
+/// avec repli automatique sur l'asset `SHA256SUMS.txt` de la même release.
+pub async fn resolve_expected_sha256(selected: &SelectedRelease) -> Result<String, String> {
+    if let Some(hash) = parse_github_digest(selected.asset.digest.as_deref()) {
+        return Ok(hash);
+    }
+
+    let Some(sums_asset) = &selected.sums_asset else {
+        return Err(
+            "Empreinte SHA-256 introuvable (ni digest GitHub ni SHA256SUMS.txt).".to_string(),
+        );
+    };
+    if !sums_asset
+        .browser_download_url
+        .to_ascii_lowercase()
+        .starts_with("https://")
+    {
+        return Err("URL SHA256SUMS.txt non sécurisée (HTTPS requis).".to_string());
+    }
+
+    let client = build_http_client(15)?;
+    let resp = client
+        .get(&sums_asset.browser_download_url)
+        .send()
+        .await
+        .map_err(|e| format!("Impossible de télécharger SHA256SUMS.txt : {e}"))?;
+    if !resp.status().is_success() {
+        return Err(format!(
+            "Téléchargement SHA256SUMS.txt refusé : HTTP {}",
+            resp.status()
+        ));
+    }
+    let text = resp
+        .text()
+        .await
+        .map_err(|e| format!("Lecture SHA256SUMS.txt impossible : {e}"))?;
+
+    extract_sha256_from_sums(&text, &selected.asset.name).ok_or_else(|| {
+        format!(
+            "Empreinte SHA-256 de '{}' absente de SHA256SUMS.txt.",
+            selected.asset.name
+        )
+    })
+}
+
+pub async fn check_for_updates(is_portable: bool) -> Result<UpdateCheckResultDto, String> {
     let current = env!("CARGO_PKG_VERSION").to_string();
-    let Some(endpoint) = feed_source
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(ToOwned::to_owned)
-    else {
+    let releases = fetch_github_releases().await?;
+    let selected = select_latest_v2_release(&releases, is_portable);
+
+    let Some(rel) = selected else {
         return Ok(UpdateCheckResultDto {
-            status: "not_configured".to_string(),
+            status: "up_to_date".to_string(),
             current_version: current.clone(),
-            latest_version: Some(current),
+            latest_version: Some(current.clone()),
             pub_date: None,
-            configured: false,
-            message:
-                "Aucune source de mise à jour configurée (URL HTTPS ou partage réseau latest.json)."
-                    .to_string(),
+            message: format!("Vous utilisez déjà la dernière version ({current})."),
             release_notes: None,
+            html_url: github_releases_page_url(),
             download_url: None,
-            asset_sha256: None,
+            asset_name: None,
             asset_size: None,
-            asset_signature_ed25519: None,
             is_portable_asset: is_portable,
         });
     };
 
-    let raw = fetch_manifest_bytes(&endpoint).await?;
-    let manifest = parse_manifest(&raw)?;
-    if !is_newer_semver(&current, &manifest.version) {
+    if !is_newer_semver(&current, &rel.version_str) {
         return Ok(UpdateCheckResultDto {
             status: "up_to_date".to_string(),
             current_version: current.clone(),
-            latest_version: Some(manifest.version),
-            pub_date: if manifest.pub_date.is_empty() {
-                None
-            } else {
-                Some(manifest.pub_date)
-            },
-            configured: true,
+            latest_version: Some(rel.version_str),
+            pub_date: rel.pub_date,
             message: format!("Vous utilisez déjà la dernière version ({current})."),
             release_notes: None,
+            html_url: rel.html_url,
             download_url: None,
-            asset_sha256: None,
+            asset_name: None,
             asset_size: None,
-            asset_signature_ed25519: None,
             is_portable_asset: is_portable,
         });
     }
 
-    let (asset, used_portable) = select_asset(&manifest, is_portable)?;
-    let resolved_url = resolve_asset_url(&endpoint, &asset.url)?;
-    let asset_sha256 = asset.sha256.clone();
-    let asset_size = asset.size;
-    let asset_signature_ed25519 = asset.signature_ed25519.clone();
     Ok(UpdateCheckResultDto {
         status: "update_available".to_string(),
         current_version: current,
-        latest_version: Some(manifest.version.clone()),
-        pub_date: if manifest.pub_date.is_empty() {
-            None
-        } else {
-            Some(manifest.pub_date)
-        },
-        configured: true,
-        message: format!("Nouvelle version {} disponible.", manifest.version),
-        release_notes: Some(manifest.notes),
-        download_url: Some(resolved_url),
-        asset_sha256: Some(asset_sha256),
-        asset_size: Some(asset_size),
-        asset_signature_ed25519,
-        is_portable_asset: used_portable,
+        latest_version: Some(rel.version_str.clone()),
+        pub_date: rel.pub_date,
+        message: format!("Nouvelle version {} disponible.", rel.version_str),
+        release_notes: Some(rel.notes),
+        html_url: rel.html_url,
+        download_url: Some(rel.asset.browser_download_url),
+        asset_name: Some(rel.asset.name),
+        asset_size: Some(rel.asset.size),
+        is_portable_asset: rel.is_portable_asset,
     })
 }
 
@@ -290,64 +289,52 @@ mod tests {
     use super::*;
 
     #[test]
-    fn compares_semver_versions_strictly() {
+    fn compares_semver_strictly() {
         assert!(is_newer_semver("2.0.0", "2.0.1"));
         assert!(is_newer_semver("2.0.0", "v2.1.0"));
         assert!(is_newer_semver("2.2.0", "2.10.0"));
         assert!(!is_newer_semver("2.0.0", "2.0.0"));
         assert!(!is_newer_semver("2.0.1", "2.0.0"));
         assert!(!is_newer_semver("2.0.0", "1.9.9"));
+        assert_eq!(parse_semver("v2.0.1"), Some((2, 0, 1)));
+        assert_eq!(parse_semver("bad"), None);
     }
 
     #[test]
-    fn resolves_relative_urls_for_https_unc_and_local_paths() {
-        let https = resolve_asset_url(
-            "https://cdn.example.invalid/releases/latest.json",
-            "Malvision-2.1.0-Setup.exe",
-        )
-        .expect("https");
-        assert_eq!(
-            https,
-            "https://cdn.example.invalid/releases/Malvision-2.1.0-Setup.exe"
+    fn selects_only_latest_published_v2_release_and_matching_asset() {
+        let sha_setup = "aa".repeat(32);
+        let sha_port = "bb".repeat(32);
+        let json = format!(
+            r#"[
+              {{"tag_name":"v1.0.11","draft":false,"prerelease":false,"html_url":"https://github.com/Malvirae/malvision/releases/tag/v1.0.11","assets":[{{"name":"Malvision.exe","browser_download_url":"https://example/v1.exe","size":10}}]}},
+              {{"tag_name":"v2.0.0","draft":false,"prerelease":false,"html_url":"https://github.com/Malvirae/malvision/releases/tag/v2.0.0","assets":[{{"name":"Malvision-2.0.0-Setup.exe","browser_download_url":"https://example/200.exe","size":20}}]}},
+              {{"tag_name":"v2.1.0","draft":true,"prerelease":false,"html_url":"https://github.com/Malvirae/malvision/releases/tag/v2.1.0","assets":[{{"name":"Malvision-2.1.0-Setup.exe","browser_download_url":"https://example/210.exe","size":30}}]}},
+              {{"tag_name":"v2.2.0","draft":false,"prerelease":true,"html_url":"https://github.com/Malvirae/malvision/releases/tag/v2.2.0","assets":[{{"name":"Malvision-2.2.0-Setup.exe","browser_download_url":"https://example/220.exe","size":35}}]}},
+              {{"tag_name":"v2.0.1","published_at":"2026-12-25T10:00:00Z","body":"Notes 2.0.1","draft":false,"prerelease":false,"html_url":"https://github.com/Malvirae/malvision/releases/tag/v2.0.1","assets":[
+                {{"name":"Malvision-2.0.1-Setup.exe","browser_download_url":"https://github.com/Malvirae/malvision/releases/download/v2.0.1/Malvision-2.0.1-Setup.exe","size":27000000,"digest":"sha256:{sha_setup}"}},
+                {{"name":"Malvision-2.0.1-win-x64-portable.zip","browser_download_url":"https://github.com/Malvirae/malvision/releases/download/v2.0.1/Malvision-2.0.1-win-x64-portable.zip","size":17000000,"digest":"sha256:{sha_port}"}},
+                {{"name":"SHA256SUMS.txt","browser_download_url":"https://github.com/Malvirae/malvision/releases/download/v2.0.1/SHA256SUMS.txt","size":300}}
+              ]}}
+            ]"#
         );
 
-        let unc = resolve_asset_url(
-            r"\\nas01\it\malvision\latest.json",
-            "Malvision-2.1.0-Setup.exe",
-        )
-        .expect("unc");
-        assert_eq!(unc, r"\\nas01\it\malvision\Malvision-2.1.0-Setup.exe");
+        let releases: Vec<GithubRelease> = serde_json::from_str(&json).expect("parse releases");
 
-        let local = resolve_asset_url(
-            r"C:\Updates\Malvision\latest.json",
-            "Malvision-2.1.0-win-x64-portable.zip",
-        )
-        .expect("local");
+        let setup_rel = select_latest_v2_release(&releases, false).expect("setup release");
+        assert_eq!(setup_rel.version_str, "2.0.1");
+        assert_eq!(setup_rel.asset.name, "Malvision-2.0.1-Setup.exe");
         assert_eq!(
-            local,
-            r"C:\Updates\Malvision\Malvision-2.1.0-win-x64-portable.zip"
+            parse_github_digest(setup_rel.asset.digest.as_deref()),
+            Some(sha_setup)
         );
+        assert!(setup_rel.sums_asset.is_some());
 
-        let abs = resolve_asset_url(
-            "https://cdn.example.invalid/latest.json",
-            "https://mirror.example.invalid/setup.exe",
-        )
-        .expect("abs");
-        assert_eq!(abs, "https://mirror.example.invalid/setup.exe");
-    }
-
-    #[test]
-    fn parses_latest_json_manifest() {
-        let json = br#"{
-          "version": "2.1.0",
-          "pub_date": "2026-12-20T12:00:00Z",
-          "notes": "Correctifs OTA",
-          "setup": { "url": "Malvision-2.1.0-Setup.exe", "sha256": "00", "size": 100, "signature_ed25519": null },
-          "portable": { "url": "Malvision-2.1.0-win-x64-portable.zip", "sha256": "11", "size": 90, "signature_ed25519": null }
-        }"#;
-        let parsed = parse_manifest(json).expect("manifest");
-        assert_eq!(parsed.version, "2.1.0");
-        assert!(select_asset(&parsed, false).is_ok());
-        assert!(select_asset(&parsed, true).is_ok());
+        let port_rel = select_latest_v2_release(&releases, true).expect("portable release");
+        assert_eq!(port_rel.version_str, "2.0.1");
+        assert_eq!(port_rel.asset.name, "Malvision-2.0.1-win-x64-portable.zip");
+        assert_eq!(
+            parse_github_digest(port_rel.asset.digest.as_deref()),
+            Some(sha_port)
+        );
     }
 }

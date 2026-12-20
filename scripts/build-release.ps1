@@ -203,38 +203,7 @@ if (-not $SetupAscii.Contains("requireAdministrator")) {
 }
 Write-Host "[OK] Setup.exe PE audit passed: 0 non-system DLLs ($($ImportedDlls -join ', ')), requireAdministrator present, size=$($SetupInfo.Length) B" -ForegroundColor Green
 
-Write-Host "[8/9] Generating latest.json & SHA256SUMS.txt..." -ForegroundColor Yellow
-$SetupHash = (Get-FileHash -Path $SetupExe -Algorithm SHA256).Hash.ToLowerInvariant()
-$PortableHash = (Get-FileHash -Path $PortableZip -Algorithm SHA256).Hash.ToLowerInvariant()
-$PortableSize = (Get-Item -LiteralPath $PortableZip).Length
-$ReleaseNotesPath = Join-Path $Root "RELEASE_NOTES_v$Version.md"
-$ReleaseNotes = if (Test-Path -LiteralPath $ReleaseNotesPath) {
-    Get-Content -LiteralPath $ReleaseNotesPath -Raw -Encoding UTF8
-} else {
-    "Malvision $Version"
-}
-
-$ManifestObj = [ordered]@{
-    version  = $Version
-    pub_date = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
-    notes    = $ReleaseNotes.Trim()
-    setup    = [ordered]@{
-        url               = "Malvision-$Version-Setup.exe"
-        sha256            = $SetupHash
-        size              = $SetupInfo.Length
-        signature_ed25519 = $null
-    }
-    portable = [ordered]@{
-        url               = "Malvision-$Version-win-x64-portable.zip"
-        sha256            = $PortableHash
-        size              = $PortableSize
-        signature_ed25519 = $null
-    }
-}
-$LatestJsonPath = Join-Path $ReleaseDir "latest.json"
-$ManifestJson = $ManifestObj | ConvertTo-Json -Depth 5
-[System.IO.File]::WriteAllText($LatestJsonPath, $ManifestJson, (New-Object System.Text.UTF8Encoding($false)))
-
+Write-Host "[8/9] Generating SHA256SUMS.txt..." -ForegroundColor Yellow
 $ShaFile = Join-Path $ReleaseDir "SHA256SUMS.txt"
 $ShaLines = @()
 Get-ChildItem -Path $ReleaseDir -File | Sort-Object Name | ForEach-Object {

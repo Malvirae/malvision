@@ -165,7 +165,6 @@ export interface UiSettings {
   status_probe_interval_secs: number;
   status_probe_timeout_ms: number;
   auto_check_updates: boolean;
-  update_feed_url: string;
 }
 
 export interface VaultSummary {
@@ -203,6 +202,7 @@ export interface AppInfoDto {
   connection_count: number;
   rust_target: string;
   updater_configured: boolean;
+  releases_url: string;
 }
 
 export interface UpdateCheckResultDto {
@@ -210,13 +210,12 @@ export interface UpdateCheckResultDto {
   current_version: string;
   latest_version: string | null;
   pub_date: string | null;
-  configured: boolean;
   message: string;
   release_notes: string | null;
+  html_url: string;
   download_url: string | null;
-  asset_sha256: string | null;
+  asset_name: string | null;
   asset_size: number | null;
-  asset_signature_ed25519: string | null;
   is_portable_asset: boolean;
 }
 

@@ -18,7 +18,6 @@ interface UseAppUpdaterOptions {
 
 export function useAppUpdater({ ready, settings, pushToast }: UseAppUpdaterOptions) {
   const [availableUpdate, setAvailableUpdate] = useState<UpdateCheckResultDto | null>(null);
-  const [feedUrlUsed, setFeedUrlUsed] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [checking, setChecking] = useState(false);
   const [installing, setInstalling] = useState(false);
@@ -35,57 +34,50 @@ export function useAppUpdater({ ready, settings, pushToast }: UseAppUpdaterOptio
     };
   }, []);
 
-  const checkNow = useCallback(
-    async (feedUrlOverride?: string): Promise<UpdateCheckResultDto> => {
-      setChecking(true);
-      const override = feedUrlOverride !== undefined ? feedUrlOverride.trim() : undefined;
-      try {
-        const res = await api.appCheckUpdates(override ?? null);
-        if (res.status === "update_available") {
-          setAvailableUpdate(res);
-          setFeedUrlUsed(override && override.length > 0 ? override : settings.update_feed_url);
-          setInstallError(null);
-          setModalOpen(true);
-        } else if (res.status === "up_to_date") {
-          setAvailableUpdate(null);
-        }
-        return res;
-      } finally {
-        setChecking(false);
+  const checkNow = useCallback(async (): Promise<UpdateCheckResultDto> => {
+    setChecking(true);
+    try {
+      const res = await api.appCheckUpdates();
+      if (res.status === "update_available") {
+        setAvailableUpdate(res);
+        setInstallError(null);
+        setModalOpen(true);
+      } else if (res.status === "up_to_date") {
+        setAvailableUpdate(null);
       }
-    },
-    [settings.update_feed_url],
-  );
+      return res;
+    } finally {
+      setChecking(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (!ready || autoCheckedRef.current) return;
-    if (!settings.auto_check_updates || settings.update_feed_url.trim().length === 0) return;
+    if (!settings.auto_check_updates) return;
 
     autoCheckedRef.current = true;
-    const feed = settings.update_feed_url.trim();
     const timer = window.setTimeout(() => {
       void api
-        .appCheckUpdates(feed)
+        .appCheckUpdates()
         .then((res) => {
           if (res.status === "update_available") {
             setAvailableUpdate(res);
-            setFeedUrlUsed(feed);
             pushToast(
               `Mise à jour v${res.latest_version ?? ""} disponible`,
               "info",
-              "Une nouvelle version de Malvision est prête à être installée.",
+              "Une nouvelle version de Malvision est prête sur GitHub Releases.",
               7500,
               { label: "Voir", onClick: () => setModalOpen(true) },
             );
           }
         })
         .catch(() => {
-          // Vérification automatique silencieuse en cas d'erreur réseau ou hors-ligne.
+          // Vérification automatique silencieuse hors-ligne ou rate-limit GitHub.
         });
     }, 3000);
 
     return () => window.clearTimeout(timer);
-  }, [ready, settings.auto_check_updates, settings.update_feed_url, pushToast]);
+  }, [ready, settings.auto_check_updates, pushToast]);
 
   const installUpdate = useCallback(async () => {
     if (!availableUpdate || installing) return;
@@ -98,14 +90,13 @@ export function useAppUpdater({ ready, settings, pushToast }: UseAppUpdaterOptio
       stage: "downloading",
     });
     try {
-      const override = feedUrlUsed && feedUrlUsed.trim().length > 0 ? feedUrlUsed.trim() : null;
-      await api.appDownloadAndInstallUpdate(override);
+      await api.appDownloadAndInstallUpdate();
     } catch (err) {
       setInstallError(String(err));
       setInstalling(false);
       setProgress(null);
     }
-  }, [availableUpdate, feedUrlUsed, installing]);
+  }, [availableUpdate, installing]);
 
   const closeModal = useCallback(() => {
     if (!installing) {

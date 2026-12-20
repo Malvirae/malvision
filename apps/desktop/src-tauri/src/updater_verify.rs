@@ -1,38 +1,53 @@
-use std::fs::File;
-use std::io::Read;
 use std::path::Path;
 
-use malvision_crypto::{PublicKey, Signature, sha256_file, verify_signature};
+use malvision_crypto::sha256_file;
 
-fn parse_ed25519_signature(raw: &str) -> Result<Signature, String> {
-    let trimmed = raw.trim();
-    if trimmed.len() == 128 && trimmed.bytes().all(|b| b.is_ascii_hexdigit()) {
-        Signature::from_hex(trimmed).map_err(|e| format!("Signature Ed25519 hex invalide : {e}"))
+fn is_valid_sha256_hex(raw: &str) -> bool {
+    raw.len() == 64 && raw.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// Extrait l'empreinte SHA-256 hexadécimale depuis le champ GitHub `asset.digest`
+/// (format attendu : `"sha256:<64 hex>"` ou `<64 hex>`).
+pub fn parse_github_digest(digest: Option<&str>) -> Option<String> {
+    let raw = digest?.trim();
+    let hex_part = raw
+        .strip_prefix("sha256:")
+        .or_else(|| raw.strip_prefix("SHA256:"))
+        .unwrap_or(raw)
+        .trim();
+    if is_valid_sha256_hex(hex_part) {
+        Some(hex_part.to_ascii_lowercase())
     } else {
-        Signature::from_base64(trimmed)
-            .map_err(|e| format!("Signature Ed25519 base64 invalide : {e}"))
+        None
     }
 }
 
-fn parse_ed25519_pubkey(raw: &str) -> Result<PublicKey, String> {
-    let trimmed = raw.trim();
-    if trimmed.len() == 64 && trimmed.bytes().all(|b| b.is_ascii_hexdigit()) {
-        PublicKey::from_hex(trimmed).map_err(|e| format!("Clé publique Ed25519 hex invalide : {e}"))
-    } else {
-        PublicKey::from_base64(trimmed)
-            .map_err(|e| format!("Clé publique Ed25519 base64 invalide : {e}"))
+/// Extrait l'empreinte SHA-256 d'un fichier donné depuis un fichier `SHA256SUMS.txt`
+/// (formats `<64 hex>  <filename>` et `<64 hex> *<filename>`, insensible à la casse).
+pub fn extract_sha256_from_sums(sums_text: &str, filename: &str) -> Option<String> {
+    let target = filename.trim().to_ascii_lowercase();
+    for line in sums_text.lines() {
+        let trimmed = line.trim();
+        let mut parts = trimmed.split_whitespace();
+        let Some(hash) = parts.next() else {
+            continue;
+        };
+        let Some(entry_name) = parts.next() else {
+            continue;
+        };
+        let clean_name = entry_name.trim_start_matches('*').to_ascii_lowercase();
+        if clean_name == target && is_valid_sha256_hex(hash) {
+            return Some(hash.to_ascii_lowercase());
+        }
     }
+    None
 }
 
-pub fn verify_artifact_integrity(
-    file_path: &Path,
-    expected_sha256: &str,
-    signature_ed25519: Option<&str>,
-    pubkey_opt: Option<&str>,
-) -> Result<(), String> {
+/// Vérifie strictement l'empreinte SHA-256 d'un fichier téléchargé.
+pub fn verify_file_sha256(file_path: &Path, expected_sha256: &str) -> Result<(), String> {
     let expected = expected_sha256.trim().to_ascii_lowercase();
-    if expected.len() != 64 || !expected.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return Err("Empreinte SHA-256 attendue absente ou invalide dans latest.json.".to_string());
+    if !is_valid_sha256_hex(&expected) {
+        return Err("Empreinte SHA-256 attendue absente ou invalide.".to_string());
     }
 
     let actual = sha256_file(file_path).map_err(|e| format!("Erreur calcul SHA-256 : {e}"))?;
@@ -41,56 +56,52 @@ pub fn verify_artifact_integrity(
             "Vérification SHA-256 échouée (attendu {expected}, obtenu {actual})."
         ));
     }
-
-    let sig_clean = signature_ed25519.map(str::trim).filter(|s| !s.is_empty());
-
-    if let Some(pubkey_raw) = pubkey_opt.map(str::trim).filter(|s| !s.is_empty()) {
-        let sig_raw = sig_clean.ok_or_else(|| {
-            "Signature Ed25519 obligatoire manquante pour cette mise à jour.".to_string()
-        })?;
-        let pk = parse_ed25519_pubkey(pubkey_raw)?;
-        let sig = parse_ed25519_signature(sig_raw)?;
-        let mut bytes = Vec::new();
-        File::open(file_path)
-            .map_err(|e| format!("Impossible de relire l'artefact pour Ed25519 : {e}"))?
-            .read_to_end(&mut bytes)
-            .map_err(|e| format!("Erreur lecture artefact pour Ed25519 : {e}"))?;
-        verify_signature(&pk, &bytes, &sig)
-            .map_err(|_| "Signature Ed25519 invalide — mise à jour refusée.".to_string())?;
-    } else if let Some(sig_raw) = sig_clean {
-        let _ = parse_ed25519_signature(sig_raw)?;
-    }
-
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use malvision_crypto::{generate_signing_keypair, sha256_bytes, sign_bytes};
+    use malvision_crypto::sha256_bytes;
     use tempfile::tempdir;
 
     #[test]
-    fn verifies_sha256_and_ed25519_integrity() {
+    fn parses_github_digest_and_sha256sums_fallback() {
+        let h = "ab".repeat(32);
+        let digest = format!("sha256:{}", h.to_ascii_uppercase());
+        assert_eq!(parse_github_digest(Some(&digest)), Some(h.clone()));
+        assert_eq!(parse_github_digest(Some(&h)), Some(h.clone()));
+        assert_eq!(parse_github_digest(Some("md5:1234")), None);
+        assert_eq!(parse_github_digest(None), None);
+
+        let other = "cd".repeat(32);
+        let sums = format!(
+            "{other}  Malvision-2.0.1-win-x64-portable.zip\n{h} *Malvision-2.0.1-Setup.exe\n"
+        );
+        assert_eq!(
+            extract_sha256_from_sums(&sums, "malvision-2.0.1-setup.exe"),
+            Some(h)
+        );
+        assert_eq!(
+            extract_sha256_from_sums(&sums, "Malvision-2.0.1-win-x64-portable.zip"),
+            Some(other)
+        );
+        assert_eq!(extract_sha256_from_sums(&sums, "missing.exe"), None);
+    }
+
+    #[test]
+    fn verifies_file_sha256_strictly() {
         let dir = tempdir().expect("tempdir");
-        let file = dir.path().join("pkg.bin");
-        let payload = b"MALVISION_UPDATE_BINARY_CONTENT";
+        let file = dir.path().join("setup.exe");
+        let payload = b"MALVISION_V2_SETUP_BYTES";
         std::fs::write(&file, payload).expect("write");
-        let good_sha = sha256_bytes(payload);
-        let pair = generate_signing_keypair();
-        let sig_hex = sign_bytes(&pair, payload).to_hex();
-        let pk_hex = pair.public_key().to_hex();
+        let expected = sha256_bytes(payload);
 
-        assert!(verify_artifact_integrity(&file, &good_sha, Some(&sig_hex), Some(&pk_hex)).is_ok());
-        assert!(
-            verify_artifact_integrity(&file, &"a".repeat(64), Some(&sig_hex), Some(&pk_hex))
-                .is_err()
-        );
-        assert!(verify_artifact_integrity(&file, &good_sha, None, Some(&pk_hex)).is_err());
+        assert!(verify_file_sha256(&file, &expected).is_ok());
+        assert!(verify_file_sha256(&file, &"0".repeat(64)).is_err());
+        assert!(verify_file_sha256(&file, "invalid").is_err());
 
-        std::fs::write(&file, b"TAMPERED_BINARY").expect("tamper");
-        assert!(
-            verify_artifact_integrity(&file, &good_sha, Some(&sig_hex), Some(&pk_hex)).is_err()
-        );
+        std::fs::write(&file, b"TAMPERED_BYTES").expect("tamper");
+        assert!(verify_file_sha256(&file, &expected).is_err());
     }
 }

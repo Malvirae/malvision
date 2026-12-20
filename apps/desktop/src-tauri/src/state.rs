@@ -73,8 +73,6 @@ pub struct UiSettings {
     pub status_probe_timeout_ms: u64,
     #[serde(default = "default_auto_check_updates")]
     pub auto_check_updates: bool,
-    #[serde(default)]
-    pub update_feed_url: String,
 }
 
 const fn default_sidebar_width() -> u16 {
@@ -138,7 +136,6 @@ impl Default for UiSettings {
             status_probe_interval_secs: default_status_probe_interval_secs(),
             status_probe_timeout_ms: default_status_probe_timeout_ms(),
             auto_check_updates: default_auto_check_updates(),
-            update_feed_url: String::new(),
         }
     }
 }
@@ -153,7 +150,6 @@ impl UiSettings {
         if self.rdp_default_keyboard_hook != "local" {
             self.rdp_default_keyboard_hook = default_rdp_keyboard_hook();
         }
-        self.update_feed_url = self.update_feed_url.trim().to_string();
         self
     }
 }
@@ -343,7 +339,6 @@ mod tests {
                 status_probe_interval_secs: 120,
                 status_probe_timeout_ms: 2500,
                 auto_check_updates: false,
-                update_feed_url: "  https://example.invalid/latest.json  ".to_string(),
                 ..UiSettings::default()
             };
             let bytes = serde_json::to_vec_pretty(&settings).expect("serialize");
@@ -359,16 +354,12 @@ mod tests {
             assert_eq!(loaded.status_probe_interval_secs, 120);
             assert_eq!(loaded.status_probe_timeout_ms, 2500);
             assert!(!loaded.auto_check_updates);
-            assert_eq!(
-                loaded.update_feed_url,
-                "https://example.invalid/latest.json"
-            );
         }
     }
 
     #[test]
     fn legacy_json_migrates_system_theme_and_ignores_density() {
-        let legacy = r#"{"theme_mode":"system","density":"comfortable","sidebar_width":320,"rdp_default_keyboard_hook":"fullscreen_only"}"#;
+        let legacy = r#"{"theme_mode":"system","density":"comfortable","sidebar_width":320,"rdp_default_keyboard_hook":"fullscreen_only","update_feed_url":"https://legacy.invalid/feed"}"#;
         let parsed = serde_json::from_str::<UiSettings>(legacy)
             .expect("legacy parse")
             .clamped();

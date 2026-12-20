@@ -1,5 +1,6 @@
-import { ArrowRight, Download, ShieldCheck, X } from "lucide-react";
+import { ArrowRight, Download, ExternalLink, ShieldCheck, X } from "lucide-react";
 import malvisionLogo from "../../assets/malvision-logo.png";
+import { api } from "../../lib/api";
 import type { UpdateCheckResultDto, UpdaterProgressEvent } from "../../types/models";
 import { Button } from "../ui/Button";
 
@@ -30,9 +31,9 @@ function formatDate(iso: string | null | undefined): string | null {
 function stageLabel(stage: string): string {
   switch (stage) {
     case "downloading":
-      return "Téléchargement de la mise à jour…";
+      return "Téléchargement depuis GitHub Releases…";
     case "verifying":
-      return "Vérification cryptographique (SHA-256 / Ed25519)…";
+      return "Vérification cryptographique SHA-256…";
     case "installing":
       return "Préparation de l'installation par-dessus…";
     case "relaunching":
@@ -100,11 +101,10 @@ export function UpdateModal({
 
         <div className="relative z-10 px-5 py-4 flex flex-col gap-3.5">
           <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-            <span>{formattedDate ? `Publiée le ${formattedDate}` : "Publication récente"}</span>
+            <span>{formattedDate ? `Publiée le ${formattedDate}` : "Publication GitHub"}</span>
             <span className="flex items-center gap-1.5 font-mono-code">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-              {formatBytes(update.asset_size)}
-              {update.asset_signature_ed25519 ? " · Ed25519" : " · SHA-256"}
+              {formatBytes(update.asset_size)} · SHA-256
             </span>
           </div>
 
@@ -148,18 +148,33 @@ export function UpdateModal({
           )}
         </div>
 
-        <div className="relative z-10 px-5 py-3.5 border-t border-[var(--border-subtle)] flex items-center justify-end gap-2">
-          <Button variant="ghost" disabled={installing} onClick={onClose}>
-            Plus tard
-          </Button>
-          <Button
-            variant="primary"
-            disabled={installing}
-            icon={<Download className="w-3.5 h-3.5" />}
-            onClick={onInstall}
-          >
-            {installing ? "Installation en cours…" : "Télécharger et installer"}
-          </Button>
+        <div className="relative z-10 px-5 py-3.5 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
+          {update.html_url ? (
+            <button
+              type="button"
+              onClick={() => void api.appOpenExternalUrl(update.html_url).catch(() => {})}
+              className="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-muted)] hover:text-[var(--accent-hover)] cursor-pointer transition-colors"
+            >
+              <ExternalLink className="w-3 h-3" />
+              Voir la release sur GitHub
+            </button>
+          ) : (
+            <span />
+          )}
+
+          <div className="flex items-center gap-2">
+            <Button variant="ghost" disabled={installing} onClick={onClose}>
+              Plus tard
+            </Button>
+            <Button
+              variant="primary"
+              disabled={installing}
+              icon={<Download className="w-3.5 h-3.5" />}
+              onClick={onInstall}
+            >
+              {installing ? "Installation en cours…" : "Télécharger et installer"}
+            </Button>
+          </div>
         </div>
       </div>
     </div>

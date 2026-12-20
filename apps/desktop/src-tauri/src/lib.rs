@@ -251,6 +251,7 @@ pub fn run() {
             commands::net::net_wol_cancel_wait,
             commands::app_info::app_get_info,
             commands::app_info::app_open_data_dir,
+            commands::app_info::app_open_external_url,
             commands::app_info::app_check_updates,
             commands::app_info::app_download_and_install_update,
             commands::app_info::app_export_diagnostics,

@@ -31,7 +31,7 @@ export interface AppModalsUpdaterProps {
   progress: UpdaterProgressEvent | null;
   installError: string | null;
   closeModal: () => void;
-  checkNow: (feedUrlOverride?: string) => Promise<UpdateCheckResultDto>;
+  checkNow: () => Promise<UpdateCheckResultDto>;
   installUpdate: () => Promise<void>;
 }
 
@@ -256,7 +256,7 @@ export function AppModals({
         onClose={onCloseSettings}
         onSave={onSaveSettings}
         onDataMutated={reloadAll}
-        onCheckUpdatesNow={(feed) => updater.checkNow(feed)}
+        onCheckUpdatesNow={() => updater.checkNow()}
         onToast={pushToast}
       />
 

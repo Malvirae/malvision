@@ -8,7 +8,7 @@ use serde::Serialize;
 use tauri::{AppHandle, State};
 
 use crate::state::{AppState, UiSettings};
-use crate::updater::{UpdateCheckResultDto, check_for_updates, configured_update_endpoint};
+use crate::updater::{UpdateCheckResultDto, check_for_updates, github_releases_page_url};
 use crate::updater_install::download_and_install_update;
 
 #[derive(Debug, Clone, Serialize)]
@@ -20,6 +20,7 @@ pub struct AppInfoDto {
     pub connection_count: usize,
     pub rust_target: String,
     pub updater_configured: bool,
+    pub releases_url: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -152,11 +153,6 @@ pub fn app_get_info(state: State<'_, AppState>) -> Result<AppInfoDto, String> {
         .merged_workspace()
         .map(|ws| ws.connections.len())
         .unwrap_or(0);
-    let updater_configured = state
-        .lock_settings()
-        .ok()
-        .and_then(|s| configured_update_endpoint(&s.update_feed_url))
-        .is_some();
     Ok(AppInfoDto {
         version: env!("CARGO_PKG_VERSION").to_string(),
         is_portable: state.is_portable,
@@ -164,7 +160,8 @@ pub fn app_get_info(state: State<'_, AppState>) -> Result<AppInfoDto, String> {
         vault_count,
         connection_count,
         rust_target: format!("{}-{}", std::env::consts::ARCH, std::env::consts::OS),
-        updater_configured,
+        updater_configured: true,
+        releases_url: github_releases_page_url(),
     })
 }
 
@@ -190,23 +187,41 @@ pub fn app_open_data_dir(state: State<'_, AppState>) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub async fn app_check_updates(
-    feed_url_override: Option<String>,
-    state: State<'_, AppState>,
-) -> Result<UpdateCheckResultDto, String> {
-    let settings_url = state.lock_settings()?.update_feed_url.clone();
-    let endpoint =
-        configured_update_endpoint(feed_url_override.as_deref().unwrap_or(&settings_url));
-    check_for_updates(endpoint.as_deref(), state.is_portable).await
+pub async fn app_check_updates(state: State<'_, AppState>) -> Result<UpdateCheckResultDto, String> {
+    check_for_updates(state.is_portable).await
 }
 
 #[tauri::command]
 pub async fn app_download_and_install_update(
-    feed_url_override: Option<String>,
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<(), String> {
-    download_and_install_update(app, &state, feed_url_override).await
+    download_and_install_update(app, &state).await
+}
+
+#[tauri::command]
+pub fn app_open_external_url(url: String) -> Result<(), String> {
+    let trimmed = url.trim();
+    if !trimmed.starts_with("https://github.com/") {
+        return Err(
+            "URL externe refusée (seuls les liens GitHub HTTPS sont autorisés).".to_string(),
+        );
+    }
+    #[cfg(windows)]
+    {
+        std::process::Command::new("explorer.exe")
+            .arg(trimmed)
+            .spawn()
+            .map_err(|e| format!("Impossible d'ouvrir le navigateur : {e}"))?;
+    }
+    #[cfg(not(windows))]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(trimmed)
+            .spawn()
+            .map_err(|e| format!("Impossible d'ouvrir le navigateur : {e}"))?;
+    }
+    Ok(())
 }
 
 #[tauri::command]

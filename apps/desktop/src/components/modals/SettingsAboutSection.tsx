@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, ClipboardCopy, FolderOpen, RefreshCw } from "lucide-react";
+import { Check, ClipboardCopy, ExternalLink, FolderOpen, RefreshCw } from "lucide-react";
 import malvisionLogo from "../../assets/malvision-logo.png";
 import type { ToastTone } from "../../hooks/useToasts";
 import { api } from "../../lib/api";
@@ -13,7 +13,7 @@ interface SettingsAboutSectionProps {
   onChange: (next: UiSettings) => void;
   dataDir: string;
   isPortable: boolean;
-  onCheckUpdatesNow?: (feedUrlOverride: string) => Promise<UpdateCheckResultDto>;
+  onCheckUpdatesNow?: () => Promise<UpdateCheckResultDto>;
   onToast?: (title: string, tone?: ToastTone, detail?: string) => void;
 }
 
@@ -39,10 +39,7 @@ export function SettingsAboutSection({
     setCheckingUpdate(true);
     setUpdateError(null);
     try {
-      const feed = draft.update_feed_url.trim();
-      const res = onCheckUpdatesNow
-        ? await onCheckUpdatesNow(feed)
-        : await api.appCheckUpdates(feed || null);
+      const res = onCheckUpdatesNow ? await onCheckUpdatesNow() : await api.appCheckUpdates();
       setUpdateResult(res);
     } catch (err) {
       setUpdateResult(null);
@@ -70,6 +67,7 @@ export function SettingsAboutSection({
   };
 
   const portableActive = info?.is_portable ?? isPortable;
+  const releasesUrl = info?.releases_url ?? "https://github.com/Malvirae/malvision/releases";
 
   return (
     <div className="flex flex-col">
@@ -120,7 +118,7 @@ export function SettingsAboutSection({
 
       <SettingsRow
         title="Vérifier automatiquement les mises à jour au lancement"
-        description="Vérification silencieuse (SHA-256 + Ed25519 si configuré) sans interruption hors-ligne."
+        description="Vérification silencieuse via GitHub Releases (SHA-256 vérifié avant installation)."
       >
         <ToggleSwitch
           checked={draft.auto_check_updates}
@@ -133,12 +131,10 @@ export function SettingsAboutSection({
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="text-xs font-medium text-[var(--text-primary)]">
-              Source des mises à jour (URL HTTPS ou partage réseau latest.json)
+              Mises à jour Malvision 2.x
             </div>
             <p className="text-[11px] text-[var(--text-muted)] mt-0.5 leading-snug">
-              Ex.{" "}
-              <span className="font-mono-code">https://…/latest.json</span> ou{" "}
-              <span className="font-mono-code">\\serveur\partage\malvision\latest.json</span>
+              Téléchargées depuis GitHub Releases (totalement isolées de la branche v1).
             </p>
           </div>
           <Button
@@ -151,13 +147,16 @@ export function SettingsAboutSection({
             Vérifier maintenant
           </Button>
         </div>
-        <input
-          type="text"
-          value={draft.update_feed_url}
-          onChange={(e) => onChange({ ...draft, update_feed_url: e.target.value })}
-          placeholder="https://github.com/.../releases/latest/download/latest.json"
-          className="glass-input h-8 px-3 rounded-xl text-[11px] font-mono-code text-[var(--text-primary)] w-full"
-        />
+
+        <button
+          type="button"
+          onClick={() => void api.appOpenExternalUrl(releasesUrl).catch(() => {})}
+          className="self-start inline-flex items-center gap-1.5 text-[11px] text-[var(--accent-hover)] hover:underline cursor-pointer"
+        >
+          <ExternalLink className="w-3 h-3" />
+          Voir les releases sur GitHub
+        </button>
+
         {updateResult && (
           <div
             className={`px-3 py-2 rounded-xl border text-[11px] ${

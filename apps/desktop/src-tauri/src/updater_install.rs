@@ -4,17 +4,16 @@ use std::path::{Component, Path};
 
 use futures_util::StreamExt;
 use tauri::{AppHandle, Emitter};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::AsyncWriteExt;
 use zip::ZipArchive;
 
 use crate::commands::sessions::shutdown_and_exit_app;
 use crate::state::AppState;
 use crate::updater::{
-    UpdaterProgressEvent, build_http_client, configured_update_endpoint, configured_update_pubkey,
-    fetch_manifest_bytes, file_url_to_path, is_http_url, is_newer_semver, parse_manifest,
-    resolve_asset_url, select_asset,
+    UpdaterProgressEvent, build_http_client, fetch_github_releases, is_newer_semver,
+    resolve_expected_sha256, select_latest_v2_release,
 };
-use crate::updater_verify::verify_artifact_integrity;
+use crate::updater_verify::verify_file_sha256;
 
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
@@ -54,104 +53,52 @@ fn sanitize_version_tag(version: &str) -> String {
         .collect()
 }
 
-fn asset_file_name(resolved_url: &str, is_portable: bool) -> String {
-    let tail = resolved_url
-        .split(['/', '\\'])
-        .next_back()
-        .unwrap_or("")
-        .split('?')
-        .next()
-        .unwrap_or("")
-        .trim();
-    if !tail.is_empty() && (tail.ends_with(".exe") || tail.ends_with(".zip")) {
-        tail.to_string()
-    } else if is_portable {
-        "malvision-portable-update.zip".to_string()
-    } else {
-        "Malvision-Setup.exe".to_string()
-    }
-}
-
-async fn download_to_file(
+async fn download_https_to_file(
     app: &AppHandle,
-    resolved_url: &str,
+    url: &str,
     dest_path: &Path,
     hint_size: u64,
 ) -> Result<u64, String> {
-    if is_http_url(resolved_url) {
-        let client = build_http_client(300)?;
-        let resp = client
-            .get(resolved_url)
-            .send()
-            .await
-            .map_err(|e| format!("Échec téléchargement de la mise à jour : {e}"))?;
-        if !resp.status().is_success() {
-            return Err(format!(
-                "Téléchargement refusé par le serveur : HTTP {}",
-                resp.status()
-            ));
-        }
-
-        let total = resp.content_length().unwrap_or(hint_size);
-        let mut file = tokio::fs::File::create(dest_path)
-            .await
-            .map_err(|e| format!("Impossible de créer '{}' : {e}", dest_path.display()))?;
-        let mut stream = resp.bytes_stream();
-        let mut downloaded: u64 = 0;
-        let mut last_pct: u8 = 255;
-
-        while let Some(chunk) = stream.next().await {
-            let bytes = chunk.map_err(|e| format!("Téléchargement interrompu : {e}"))?;
-            file.write_all(&bytes)
-                .await
-                .map_err(|e| format!("Erreur d'écriture disque : {e}"))?;
-            downloaded = downloaded.saturating_add(bytes.len() as u64);
-            let pct = calc_percent(downloaded, total).unwrap_or(0);
-            if pct != last_pct {
-                last_pct = pct;
-                emit_progress(app, downloaded, total, "downloading");
-            }
-        }
-        file.flush()
-            .await
-            .map_err(|e| format!("Erreur finalisation téléchargement : {e}"))?;
-        return Ok(downloaded);
+    if !url.to_ascii_lowercase().starts_with("https://") {
+        return Err("Téléchargement refusé : seul HTTPS est autorisé.".to_string());
+    }
+    let client = build_http_client(300)?;
+    let resp = client
+        .get(url)
+        .send()
+        .await
+        .map_err(|e| format!("Échec téléchargement de la mise à jour : {e}"))?;
+    if !resp.status().is_success() {
+        return Err(format!(
+            "Téléchargement refusé par GitHub : HTTP {}",
+            resp.status()
+        ));
     }
 
-    let src_path = file_url_to_path(resolved_url)?;
-    let mut src = tokio::fs::File::open(&src_path)
-        .await
-        .map_err(|e| format!("Impossible d'ouvrir '{}' : {e}", src_path.display()))?;
-    let total = src.metadata().await.map(|m| m.len()).unwrap_or(hint_size);
-    let mut dst = tokio::fs::File::create(dest_path)
+    let total = resp.content_length().unwrap_or(hint_size);
+    let mut file = tokio::fs::File::create(dest_path)
         .await
         .map_err(|e| format!("Impossible de créer '{}' : {e}", dest_path.display()))?;
-
-    let mut buf = vec![0u8; 64 * 1024];
-    let mut copied: u64 = 0;
+    let mut stream = resp.bytes_stream();
+    let mut downloaded: u64 = 0;
     let mut last_pct: u8 = 255;
-    loop {
-        let n = src
-            .read(&mut buf)
+
+    while let Some(chunk) = stream.next().await {
+        let bytes = chunk.map_err(|e| format!("Téléchargement interrompu : {e}"))?;
+        file.write_all(&bytes)
             .await
-            .map_err(|e| format!("Erreur lecture partage réseau : {e}"))?;
-        if n == 0 {
-            break;
-        }
-        dst.write_all(&buf[..n])
-            .await
-            .map_err(|e| format!("Erreur écriture disque : {e}"))?;
-        copied = copied.saturating_add(n as u64);
-        let pct = calc_percent(copied, total).unwrap_or(0);
+            .map_err(|e| format!("Erreur d'écriture disque : {e}"))?;
+        downloaded = downloaded.saturating_add(bytes.len() as u64);
+        let pct = calc_percent(downloaded, total).unwrap_or(0);
         if pct != last_pct {
             last_pct = pct;
-            emit_progress(app, copied, total, "downloading");
+            emit_progress(app, downloaded, total, "downloading");
         }
     }
-    dst.flush()
+    file.flush()
         .await
-        .map_err(|e| format!("Erreur finalisation copie : {e}"))?;
-    Ok(copied)
+        .map_err(|e| format!("Erreur finalisation téléchargement : {e}"))?;
+    Ok(downloaded)
 }
 
 #[cfg(windows)]
@@ -312,61 +259,51 @@ fn launch_portable_replacer(
     Err("Mise à jour portable Windows non disponible sur cet OS.".to_string())
 }
 
-pub async fn download_and_install_update(
-    app: AppHandle,
-    state: &AppState,
-    feed_override: Option<String>,
-) -> Result<(), String> {
-    let settings_url = state.lock_settings()?.update_feed_url.clone();
-    let feed = configured_update_endpoint(feed_override.as_deref().unwrap_or(&settings_url))
-        .ok_or_else(|| "Aucune source de mise à jour configurée.".to_string())?;
-
-    let raw = fetch_manifest_bytes(&feed).await?;
-    let manifest = parse_manifest(&raw)?;
+pub async fn download_and_install_update(app: AppHandle, state: &AppState) -> Result<(), String> {
+    let releases = fetch_github_releases().await?;
+    let selected = select_latest_v2_release(&releases, state.is_portable)
+        .ok_or_else(|| "Aucune mise à jour v2 compatible trouvée sur GitHub.".to_string())?;
     let current = env!("CARGO_PKG_VERSION");
-    if !is_newer_semver(current, &manifest.version) {
+    if !is_newer_semver(current, &selected.version_str) {
         return Err(format!("Malvision {current} est déjà à jour."));
     }
 
-    let (asset, is_portable_asset) = select_asset(&manifest, state.is_portable)?;
-    let resolved_url = resolve_asset_url(&feed, &asset.url)?;
+    let expected_sha = resolve_expected_sha256(&selected).await?;
     let ota_dir = std::env::temp_dir().join(format!(
         "malvision-ota-{}",
-        sanitize_version_tag(&manifest.version)
+        sanitize_version_tag(&selected.version_str)
     ));
     let _ = fs::remove_dir_all(&ota_dir);
     fs::create_dir_all(&ota_dir)
         .map_err(|e| format!("Impossible de créer le dossier temporaire OTA : {e}"))?;
 
-    let dest_file = ota_dir.join(asset_file_name(&resolved_url, is_portable_asset));
-    emit_progress(&app, 0, asset.size, "downloading");
-    if let Err(err) = download_to_file(&app, &resolved_url, &dest_file, asset.size).await {
+    let dest_file = ota_dir.join(&selected.asset.name);
+    emit_progress(&app, 0, selected.asset.size, "downloading");
+    if let Err(err) = download_https_to_file(
+        &app,
+        &selected.asset.browser_download_url,
+        &dest_file,
+        selected.asset.size,
+    )
+    .await
+    {
         let _ = fs::remove_dir_all(&ota_dir);
         return Err(err);
     }
 
-    emit_progress(&app, asset.size, asset.size, "verifying");
-    let expected_sha = asset.sha256.clone();
-    let expected_sig = asset.signature_ed25519.clone();
-    let pubkey = configured_update_pubkey();
+    emit_progress(&app, selected.asset.size, selected.asset.size, "verifying");
     let verify_path = dest_file.clone();
-    let verify_res = tokio::task::spawn_blocking(move || {
-        verify_artifact_integrity(
-            &verify_path,
-            &expected_sha,
-            expected_sig.as_deref(),
-            pubkey.as_deref(),
-        )
-    })
-    .await
-    .map_err(|e| format!("Vérification interrompue : {e}"))?;
+    let verify_res =
+        tokio::task::spawn_blocking(move || verify_file_sha256(&verify_path, &expected_sha))
+            .await
+            .map_err(|e| format!("Vérification interrompue : {e}"))?;
 
     if let Err(err) = verify_res {
         let _ = fs::remove_dir_all(&ota_dir);
         return Err(err);
     }
 
-    emit_progress(&app, asset.size, asset.size, "installing");
+    emit_progress(&app, selected.asset.size, selected.asset.size, "installing");
     let current_exe =
         std::env::current_exe().map_err(|e| format!("Chemin exécutable introuvable : {e}"))?;
     let exe_dir = current_exe
@@ -374,7 +311,7 @@ pub async fn download_and_install_update(
         .ok_or_else(|| "Dossier d'application introuvable.".to_string())?;
     let pid = std::process::id();
 
-    if is_portable_asset {
+    if selected.is_portable_asset {
         let extract_dir = ota_dir.join("extract");
         let zip_clone = dest_file.clone();
         let ext_clone = extract_dir.clone();
@@ -390,7 +327,12 @@ pub async fn download_and_install_update(
         launch_setup_with_uac(&dest_file, exe_dir, pid)?;
     }
 
-    emit_progress(&app, asset.size, asset.size, "relaunching");
+    emit_progress(
+        &app,
+        selected.asset.size,
+        selected.asset.size,
+        "relaunching",
+    );
     tokio::time::sleep(std::time::Duration::from_millis(160)).await;
     shutdown_and_exit_app(&app, state);
     Ok(())

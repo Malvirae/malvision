@@ -22,7 +22,7 @@ interface SettingsModalProps {
   onClose: () => void;
   onSave: (next: UiSettings) => Promise<void>;
   onDataMutated: () => Promise<void>;
-  onCheckUpdatesNow?: (feedUrlOverride: string) => Promise<UpdateCheckResultDto>;
+  onCheckUpdatesNow?: () => Promise<UpdateCheckResultDto>;
   onToast?: (title: string, tone?: ToastTone, detail?: string) => void;
 }
 
