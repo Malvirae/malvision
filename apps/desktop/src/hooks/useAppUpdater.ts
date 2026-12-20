@@ -2,11 +2,19 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import type { ToastAction, ToastTone } from "./useToasts";
 import { api } from "../lib/api";
-import type { UiSettings, UpdateCheckResultDto, UpdaterProgressEvent } from "../types/models";
+import type {
+  AppInfoDto,
+  UiSettings,
+  UpdateCheckResultDto,
+  UpdaterProgressEvent,
+} from "../types/models";
 
 interface UseAppUpdaterOptions {
   ready: boolean;
+  viewState: "onboarding" | "locked" | "cockpit";
+  canAutoOpenModal: boolean;
   settings: UiSettings;
+  updateUiSettings: (next: UiSettings) => Promise<void>;
   pushToast: (
     title: string,
     tone?: ToastTone,
@@ -16,14 +24,28 @@ interface UseAppUpdaterOptions {
   ) => void;
 }
 
-export function useAppUpdater({ ready, settings, pushToast }: UseAppUpdaterOptions) {
+export function useAppUpdater({
+  ready,
+  viewState,
+  canAutoOpenModal,
+  settings,
+  updateUiSettings,
+  pushToast,
+}: UseAppUpdaterOptions) {
   const [availableUpdate, setAvailableUpdate] = useState<UpdateCheckResultDto | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
+  const [whatsNewOpen, setWhatsNewOpen] = useState(false);
+  const [appInfo, setAppInfo] = useState<AppInfoDto | null>(null);
   const [checking, setChecking] = useState(false);
   const [installing, setInstalling] = useState(false);
   const [progress, setProgress] = useState<UpdaterProgressEvent | null>(null);
   const [installError, setInstallError] = useState<string | null>(null);
+
   const autoCheckedRef = useRef(false);
+  const dismissedForSessionRef = useRef(false);
+  const whatsNewEvaluatedRef = useRef(false);
+  const canAutoOpenRef = useRef(canAutoOpenModal);
+  canAutoOpenRef.current = canAutoOpenModal;
 
   useEffect(() => {
     const unlisten = listen<UpdaterProgressEvent>("updater:progress", (ev) => {
@@ -33,6 +55,29 @@ export function useAppUpdater({ ready, settings, pushToast }: UseAppUpdaterOptio
       void unlisten.then((fn) => fn());
     };
   }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    void api.appGetInfo().then(setAppInfo).catch(() => {});
+  }, [ready]);
+
+  useEffect(() => {
+    if (!ready || !appInfo || whatsNewEvaluatedRef.current) return;
+    const current = appInfo.version;
+    if (viewState === "onboarding") {
+      whatsNewEvaluatedRef.current = true;
+      if (settings.last_seen_version !== current) {
+        void updateUiSettings({ ...settings, last_seen_version: current });
+      }
+      return;
+    }
+    if (viewState === "cockpit") {
+      whatsNewEvaluatedRef.current = true;
+      if (settings.last_seen_version !== current) {
+        setWhatsNewOpen(true);
+      }
+    }
+  }, [ready, appInfo, viewState, settings, updateUiSettings]);
 
   const checkNow = useCallback(async (): Promise<UpdateCheckResultDto> => {
     setChecking(true);
@@ -62,13 +107,17 @@ export function useAppUpdater({ ready, settings, pushToast }: UseAppUpdaterOptio
         .then((res) => {
           if (res.status === "update_available") {
             setAvailableUpdate(res);
-            pushToast(
-              `Mise à jour v${res.latest_version ?? ""} disponible`,
-              "info",
-              "Une nouvelle version de Malvision est prête sur GitHub Releases.",
-              7500,
-              { label: "Voir", onClick: () => setModalOpen(true) },
-            );
+            if (canAutoOpenRef.current && !dismissedForSessionRef.current) {
+              setModalOpen(true);
+            } else {
+              pushToast(
+                `Mise à jour v${res.latest_version ?? ""} disponible`,
+                "info",
+                "Une nouvelle version de Malvision est prête sur GitHub Releases.",
+                8500,
+                { label: "Voir les nouveautés", onClick: () => setModalOpen(true) },
+              );
+            }
           }
         })
         .catch(() => {
@@ -100,15 +149,32 @@ export function useAppUpdater({ ready, settings, pushToast }: UseAppUpdaterOptio
 
   const closeModal = useCallback(() => {
     if (!installing) {
+      dismissedForSessionRef.current = true;
       setModalOpen(false);
     }
   }, [installing]);
+
+  const closeWhatsNew = useCallback(() => {
+    setWhatsNewOpen(false);
+    const current = appInfo?.version;
+    if (current && settings.last_seen_version !== current) {
+      void updateUiSettings({ ...settings, last_seen_version: current });
+    }
+  }, [appInfo, settings, updateUiSettings]);
+
+  const openWhatsNew = useCallback(() => setWhatsNewOpen(true), []);
 
   return {
     availableUpdate,
     modalOpen,
     setModalOpen,
     closeModal,
+    whatsNewOpen,
+    openWhatsNew,
+    closeWhatsNew,
+    appVersion: appInfo?.version ?? "2.0.1",
+    currentReleaseNotes: appInfo?.release_notes ?? "",
+    releasesUrl: appInfo?.releases_url ?? "https://github.com/Malvirae/malvision/releases",
     checking,
     installing,
     progress,

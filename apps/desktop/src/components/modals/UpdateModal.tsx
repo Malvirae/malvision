@@ -1,8 +1,9 @@
-import { ArrowRight, Download, ExternalLink, ShieldCheck, X } from "lucide-react";
+import { ArrowRight, Download, ExternalLink, ShieldCheck, Sparkles, X } from "lucide-react";
 import malvisionLogo from "../../assets/malvision-logo.png";
 import { api } from "../../lib/api";
 import type { UpdateCheckResultDto, UpdaterProgressEvent } from "../../types/models";
 import { Button } from "../ui/Button";
+import { PatchNotesView } from "../ui/PatchNotesView";
 
 interface UpdateModalProps {
   open: boolean;
@@ -10,7 +11,7 @@ interface UpdateModalProps {
   installing: boolean;
   progress: UpdaterProgressEvent | null;
   error: string | null;
-  onClose: () => void;
+  onLater: () => void;
   onInstall: () => void;
 }
 
@@ -49,7 +50,7 @@ export function UpdateModal({
   installing,
   progress,
   error,
-  onClose,
+  onLater,
   onInstall,
 }: UpdateModalProps) {
   if (!open || !update) return null;
@@ -61,30 +62,34 @@ export function UpdateModal({
     <div
       className="glass-backdrop-in fixed inset-0 z-[65] flex items-center justify-center bg-black/50 backdrop-blur-md p-4"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !installing) onClose();
+        if (e.target === e.currentTarget && !installing) onLater();
       }}
     >
-      <div className="lg-modal glass-modal-in w-[540px] max-w-[92vw] rounded-[24px] overflow-hidden flex flex-col">
-        <div className="relative z-10 px-5 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="lg-card h-11 w-11 rounded-2xl flex items-center justify-center shrink-0">
-              <img src={malvisionLogo} alt="Malvision" className="w-6 h-6 object-contain" />
+      <div className="lg-modal glass-modal-in w-[600px] max-w-[92vw] max-h-[85vh] rounded-[26px] overflow-hidden flex flex-col">
+        <div className="relative z-10 px-6 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between gap-3 bg-gradient-to-r from-indigo-500/14 via-purple-500/10 to-emerald-500/10 shrink-0">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="lg-card h-12 w-12 rounded-2xl flex items-center justify-center shrink-0">
+              <img src={malvisionLogo} alt="Malvision" className="w-7 h-7 object-contain" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-                Nouvelle version disponible
-              </h2>
-              <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                <span className="font-mono-code text-[11px] text-[var(--text-muted)]">
-                  v{update.current_version}
-                </span>
-                <ArrowRight className="w-3 h-3 text-[var(--accent-hover)]" />
-                <span className="font-mono-code text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/18 border border-emerald-400/35 text-emerald-400">
-                  v{update.latest_version}
+              <div className="flex items-center gap-1.5">
+                <Sparkles className="w-4 h-4 text-amber-300 shrink-0" />
+                <h2 className="text-[14.5px] font-semibold tracking-tight text-[var(--text-primary)] truncate">
+                  Mise à jour disponible — Voici ce qui est neuf !
+                </h2>
+              </div>
+              <div className="flex items-center gap-2 mt-1 flex-wrap">
+                <span className="inline-flex items-center gap-1.5 font-mono-code text-[10.5px] px-2.5 py-0.5 rounded-full bg-emerald-500/18 border border-emerald-400/35 text-emerald-300 font-semibold">
+                  <span className="opacity-75">v{update.current_version}</span>
+                  <ArrowRight className="w-3 h-3" />
+                  <span>v{update.latest_version}</span>
                 </span>
                 <span className="font-mono-code text-[10px] px-2 py-0.5 rounded-full bg-[var(--accent-soft)] border border-[var(--accent-ring)] text-[var(--accent-hover)]">
-                  {update.is_portable_asset ? "Portable (données conservées)" : "Installeur par-dessus"}
+                  {update.is_portable_asset ? "Portable" : "Installé"}
                 </span>
+                {formattedDate && (
+                  <span className="text-[11px] text-[var(--text-muted)]">· {formattedDate}</span>
+                )}
               </div>
             </div>
           </div>
@@ -92,29 +97,29 @@ export function UpdateModal({
           <button
             type="button"
             disabled={installing}
-            onClick={onClose}
-            className="motion-fast p-1.5 rounded-full text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] disabled:opacity-35 cursor-pointer"
+            onClick={onLater}
+            aria-label="Fermer"
+            className="motion-fast p-1.5 rounded-full text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] disabled:opacity-35 cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="relative z-10 px-5 py-4 flex flex-col gap-3.5">
+        <div className="relative z-10 flex-1 min-h-0 overflow-y-auto px-6 py-4 flex flex-col gap-3.5">
           <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-            <span>{formattedDate ? `Publiée le ${formattedDate}` : "Publication GitHub"}</span>
-            <span className="flex items-center gap-1.5 font-mono-code">
+            <span>
+              {update.is_portable_asset
+                ? "Vos données locales (data/) sont intégralement conservées."
+                : "Installation fluide par-dessus — coffres et réglages conservés."}
+            </span>
+            <span className="flex items-center gap-1.5 font-mono-code shrink-0 ml-2">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
               {formatBytes(update.asset_size)} · SHA-256
             </span>
           </div>
 
-          <div className="lg-card rounded-2xl p-3.5 max-h-52 overflow-y-auto allow-select">
-            <div className="text-[11px] font-medium text-[var(--text-secondary)] mb-1.5">
-              Notes de version
-            </div>
-            <div className="text-xs text-[var(--text-primary)] whitespace-pre-wrap leading-relaxed">
-              {update.release_notes?.trim() || "Améliorations de stabilité et de sécurité."}
-            </div>
+          <div className="lg-card rounded-2xl p-4">
+            <PatchNotesView markdown={update.release_notes ?? ""} />
           </div>
 
           {installing && progress && (
@@ -148,7 +153,7 @@ export function UpdateModal({
           )}
         </div>
 
-        <div className="relative z-10 px-5 py-3.5 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
+        <div className="relative z-10 px-6 py-3.5 border-t border-[var(--border-subtle)] flex items-center justify-between gap-3 shrink-0">
           {update.html_url ? (
             <button
               type="button"
@@ -156,14 +161,14 @@ export function UpdateModal({
               className="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-muted)] hover:text-[var(--accent-hover)] cursor-pointer transition-colors"
             >
               <ExternalLink className="w-3 h-3" />
-              Voir la release sur GitHub
+              Voir sur GitHub
             </button>
           ) : (
             <span />
           )}
 
           <div className="flex items-center gap-2">
-            <Button variant="ghost" disabled={installing} onClick={onClose}>
+            <Button variant="secondary" disabled={installing} onClick={onLater}>
               Plus tard
             </Button>
             <Button
@@ -172,7 +177,7 @@ export function UpdateModal({
               icon={<Download className="w-3.5 h-3.5" />}
               onClick={onInstall}
             >
-              {installing ? "Installation en cours…" : "Télécharger et installer"}
+              {installing ? "Installation en cours…" : "Mettre à jour maintenant"}
             </Button>
           </div>
         </div>

@@ -11,6 +11,11 @@ use crate::state::{AppState, UiSettings};
 use crate::updater::{UpdateCheckResultDto, check_for_updates, github_releases_page_url};
 use crate::updater_install::download_and_install_update;
 
+const CURRENT_RELEASE_NOTES: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../../RELEASE_NOTES_v2.0.1.md"
+));
+
 #[derive(Debug, Clone, Serialize)]
 pub struct AppInfoDto {
     pub version: String,
@@ -21,6 +26,7 @@ pub struct AppInfoDto {
     pub rust_target: String,
     pub updater_configured: bool,
     pub releases_url: String,
+    pub release_notes: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -162,6 +168,7 @@ pub fn app_get_info(state: State<'_, AppState>) -> Result<AppInfoDto, String> {
         rust_target: format!("{}-{}", std::env::consts::ARCH, std::env::consts::OS),
         updater_configured: true,
         releases_url: github_releases_page_url(),
+        release_notes: CURRENT_RELEASE_NOTES.trim().to_string(),
     })
 }
 
@@ -301,7 +308,10 @@ mod tests {
         let report =
             build_anonymized_diagnostics(&mgr, &UiSettings::default(), true, 1, 0).expect("diag");
 
-        assert!(report.contains("\"app_version\": \"2.0.0\""));
+        assert!(report.contains(&format!(
+            "\"app_version\": \"{}\"",
+            env!("CARGO_PKG_VERSION")
+        )));
         assert!(report.contains("\"is_portable\": true"));
         assert!(report.contains("\"rdp\": 1"));
         assert!(!report.contains("10.42.99.123"));

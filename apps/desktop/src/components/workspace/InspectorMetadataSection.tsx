@@ -12,9 +12,15 @@ export function InspectorMetadataSection({
   selectedTag,
   onClickTag,
 }: InspectorMetadataSectionProps) {
+  const isExternalEmptyUser =
+    (item.connection.protocol === "anydesk" || item.connection.protocol === "rustdesk") &&
+    !item.connection.username?.trim();
+
   return (
     <div className="py-3 border-b border-[var(--border-subtle)] flex flex-col gap-2 text-xs">
-      <DetailRow label="Utilisateur" value={item.connection.username ?? "—"} mono />
+      {!isExternalEmptyUser && (
+        <DetailRow label="Utilisateur" value={item.connection.username ?? "—"} mono />
+      )}
       <DetailRow
         label="Identifiant"
         value={

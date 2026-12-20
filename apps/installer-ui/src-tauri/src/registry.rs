@@ -237,9 +237,9 @@ mod tests {
     #[test]
     fn builds_complete_uninstall_registry_entry() {
         let dir = Path::new(r"C:\Program Files\Malvision");
-        let entry = UninstallRegistryEntry::build(dir, "2.0.0", 42_500, "20261218");
+        let entry = UninstallRegistryEntry::build(dir, "2.0.1", 42_500, "20261218");
         assert_eq!(entry.display_name, "Malvision");
-        assert_eq!(entry.display_version, "2.0.0");
+        assert_eq!(entry.display_version, "2.0.1");
         assert_eq!(entry.publisher, "Malvirae");
         assert_eq!(entry.install_location, r"C:\Program Files\Malvision");
         assert_eq!(

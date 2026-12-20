@@ -73,6 +73,8 @@ pub struct UiSettings {
     pub status_probe_timeout_ms: u64,
     #[serde(default = "default_auto_check_updates")]
     pub auto_check_updates: bool,
+    #[serde(default)]
+    pub last_seen_version: Option<String>,
 }
 
 const fn default_sidebar_width() -> u16 {
@@ -136,6 +138,7 @@ impl Default for UiSettings {
             status_probe_interval_secs: default_status_probe_interval_secs(),
             status_probe_timeout_ms: default_status_probe_timeout_ms(),
             auto_check_updates: default_auto_check_updates(),
+            last_seen_version: None,
         }
     }
 }
@@ -339,6 +342,7 @@ mod tests {
                 status_probe_interval_secs: 120,
                 status_probe_timeout_ms: 2500,
                 auto_check_updates: false,
+                last_seen_version: Some("2.0.0".to_string()),
                 ..UiSettings::default()
             };
             let bytes = serde_json::to_vec_pretty(&settings).expect("serialize");
@@ -354,6 +358,7 @@ mod tests {
             assert_eq!(loaded.status_probe_interval_secs, 120);
             assert_eq!(loaded.status_probe_timeout_ms, 2500);
             assert!(!loaded.auto_check_updates);
+            assert_eq!(loaded.last_seen_version.as_deref(), Some("2.0.0"));
         }
     }
 
@@ -369,6 +374,7 @@ mod tests {
         assert!(parsed.lock_on_windows_lock);
         assert_eq!(parsed.idle_lock_minutes, 15);
         assert_eq!(parsed.rdp_default_keyboard_hook, "remote");
+        assert!(parsed.last_seen_version.is_none());
         assert_eq!(UiSettings::default().rdp_default_keyboard_hook, "remote");
     }
 }

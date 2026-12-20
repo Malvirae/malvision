@@ -41,7 +41,6 @@ export function App() {
 
   const settings = bootstrap?.ui_settings ?? DEFAULT_UI_SETTINGS;
   useTheme(settings.theme_mode);
-  const updater = useAppUpdater({ ready: Boolean(bootstrap && !loading), settings, pushToast });
   const writableVaults = useMemo(
     () => workspace.vaults.filter((v) => v.status === "unlocked" && !v.is_read_only),
     [workspace.vaults],
@@ -96,16 +95,17 @@ export function App() {
     [workspace.vaults],
   );
   const viewState =
-    workspace.vaults.length === 0
-      ? "onboarding"
-      : isAppLocked || unlockedCount === 0
-        ? "locked"
-        : "cockpit";
-  const effectivePersonalVaultId =
-    bootstrap?.personal_vault_id ??
-    writableVaults[0]?.id ??
-    workspace.vaults[0]?.id ??
-    "";
+    workspace.vaults.length === 0 ? "onboarding" : isAppLocked || unlockedCount === 0 ? "locked" : "cockpit";
+  const isHomeTab = (id: string | null) => !id || id === HOME_TAB_ID;
+  const isHomeVisible =
+    tabs.layoutMode === "single" ? isHomeTab(tabs.panes[0].activeTabId) : tabs.panes.every((p) => isHomeTab(p.activeTabId));
+  const updater = useAppUpdater({
+    ready: Boolean(bootstrap && !loading),
+    viewState,
+    canAutoOpenModal: viewState === "cockpit" && isHomeVisible && !overlays.isAnyModalOpen,
+    settings, updateUiSettings, pushToast,
+  });
+  const effectivePersonalVaultId = bootstrap?.personal_vault_id ?? writableVaults[0]?.id ?? workspace.vaults[0]?.id ?? "";
 
   useEffect(() => {
     if (viewState !== "cockpit") {
@@ -236,7 +236,7 @@ export function App() {
               onChangeDashboardLayout={handleChangeDashboardLayout}
               clipboardClearSecs={settings.clipboard_clear_secs}
               personalVaultId={effectivePersonalVaultId}
-              isObscured={overlays.isAnyModalOpen || updater.modalOpen}
+              isObscured={overlays.isAnyModalOpen || updater.modalOpen || updater.whatsNewOpen}
               selectedConnection={selectedConnection}
               selectedConnectionId={filters.selectedConnectionId}
               selectedFolderId={filters.selectedFolderId}

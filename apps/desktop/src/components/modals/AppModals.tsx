@@ -23,10 +23,17 @@ import { SettingsModal } from "./SettingsModal";
 import { SnippetsModal } from "./SnippetsModal";
 import { UpdateModal } from "./UpdateModal";
 import { VaultsModal } from "./VaultsModal";
+import { WhatsNewModal } from "./WhatsNewModal";
 
 export interface AppModalsUpdaterProps {
   availableUpdate: UpdateCheckResultDto | null;
   modalOpen: boolean;
+  whatsNewOpen: boolean;
+  openWhatsNew: () => void;
+  closeWhatsNew: () => void;
+  appVersion: string;
+  currentReleaseNotes: string;
+  releasesUrl: string;
   installing: boolean;
   progress: UpdaterProgressEvent | null;
   installError: string | null;
@@ -257,6 +264,7 @@ export function AppModals({
         onSave={onSaveSettings}
         onDataMutated={reloadAll}
         onCheckUpdatesNow={() => updater.checkNow()}
+        onOpenWhatsNew={updater.openWhatsNew}
         onToast={pushToast}
       />
 
@@ -266,8 +274,16 @@ export function AppModals({
         installing={updater.installing}
         progress={updater.progress}
         error={updater.installError}
-        onClose={updater.closeModal}
+        onLater={updater.closeModal}
         onInstall={() => void updater.installUpdate()}
+      />
+
+      <WhatsNewModal
+        open={updater.whatsNewOpen}
+        version={updater.appVersion}
+        notes={updater.currentReleaseNotes}
+        releasesUrl={updater.releasesUrl}
+        onClose={updater.closeWhatsNew}
       />
 
       <NetworkDiagnosticsModal

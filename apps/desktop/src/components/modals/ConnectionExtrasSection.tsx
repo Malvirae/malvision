@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight, Plus } from "lucide-react";
 import type { Tag } from "../../types/models";
 import { Button } from "../ui/Button";
 import { Input, TextArea } from "../ui/Input";
+import { ToggleSwitch } from "../ui/ToggleSwitch";
 
 interface ConnectionExtrasSectionProps {
   availableTags: Tag[];
@@ -126,14 +127,16 @@ export function ConnectionExtrasSection({
         )}
       </div>
 
-      <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] cursor-pointer">
-        <input
-          type="checkbox"
+      <div className="flex items-center justify-between gap-3 py-1.5 px-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-input)]">
+        <span className="text-xs text-[var(--text-secondary)]">
+          Connexion prioritaire (remontée en tête)
+        </span>
+        <ToggleSwitch
           checked={isPriority}
-          onChange={(e) => onPriorityChange(e.target.checked)}
+          onChange={onPriorityChange}
+          ariaLabel="Connexion prioritaire (remontée en tête)"
         />
-        Connexion prioritaire (remontée en tête)
-      </label>
+      </div>
 
       <TextArea
         label="Notes Markdown"

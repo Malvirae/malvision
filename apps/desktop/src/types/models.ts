@@ -165,6 +165,7 @@ export interface UiSettings {
   status_probe_interval_secs: number;
   status_probe_timeout_ms: number;
   auto_check_updates: boolean;
+  last_seen_version: string | null;
 }
 
 export interface VaultSummary {
@@ -203,6 +204,7 @@ export interface AppInfoDto {
   rust_target: string;
   updater_configured: boolean;
   releases_url: string;
+  release_notes: string;
 }
 
 export interface UpdateCheckResultDto {

@@ -167,7 +167,8 @@ export function ConnectionModal({
 
   const targetVault = vaults.find((v) => v.id === targetVaultId);
   const isPersonalTarget = targetVaultId === personalVaultId || targetVault?.kind === "personal";
-  const hideHostAndPort = protocol === "web" || protocol === "anydesk" || protocol === "rustdesk";
+  const isExternalApp = protocol === "anydesk" || protocol === "rustdesk";
+  const hideHostAndPort = protocol === "web" || isExternalApp;
   const canSubmit = isConnectionFormValid(protocol, name, host, protocolConfig);
 
   const handleSubmit = async () => {
@@ -215,7 +216,7 @@ export function ConnectionModal({
           protocol,
           host: resolvedHost,
           port: resolvedPort,
-          username: username.trim() || null,
+          username: isExternalApp ? null : username.trim() || null,
           secret_patch,
           protocol_config: resolvedConfig,
           wol,
@@ -234,7 +235,7 @@ export function ConnectionModal({
           protocol,
           host: resolvedHost,
           port: resolvedPort,
-          username: username.trim() || null,
+          username: isExternalApp ? null : username.trim() || null,
           inline_secret: inlineSecret || null,
           protocol_config: resolvedConfig,
           wol,
@@ -340,6 +341,7 @@ export function ConnectionModal({
         <ConnectionCredentialsRow
           username={username}
           onUsernameChange={setUsername}
+          hideUsername={isExternalApp}
           credentialId={credentialId}
           onCredentialIdChange={setCredentialId}
           credentials={credentials}

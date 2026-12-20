@@ -11,6 +11,7 @@ import type {
 } from "../../types/models";
 import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
+import { ExternalAppFields } from "./ExternalAppFields";
 
 interface ProtocolFieldsProps {
   protocol: Protocol;
@@ -369,22 +370,10 @@ export function ProtocolFields({
   }
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg bg-[var(--bg-input)] border border-[var(--border-subtle)] p-3">
-      <div className="grid grid-cols-2 gap-2.5">
-        <Input
-          label={protocol === "anydesk" ? "ID distant AnyDesk" : "ID distant RustDesk"}
-          mono
-          value={config.remote_id}
-          onChange={(e) => onChange({ ...config, remote_id: e.target.value })}
-          placeholder="123 456 789"
-        />
-        <Input
-          label="Arguments additionnels"
-          mono
-          value={config.custom_args ?? ""}
-          onChange={(e) => onChange({ ...config, custom_args: e.target.value || null })}
-        />
-      </div>
-    </div>
+    <ExternalAppFields
+      protocol={protocol}
+      config={config}
+      onChange={(next) => onChange(next)}
+    />
   );
 }

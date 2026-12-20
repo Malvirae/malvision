@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, ClipboardCopy, ExternalLink, FolderOpen, RefreshCw } from "lucide-react";
+import { Check, ClipboardCopy, ExternalLink, FileText, FolderOpen, RefreshCw } from "lucide-react";
 import malvisionLogo from "../../assets/malvision-logo.png";
 import type { ToastTone } from "../../hooks/useToasts";
 import { api } from "../../lib/api";
@@ -14,6 +14,7 @@ interface SettingsAboutSectionProps {
   dataDir: string;
   isPortable: boolean;
   onCheckUpdatesNow?: () => Promise<UpdateCheckResultDto>;
+  onOpenWhatsNew?: () => void;
   onToast?: (title: string, tone?: ToastTone, detail?: string) => void;
 }
 
@@ -23,6 +24,7 @@ export function SettingsAboutSection({
   dataDir,
   isPortable,
   onCheckUpdatesNow,
+  onOpenWhatsNew,
   onToast,
 }: SettingsAboutSectionProps) {
   const [info, setInfo] = useState<AppInfoDto | null>(null);
@@ -79,7 +81,7 @@ export function SettingsAboutSection({
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-sm font-semibold text-[var(--text-primary)]">
-                Malvision {info?.version ?? "2.0.0"}
+                Malvision {info?.version ?? "2.0.1"}
               </span>
               <span
                 className={`font-mono-code text-[10px] px-2 py-0.5 rounded-full font-semibold border ${
@@ -96,6 +98,16 @@ export function SettingsAboutSection({
             </p>
           </div>
         </div>
+        {onOpenWhatsNew && (
+          <Button
+            size="xs"
+            variant="secondary"
+            icon={<FileText className="w-3 h-3" />}
+            onClick={onOpenWhatsNew}
+          >
+            Notes de version
+          </Button>
+        )}
       </div>
 
       <SettingsRow

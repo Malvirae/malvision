@@ -1,6 +1,6 @@
 # Malvision 2.0
 
-![Version](https://img.shields.io/badge/version-v2.0.0-6366F1?style=flat-square)
+![Version](https://img.shields.io/badge/version-v2.0.1-6366F1?style=flat-square)
 ![Stack](https://img.shields.io/badge/Rust%20%2B%20Tauri%20v2-React%20%2F%20Tailwind-0EA5E9?style=flat-square)
 ![Platform](https://img.shields.io/badge/Windows%2011-x64-10B981?style=flat-square)
 ![Security](https://img.shields.io/badge/Zero--Trust-XChaCha20--Poly1305%20%2B%20Argon2id-F59E0B?style=flat-square)
@@ -38,14 +38,15 @@ Téléchargez la version souhaitée depuis la page [**GitHub Releases**](https:/
 
 | Artefact | Usage recommandé | Emplacement des données |
 |---|---|---|
-| **`Malvision-2.0.0-Setup.exe`** | **Installation standard (recommandée)** — installeur/désinstalleur autonome *Liquid Glass* (0 DLL externe, UAC propre, raccourcis natifs) | `%LOCALAPPDATA%\MalvisionV2\` |
-| `Malvision-2.0.0-win-x64-portable.zip` | **Édition portable / clé USB** (conserve `WebView2Loader.dll` et `portable.flag` à côté de `Malvision.exe`) | `<dossier_exe>\data\` |
-| `Malvision-2.0.0-win-x64-standalone.zip` | Archive sans installeur (`Malvision.exe` + `WebView2Loader.dll`) | `%LOCALAPPDATA%\MalvisionV2\` |
+| **`Malvision-2.0.1-Setup.exe`** | **Installation standard (recommandée)** — installeur/désinstalleur autonome *Liquid Glass* (0 DLL externe, UAC propre, raccourcis natifs) | `%LOCALAPPDATA%\MalvisionV2\` |
+| `Malvision-2.0.1-win-x64-portable.zip` | **Édition portable / clé USB** (conserve `WebView2Loader.dll` et `portable.flag` à côté de `Malvision.exe`) | `<dossier_exe>\data\` |
+| `Malvision-2.0.1-win-x64-standalone.zip` | Archive sans installeur (`Malvision.exe` + `WebView2Loader.dll`) | `%LOCALAPPDATA%\MalvisionV2\` |
 | `SHA256SUMS.txt` | Empreintes de contrôle d'intégrité SHA-256 | — |
 
 ### Mises à jour automatiques (OTA)
 
 - Malvision 2.x interroge directement **GitHub Releases** (`GET /repos/Malvirae/malvision/releases?per_page=30`) et filtre exclusivement les releases stables **`v2.x.y`** (zéro fichier manifeste externe à héberger).
+- **Encart de Patch Notes richement formaté** : les nouveautés sont présentées dans un encart *Liquid Glass* (*« Voici ce qui est neuf ! »*) lors des propositions OTA, au premier lancement après mise à jour, et à tout moment via **Paramètres → À propos → Notes de version**.
 - L'empreinte **SHA-256** de chaque binaire est obligatoirement vérifiée avant exécution (depuis `digest` GitHub, avec repli sur `SHA256SUMS.txt`).
 - **Mode installé** : téléchargement puis lancement de `Setup.exe --update` par-dessus l'installation existante (coffres et réglages conservés, relance automatique en privilèges utilisateur normaux).
 - **Mode portable** : remplacement silencieux de `Malvision.exe` et `WebView2Loader.dll` sans jamais toucher à `data\` ni `portable.flag`.
@@ -95,6 +96,12 @@ Téléchargez la version souhaitée depuis la page [**GitHub Releases**](https:/
 powershell -ExecutionPolicy Bypass -File .\scripts\build-release.ps1
 ```
 
-Le script exécute `tsc`, `vite build` (desktop + installer-ui), `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, le build release, l'audit PE/UAC de `Malvision-2.0.0-Setup.exe`, la génération de `SHA256SUMS.txt` et un smoke test isolé de l'édition portable.
+Le script exécute `tsc`, `vite build` (desktop + installer-ui), `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, le build release, l'audit PE/UAC de `Malvision-2.0.1-Setup.exe`, la génération de `SHA256SUMS.txt` et un smoke test isolé de l'édition portable.
 
-> **Note de publication** : tant que des instances v1 sont actives, publiez toujours les releases v2 avec **`--latest=false`** (`gh release create v2.x.y ... --latest=false`) afin de maintenir `/releases/latest` épinglé sur la v1.
+### Checklist de release
+
+1. Bumper la version (`Cargo.toml`, `package.json`, `tauri.conf.json`, `apps/installer-bootstrap/build.rs`, `scripts/build-release.ps1`).
+2. Rédiger `RELEASE_NOTES_vX.Y.Z.md` (titres `##`, puces `-`, `**gras**`, `` `code` ``) et embarquer le bon fichier dans `app_info.rs`.
+3. Mettre à jour `README.md` (badge & noms d'artefacts).
+4. Exécuter `scripts/build-release.ps1` jusqu'à 100 % vert (incluant `OVER_400=0` et audit PE).
+5. Commiter, taguer `vX.Y.Z`, pousser, puis publier la GitHub Release avec **`--latest=false`** tant que des instances v1 sont actives (`gh release create vX.Y.Z ... --latest=false`).

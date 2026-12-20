@@ -23,6 +23,7 @@ interface SettingsModalProps {
   onSave: (next: UiSettings) => Promise<void>;
   onDataMutated: () => Promise<void>;
   onCheckUpdatesNow?: () => Promise<UpdateCheckResultDto>;
+  onOpenWhatsNew?: () => void;
   onToast?: (title: string, tone?: ToastTone, detail?: string) => void;
 }
 
@@ -46,6 +47,7 @@ export function SettingsModal({
   onSave,
   onDataMutated,
   onCheckUpdatesNow,
+  onOpenWhatsNew,
   onToast,
 }: SettingsModalProps) {
   const [activeTab, setActiveTab] = useState<SettingsTabId>("general");
@@ -101,7 +103,7 @@ export function SettingsModal({
           <div>
             <h2 className="text-sm font-semibold text-[var(--text-primary)]">Paramètres</h2>
             <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-              Préférences locales · Malvision 2.0.0
+              Préférences locales · Malvision 2.0.1
             </p>
           </div>
           <button
@@ -164,6 +166,7 @@ export function SettingsModal({
                   dataDir={dataDir}
                   isPortable={isPortable}
                   onCheckUpdatesNow={onCheckUpdatesNow}
+                  onOpenWhatsNew={onOpenWhatsNew}
                   onToast={onToast}
                 />
               )}
