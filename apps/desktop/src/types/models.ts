@@ -282,6 +282,8 @@ export interface V1ImportReport {
   personal_overrides_created: number;
   passwords_migrated: number;
   passwords_skipped: string[];
+  backup_path: string;
+  target_vault_id: string;
 }
 
 export interface JsonExportReport {

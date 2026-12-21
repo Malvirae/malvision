@@ -27,6 +27,7 @@ pub(crate) const META_KEY_HEADER: &str = "key_header";
 pub(crate) const META_REVISION: &str = "revision";
 pub(crate) const META_CREATED_AT: &str = "created_at";
 
+#[derive(Clone)]
 pub(crate) struct UnlockedSession {
     pub(crate) vault_key: VaultKey,
     pub(crate) kek: Option<Key256>,
@@ -229,6 +230,14 @@ impl VaultStore {
 
     pub fn cached_kek(&self) -> Option<&Key256> {
         self.unlocked.as_ref().and_then(|u| u.kek.as_ref())
+    }
+
+    pub(crate) fn clone_unlocked_session(&self) -> Option<UnlockedSession> {
+        self.unlocked.clone()
+    }
+
+    pub(crate) fn restore_unlocked_session(&mut self, session: UnlockedSession) {
+        self.unlocked = Some(session);
     }
 
     pub(crate) fn require_unlocked(&self) -> VaultResult<&VaultKey> {

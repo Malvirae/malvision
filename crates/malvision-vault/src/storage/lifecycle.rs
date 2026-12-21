@@ -216,6 +216,21 @@ impl VaultStore {
         Ok(())
     }
 
+    /// Forces a SQLite WAL truncate checkpoint / flush so on-disk bytes are fully consistent for backup.
+    pub fn checkpoint_and_flush(&self) -> VaultResult<()> {
+        let (busy, _log, _checkpointed): (i64, i64, i64) =
+            self.conn
+                .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| {
+                    Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+                })?;
+        if busy != 0 {
+            return Err(VaultError::InvalidState(
+                "checkpoint SQLite bloqué par un verrou actif".into(),
+            ));
+        }
+        Ok(())
+    }
+
     /// Creates a consistent atomic SQLite backup at `dest`.
     pub fn backup_to(&self, dest: impl AsRef<Path>) -> VaultResult<()> {
         let dest = dest.as_ref();

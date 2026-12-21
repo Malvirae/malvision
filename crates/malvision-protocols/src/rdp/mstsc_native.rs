@@ -15,7 +15,7 @@ use windows_core::{PCWSTR, PWSTR};
 use zeroize::Zeroize;
 
 use crate::error::{ProtocolError, ProtocolResult};
-use crate::rdp::config::RdpSessionConfig;
+use crate::rdp::config::{RdpSessionConfig, resolve_rdp_identity};
 
 #[derive(Debug, Clone)]
 pub struct NativeMstscLaunch {
@@ -60,11 +60,10 @@ pub fn build_rdp_file_content(config: &RdpSessionConfig) -> String {
         "authentication level:i:2".to_string(),
     ];
 
-    let user = config.username.trim();
-    let domain = config.domain.trim();
+    let (domain, user) = resolve_rdp_identity(Some(&config.username), Some(&config.domain));
     if !user.is_empty() {
         let full_user = if domain.is_empty() {
-            user.to_string()
+            user
         } else {
             format!("{domain}\\{user}")
         };
@@ -110,10 +109,9 @@ fn write_ephemeral_rdp_cred(config: &RdpSessionConfig) -> ProtocolResult<Option<
 
     let target = format!("TERMSRV/{}", config.host);
     let mut target_w = to_wide_nul(&target);
-    let user = config.username.trim();
-    let domain = config.domain.trim();
+    let (domain, user) = resolve_rdp_identity(Some(&config.username), Some(&config.domain));
     let full_user = if domain.is_empty() {
-        user.to_string()
+        user
     } else {
         format!("{domain}\\{user}")
     };

@@ -33,6 +33,7 @@ pub struct V1ImportReport {
     pub personal_overrides_created: usize,
     pub passwords_migrated: usize,
     pub passwords_skipped: Vec<String>,
+    pub backup_path: Option<String>,
 }
 
 /// Imports folders, credentials, connections and personal overlays from a Malvision v1 DB (read-only).

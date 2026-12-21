@@ -1,5 +1,3 @@
-use std::path::Path;
-
 use chrono::{DateTime, Utc};
 use malvision_core::{
     Connection, ConnectionId, Credential, CredentialId, Folder, FolderId, OverrideTarget,
@@ -13,7 +11,6 @@ use crate::merger::{
     MergedConnection, MergedWorkspace, SearchFilter, build_merged_workspace,
     filter_merged_workspace,
 };
-use crate::v1_importer::{V1ImportReport, import_v1_database};
 
 impl VaultManager {
     pub fn set_onboarding_completed(&mut self, completed: bool) -> VaultResult<()> {
@@ -46,39 +43,6 @@ impl VaultManager {
     ) -> VaultResult<Credential> {
         self.store_mut(target_vault_id)?
             .create_credential(cred, secret)
-    }
-
-    /// Imports a read-only Malvision v1 database into `target_vault_id`, routing overlays to Personal.
-    pub fn import_v1_into(
-        &mut self,
-        v1_db_path: &Path,
-        target_vault_id: VaultId,
-    ) -> VaultResult<V1ImportReport> {
-        let separate_personal_id = self
-            .personal_vault_id
-            .filter(|&pid| pid != target_vault_id)
-            .filter(|pid| self.stores.get(pid).is_some_and(|s| s.is_unlocked()));
-        let Some(personal_id) = separate_personal_id else {
-            let target = self.store_mut(target_vault_id)?;
-            return import_v1_database(v1_db_path, target, None);
-        };
-
-        let mut target = self
-            .stores
-            .remove(&target_vault_id)
-            .ok_or(VaultError::VaultNotFound(target_vault_id))?;
-        let mut personal = match self.stores.remove(&personal_id) {
-            Some(p) => p,
-            None => {
-                self.stores.insert(target_vault_id, target);
-                return Err(VaultError::VaultNotFound(personal_id));
-            }
-        };
-
-        let result = import_v1_database(v1_db_path, &mut target, Some(&mut personal));
-        self.stores.insert(target_vault_id, target);
-        self.stores.insert(personal_id, personal);
-        result
     }
 
     /// Writes a `PersonalOverride` strictly into the local Personal vault (never touches Shared vaults).

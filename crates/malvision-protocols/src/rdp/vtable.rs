@@ -11,7 +11,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSCREEN, SM_
 use windows_core::{BSTR, GUID, HRESULT, IUnknown, Interface};
 use zeroize::Zeroize;
 
-use crate::rdp::config::RdpSessionConfig;
+use crate::rdp::config::{RdpSessionConfig, resolve_rdp_identity};
 
 pub const IID_IMS_RDP_CLIENT_9: GUID = GUID::from_u128(0x28904001_04b6_436c_a55b_0af1a0883dc9);
 pub const IID_IMS_RDP_CLIENT_ADVANCED_SETTINGS_8: GUID =
@@ -170,11 +170,18 @@ pub(crate) unsafe fn apply_rdp_configuration(
     config: &RdpSessionConfig,
 ) -> Result<(), String> {
     unsafe {
+        let (effective_domain, effective_username) =
+            resolve_rdp_identity(Some(&config.username), Some(&config.domain));
+        tracing::debug!(
+            has_domain = !effective_domain.is_empty(),
+            has_username = !effective_username.is_empty(),
+            "Applying RDP identity to MsTscAx"
+        );
         put_bstr(client, 56, &config.host)
             .map_err(|hr| format!("Erreur configuration hôte RDP ({hr:?})"))?;
-        put_bstr(client, 72, &config.domain)
+        put_bstr(client, 72, &effective_domain)
             .map_err(|hr| format!("Erreur configuration domaine RDP ({hr:?})"))?;
-        put_bstr(client, 88, &config.username)
+        put_bstr(client, 88, &effective_username)
             .map_err(|hr| format!("Erreur configuration utilisateur RDP ({hr:?})"))?;
 
         let (cw, ch) = if config.multi_monitor {

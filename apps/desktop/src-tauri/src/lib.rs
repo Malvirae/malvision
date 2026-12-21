@@ -164,6 +164,8 @@ pub fn run() {
             commands::vault_security::set_vault_lock_on_pc_lock,
             commands::vault_security::set_vault_admin_guard,
             commands::vaults::import_v1_database,
+            commands::vault_backup::restore_vault_backup,
+            commands::vault_backup::open_backup_folder,
             commands::vaults::refresh_vaults,
             commands::workspace::get_workspace,
             commands::workspace::create_folder,

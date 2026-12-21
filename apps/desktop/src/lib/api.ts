@@ -76,6 +76,18 @@ export const api = {
     invoke<VaultSummary[]>("set_vault_admin_guard", { req }),
   importV1Database: (req: ImportV1Request) =>
     invoke<V1ImportReport>("import_v1_database", { req }),
+  restoreVaultBackup: (
+    vaultId: string,
+    backupPath: string,
+    adminPassword: string | null = null,
+  ) =>
+    invoke<WorkspaceSnapshot>("restore_vault_backup", {
+      vaultId,
+      backupPath,
+      adminPassword,
+    }),
+  openBackupFolder: (backupPath: string) =>
+    invoke<void>("open_backup_folder", { backupPath }),
 
   createFolder: (req: CreateFolderRequest) =>
     invoke<WorkspaceSnapshot>("create_folder", { req }),

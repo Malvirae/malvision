@@ -169,7 +169,7 @@ export function useWorkspaceActions({
       pushToast(
         "Import v1 terminé",
         "success",
-        `${r.connections_imported} connexions, ${r.passwords_migrated} secrets migrés.`,
+        `${r.connections_imported} connexions, ${r.passwords_migrated} secrets migrés. Sauvegarde créée avant import.`,
       );
     } catch (err) {
       pushToast("Erreur import v1", "error", String(err));

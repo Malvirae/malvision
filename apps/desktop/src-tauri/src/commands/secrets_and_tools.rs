@@ -28,8 +28,11 @@ pub fn create_credential(
         vault_id: req.vault_id,
         name: req.name,
         kind: req.kind,
-        username: req.username,
-        domain: req.domain.filter(|s| !s.is_empty()),
+        username: req.username.trim().to_string(),
+        domain: req
+            .domain
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty()),
         has_secret: secret.is_some(),
         description: req.description,
         created_at: now,
@@ -56,8 +59,11 @@ pub fn update_credential(
         .ok_or_else(|| format!("identifiant introuvable: {}", req.id))?;
     existing.name = req.name;
     existing.kind = req.kind;
-    existing.username = req.username;
-    existing.domain = req.domain.filter(|s| !s.is_empty());
+    existing.username = req.username.trim().to_string();
+    existing.domain = req
+        .domain
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
     existing.description = req.description;
     let patch: SecretUpdate = req.secret_patch.into();
     store

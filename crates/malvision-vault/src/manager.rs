@@ -8,6 +8,7 @@ use crate::error::{VaultError, VaultResult};
 use crate::registry::AppVaultRegistry;
 use crate::storage::VaultStore;
 
+mod backup_ops;
 mod ops;
 mod security;
 mod transfer;

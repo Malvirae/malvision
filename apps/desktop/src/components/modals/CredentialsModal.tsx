@@ -179,7 +179,9 @@ export function CredentialsModal({
                       </div>
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-mono-code text-[11px] text-[var(--text-secondary)] truncate max-w-full">
-                          {cred.domain ? `${cred.domain}\\` : ""}
+                          {cred.domain && !cred.username.includes("\\")
+                            ? `${cred.domain}\\`
+                            : ""}
                           {cred.username || "—"}
                         </span>
                         <PillBadge tone={v?.kind === "shared" ? "neutral" : "indigo"}>

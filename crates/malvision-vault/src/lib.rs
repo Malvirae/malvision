@@ -2,6 +2,7 @@
 
 //! Multi-vault SQLite storage, personal overlay, registry and v1 importer for Malvision 2.0.
 
+pub mod backup;
 pub mod error;
 pub mod fs_util;
 pub mod manager;
@@ -11,6 +12,10 @@ pub mod schema;
 pub mod storage;
 pub mod v1_importer;
 
+pub use backup::{
+    PRE_IMPORT_BACKUP_KEEP_MIN, create_pre_import_v1_backup, create_pre_import_v1_backup_in_dirs,
+    strip_win32_verbatim_prefix, validate_authorized_backup_path,
+};
 pub use error::{SecretUpdate, VaultError, VaultResult};
 pub use manager::{EffectiveSecret, SecretSource, VaultManager, VaultSecurityChange, VaultStatus};
 pub use merger::{

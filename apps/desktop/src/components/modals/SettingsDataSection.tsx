@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CheckCircle2, Download, FolderOpen, Upload } from "lucide-react";
+import { Download, FolderOpen, ShieldCheck, Upload } from "lucide-react";
 import type { ToastTone } from "../../hooks/useToasts";
 import {
   api,
@@ -11,6 +11,7 @@ import {
 import type { V1ImportReport, VaultSummary } from "../../types/models";
 import { Button } from "../ui/Button";
 import { GlassSelect } from "../ui/GlassSelect";
+import { V1ImportBackupCard } from "./V1ImportBackupCard";
 
 interface SettingsDataSectionProps {
   vaults: VaultSummary[];
@@ -51,10 +52,40 @@ export function SettingsDataSection({
       onToast?.(
         "Import Malvision v1 terminé",
         "success",
-        `${report.connections_imported} connexions et ${report.passwords_migrated} secrets migrés.`,
+        `${report.connections_imported} connexions et ${report.passwords_migrated} secrets migrés. Sauvegarde créée avant import.`,
       );
     } catch (err) {
       onToast?.("Erreur import v1", "error", String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleOpenBackupFolder = async (backupPath: string) => {
+    try {
+      await api.openBackupFolder(backupPath);
+    } catch (err) {
+      onToast?.("Impossible d'ouvrir le dossier", "error", String(err));
+    }
+  };
+
+  const handleRestorePreImport = async (
+    vaultId: string,
+    backupPath: string,
+    adminPassword: string | null,
+  ) => {
+    setBusy(true);
+    try {
+      await api.restoreVaultBackup(vaultId, backupPath, adminPassword);
+      setV1Report(null);
+      await onDataMutated();
+      onToast?.(
+        "Coffre restauré",
+        "success",
+        "L'état exact du coffre avant l'import v1 a été rétabli.",
+      );
+    } catch (err) {
+      onToast?.("Échec restauration", "error", String(err));
     } finally {
       setBusy(false);
     }
@@ -167,17 +198,20 @@ export function SettingsDataSection({
             Importer en v2
           </Button>
         </div>
+        <div className="flex items-center gap-1.5 text-[11px] text-emerald-400/90">
+          <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+          <span>
+            Une sauvegarde automatique du coffre cible est obligatoirement créée avant l&apos;import.
+          </span>
+        </div>
         {v1Report && (
-          <div className="rounded-xl bg-[var(--bg-input)] border border-emerald-500/30 p-2.5 text-[11px] flex flex-col gap-0.5">
-            <div className="flex items-center gap-1.5 font-medium text-emerald-400">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              Import réussi
-            </div>
-            <div className="text-[var(--text-secondary)]">
-              {v1Report.folders_imported} dossiers · {v1Report.connections_imported} connexions ·{" "}
-              {v1Report.passwords_migrated} secrets migrés
-            </div>
-          </div>
+          <V1ImportBackupCard
+            report={v1Report}
+            targetVault={vaults.find((v) => v.id === v1Report.target_vault_id)}
+            busy={busy}
+            onOpenFolder={handleOpenBackupFolder}
+            onConfirmRestore={handleRestorePreImport}
+          />
         )}
       </div>
 

@@ -2,12 +2,16 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use malvision_core::{KeyboardHookMode, Protocol, ProtocolConfig};
-use malvision_protocols::rdp::{RdpHostBounds, RdpHostEvent, RdpNativeHost, RdpSessionConfig};
+use malvision_protocols::rdp::{
+    RdpHostBounds, RdpHostEvent, RdpNativeHost, RdpSessionConfig, resolve_rdp_connection_identity,
+};
 use tauri::{AppHandle, Manager, State};
 use tokio::sync::mpsc;
 use uuid::Uuid;
 
-use crate::commands::cred_resolver::{resolve_session_connection, update_session_status};
+use crate::commands::cred_resolver::{
+    ResolvedSessionConnection, resolve_session_connection, update_session_status,
+};
 use crate::commands::rdp_events::{emit_rdp_status, handle_rdp_host_event};
 use crate::rdp_manager::{
     RdpSessionSnapshotDto, RdpStateRegistry, RdpStatusEventDto, destroy_rdp_session,
@@ -43,6 +47,18 @@ pub(crate) fn build_rdp_config(
     state: &AppState,
 ) -> Result<RdpSessionConfig, String> {
     let (resolved, _) = resolve_session_connection(session_id, "", state)?;
+    let default_hook = state
+        .lock_settings()
+        .map(|s| default_hook_from_str(&s.rdp_default_keyboard_hook))
+        .unwrap_or(KeyboardHookMode::OnRemote);
+    build_rdp_config_from_resolved(resolved, bounds, default_hook)
+}
+
+pub(crate) fn build_rdp_config_from_resolved(
+    resolved: ResolvedSessionConnection,
+    bounds: RdpHostBounds,
+    default_hook: KeyboardHookMode,
+) -> Result<RdpSessionConfig, String> {
     let conn = resolved.connection;
     if conn.protocol != Protocol::Rdp {
         return Err("Cette session n'est pas de type RDP".to_string());
@@ -51,23 +67,21 @@ pub(crate) fn build_rdp_config(
         return Err("Configuration RDP invalide".to_string());
     };
 
-    let (domain, username) = if let Some(dom) = rdp_cfg
-        .domain
-        .as_deref()
-        .map(str::trim)
-        .filter(|d| !d.is_empty())
-    {
-        (dom.to_string(), resolved.username)
-    } else if let Some((dom, usr)) = resolved.username.split_once('\\') {
-        (dom.trim().to_string(), usr.trim().to_string())
-    } else {
-        (String::new(), resolved.username)
-    };
-
-    let default_hook = state
-        .lock_settings()
-        .map(|s| default_hook_from_str(&s.rdp_default_keyboard_hook))
-        .unwrap_or(KeyboardHookMode::OnRemote);
+    let (domain, username, source) = resolve_rdp_connection_identity(
+        resolved.linked_username.as_deref(),
+        resolved.linked_domain.as_deref(),
+        conn.username.as_deref(),
+        rdp_cfg.domain.as_deref(),
+        resolved.is_personal_override,
+    );
+    let port = conn.effective_port().unwrap_or(3389);
+    tracing::info!(
+        has_domain = !domain.is_empty(),
+        source = ?source,
+        host = %conn.host,
+        port,
+        "Resolved RDP identity"
+    );
 
     let keyboard_hook_mode = if rdp_cfg.keyboard_hook_mode == KeyboardHookMode::OnLocal {
         KeyboardHookMode::OnLocal
@@ -77,7 +91,7 @@ pub(crate) fn build_rdp_config(
 
     Ok(RdpSessionConfig {
         host: conn.host.clone(),
-        port: conn.effective_port().unwrap_or(3389),
+        port,
         username,
         domain,
         password: resolved.password,
@@ -332,3 +346,7 @@ pub async fn rdp_set_visible_sessions(
 ) -> Result<(), String> {
     set_visible_rdp_sessions(&app, &window_label, visible_session_ids).await
 }
+
+#[cfg(test)]
+#[path = "rdp_tests.rs"]
+mod tests;

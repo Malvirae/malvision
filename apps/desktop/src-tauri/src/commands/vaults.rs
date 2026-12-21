@@ -319,7 +319,7 @@ pub fn import_v1_database(
     let report = mgr
         .import_v1_into(Path::new(&req.v1_db_path), target)
         .map_err(|e| e.to_string())?;
-    Ok(report.into())
+    Ok(V1ImportReportDto::from_report(report, target))
 }
 
 #[tauri::command]

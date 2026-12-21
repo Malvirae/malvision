@@ -98,10 +98,12 @@ pub struct V1ImportReportDto {
     pub personal_overrides_created: usize,
     pub passwords_migrated: usize,
     pub passwords_skipped: Vec<String>,
+    pub backup_path: String,
+    pub target_vault_id: VaultId,
 }
 
-impl From<V1ImportReport> for V1ImportReportDto {
-    fn from(r: V1ImportReport) -> Self {
+impl V1ImportReportDto {
+    pub fn from_report(r: V1ImportReport, target_vault_id: VaultId) -> Self {
         Self {
             folders_imported: r.folders_imported,
             credentials_imported: r.credentials_imported,
@@ -109,6 +111,8 @@ impl From<V1ImportReport> for V1ImportReportDto {
             personal_overrides_created: r.personal_overrides_created,
             passwords_migrated: r.passwords_migrated,
             passwords_skipped: r.passwords_skipped,
+            backup_path: r.backup_path.unwrap_or_default(),
+            target_vault_id,
         }
     }
 }
