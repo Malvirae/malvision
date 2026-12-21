@@ -150,6 +150,7 @@ export function App() {
     <div className="obsidian-shell h-screen w-screen flex flex-col p-2.5 gap-2.5 text-[var(--text-primary)] overflow-hidden">
       <AmbientBackdrop />
       <Titlebar
+        appVersion={updater.appVersion}
         vaults={workspace.vaults}
         themeMode={settings.theme_mode}
         isPortable={bootstrap.is_portable}

@@ -8,6 +8,7 @@ import {
   Search,
   Server,
 } from "lucide-react";
+import { GlassSelect } from "../ui/GlassSelect";
 import type { PathSegment } from "./fileUtils";
 
 interface FilePaneToolbarProps {
@@ -70,20 +71,20 @@ export function FilePaneToolbar({
         </span>
 
         {side === "local" && drives.length > 0 && (
-          <select
+          <GlassSelect
+            size="xs"
+            mono
+            minMenuWidth={68}
+            maxMenuWidth={96}
             value={
               drives.find((d) => currentPath.toUpperCase().startsWith(d.toUpperCase())) ??
               drives[0]
             }
-            onChange={(e) => onNavigate(e.target.value)}
-            className="h-6 px-1.5 rounded bg-[var(--bg-input)] border border-[var(--border-subtle)] text-[11px] font-mono-code text-[var(--text-primary)] focus:outline-none"
-          >
-            {drives.map((d) => (
-              <option key={d} value={d}>
-                {d}
-              </option>
-            ))}
-          </select>
+            options={drives.map((d) => ({ value: d, label: d }))}
+            onChange={(val) => onNavigate(val)}
+            title="Lecteur local"
+            className="!h-6 !px-1.5 !rounded shrink-0"
+          />
         )}
 
         <button

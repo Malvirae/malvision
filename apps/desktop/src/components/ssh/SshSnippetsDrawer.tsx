@@ -3,6 +3,7 @@ import { ClipboardPaste, Code2, Play, Plus, Search, User, Users, X } from "lucid
 import type { Snippet, VaultSummary } from "../../types/models";
 import { PillBadge } from "../ui/Badge";
 import { Button } from "../ui/Button";
+import { GlassSelect } from "../ui/GlassSelect";
 
 interface SshSnippetsDrawerProps {
   snippets: Snippet[];
@@ -93,18 +94,14 @@ export function SshSnippetsDrawer({
 
       {adding && (
         <div className="rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-2.5 flex flex-col gap-2">
-          <select
+          <GlassSelect
+            size="xs"
             value={targetVaultId || personalVaultId || writableVaults[0]?.id || ""}
-            onChange={(e) => setTargetVaultId(e.target.value)}
+            options={writableVaults.map((v) => ({ value: v.id, label: v.name }))}
+            onChange={setTargetVaultId}
             title="Coffre d'enregistrement du snippet"
-            className="w-full h-7 px-2 rounded bg-[var(--bg-input)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
-          >
-            {writableVaults.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.name}
-              </option>
-            ))}
-          </select>
+            className="w-full"
+          />
           <input
             value={newName}
             onChange={(e) => setNewName(e.target.value)}

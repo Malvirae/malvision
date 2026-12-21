@@ -10,8 +10,21 @@ import type {
   ProtocolConfig,
 } from "../../types/models";
 import { Button } from "../ui/Button";
+import { GlassSelect } from "../ui/GlassSelect";
 import { Input } from "../ui/Input";
 import { ExternalAppFields } from "./ExternalAppFields";
+
+const KEYBOARD_HOOK_OPTIONS = [
+  { value: "on_remote", label: "Toujours dans la session distante" },
+  { value: "in_full_screen_only", label: "Plein écran uniquement" },
+  { value: "on_local", label: "Garder sur ce PC" },
+];
+
+const PORT_FORWARD_KIND_OPTIONS = [
+  { value: "local", label: "Local -L" },
+  { value: "remote", label: "Remote -R" },
+  { value: "dynamic", label: "SOCKS -D" },
+];
 
 interface ProtocolFieldsProps {
   protocol: Protocol;
@@ -107,23 +120,17 @@ export function ProtocolFields({
           </label>
         </div>
 
-        <label className="flex flex-col gap-1 text-xs">
+        <div className="flex flex-col gap-1 text-xs">
           <span className="font-medium text-[var(--text-secondary)]">Raccourcis clavier Windows</span>
-          <select
+          <GlassSelect
+            size="sm"
             value={config.keyboard_hook_mode}
-            onChange={(e) =>
-              onChange({
-                ...config,
-                keyboard_hook_mode: e.target.value as KeyboardHookMode,
-              })
-            }
-            className="h-8 px-2.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-strong)] text-xs text-[var(--text-primary)]"
-          >
-            <option value="on_remote">Toujours dans la session distante</option>
-            <option value="in_full_screen_only">Plein écran uniquement</option>
-            <option value="on_local">Garder sur ce PC</option>
-          </select>
-        </label>
+            options={KEYBOARD_HOOK_OPTIONS}
+            onChange={(val) => onChange({ ...config, keyboard_hook_mode: val as KeyboardHookMode })}
+            title="Raccourcis clavier Windows"
+            className="w-full"
+          />
+        </div>
       </div>
     );
   }
@@ -148,26 +155,20 @@ export function ProtocolFields({
     return (
       <div className="flex flex-col gap-3 rounded-lg bg-[var(--bg-input)] border border-[var(--border-subtle)] p-3">
         <div className="grid grid-cols-2 gap-2.5">
-          <label className="flex flex-col gap-1 text-xs">
+          <div className="flex flex-col gap-1 text-xs">
             <span className="font-medium text-[var(--text-secondary)]">Clé SSH (Coffre)</span>
-            <select
+            <GlassSelect
+              size="sm"
               value={config.private_key_credential_id ?? ""}
-              onChange={(e) =>
-                onChange({
-                  ...config,
-                  private_key_credential_id: e.target.value || null,
-                })
-              }
-              className="h-8 px-2 rounded-md bg-[var(--bg-surface)] border border-[var(--border-strong)] text-xs text-[var(--text-primary)]"
-            >
-              <option value="">Aucune</option>
-              {sshKeyCredentials.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
+              options={[
+                { value: "", label: "Aucune" },
+                ...sshKeyCredentials.map((c) => ({ value: c.id, label: c.name })),
+              ]}
+              onChange={(val) => onChange({ ...config, private_key_credential_id: val || null })}
+              title="Clé SSH (Coffre)"
+              className="w-full"
+            />
+          </div>
           <Input
             label="Rebond (Jump Host)"
             mono
@@ -221,17 +222,14 @@ export function ProtocolFields({
           </div>
           {config.port_forwards.map((pf, idx) => (
             <div key={idx} className="grid grid-cols-12 gap-1.5 items-center text-xs">
-              <select
+              <GlassSelect
+                size="xs"
                 value={pf.kind}
-                onChange={(e) =>
-                  updateForward(idx, { kind: e.target.value as PortForwardKind })
-                }
-                className="col-span-3 h-7 px-1 rounded bg-[var(--bg-surface)] border border-[var(--border-strong)]"
-              >
-                <option value="local">Local -L</option>
-                <option value="remote">Remote -R</option>
-                <option value="dynamic">SOCKS -D</option>
-              </select>
+                options={PORT_FORWARD_KIND_OPTIONS}
+                onChange={(val) => updateForward(idx, { kind: val as PortForwardKind })}
+                title="Type de redirection"
+                className="col-span-3 !px-1.5 !rounded"
+              />
               <input
                 type="number"
                 value={pf.bind_port}

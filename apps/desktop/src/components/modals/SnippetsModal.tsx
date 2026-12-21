@@ -5,6 +5,7 @@ import type { Protocol, Snippet, VaultSummary } from "../../types/models";
 import type { CreateSnippetRequest, UpdateSnippetRequest } from "../../types/requests";
 import { PillBadge, ProtocolBadge } from "../ui/Badge";
 import { Button } from "../ui/Button";
+import { GlassSelect } from "../ui/GlassSelect";
 import { Input, TextArea } from "../ui/Input";
 import { Modal } from "../ui/Modal";
 
@@ -213,37 +214,33 @@ export function SnippetsModal({
               )}
             </div>
             {!editing && (
-              <label className="flex flex-col gap-1 text-xs">
+              <div className="flex flex-col gap-1 text-xs">
                 <span className="font-medium text-[var(--text-secondary)]">Coffre</span>
-                <select
+                <GlassSelect
+                  size="sm"
                   value={vaultId}
-                  onChange={(e) => setVaultId(e.target.value)}
-                  className="h-8 px-2 rounded-md bg-[var(--bg-surface)] border border-[var(--border-strong)] text-xs"
-                >
-                  {writableVaults.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  options={writableVaults.map((v) => ({ value: v.id, label: v.name }))}
+                  onChange={setVaultId}
+                  title="Coffre cible"
+                  className="w-full"
+                />
+              </div>
             )}
             <Input label="Nom" value={name} onChange={(e) => setName(e.target.value)} />
-            <label className="flex flex-col gap-1 text-xs">
+            <div className="flex flex-col gap-1 text-xs">
               <span className="font-medium text-[var(--text-secondary)]">Protocole</span>
-              <select
+              <GlassSelect
+                size="sm"
                 value={protocolFilter}
-                onChange={(e) => setProtocolFilter(e.target.value as Protocol | "")}
-                className="h-8 px-2 rounded-md bg-[var(--bg-surface)] border border-[var(--border-strong)] text-xs"
-              >
-                <option value="">Tous</option>
-                {PROTOCOLS.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+                options={[
+                  { value: "", label: "Tous" },
+                  ...PROTOCOLS.map((p) => ({ value: p.id, label: p.label })),
+                ]}
+                onChange={(val) => setProtocolFilter(val as Protocol | "")}
+                title="Protocole"
+                className="w-full"
+              />
+            </div>
             <Input
               label="Description"
               value={description}

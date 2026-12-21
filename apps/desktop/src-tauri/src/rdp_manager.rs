@@ -353,8 +353,7 @@ pub async fn set_visible_rdp_sessions(
                 for (&sid, host) in map.iter_mut() {
                     let in_window = tracked.contains(&sid)
                         || target_parent.is_some_and(|p| p == host.parent_hwnd_raw());
-                    if in_window && !visible_set.contains(&sid) {
-                        host.hide();
+                    if in_window && !visible_set.contains(&sid) && host.hide() {
                         hid_any = true;
                     }
                 }
@@ -379,7 +378,7 @@ pub fn hide_all_rdp_sessions(app: &AppHandle) {
         let _ = app.run_on_main_thread(|| {
             with_main_hosts_mut(|map| {
                 for host in map.values_mut() {
-                    host.hide();
+                    let _ = host.hide();
                 }
             });
         });

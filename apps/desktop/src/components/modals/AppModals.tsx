@@ -258,6 +258,7 @@ export function AppModals({
 
       <SettingsModal
         open={settingsOpen}
+        appVersion={updater.appVersion}
         settings={settings}
         vaults={workspace.vaults}
         personalVaultId={effectivePersonalVaultId}

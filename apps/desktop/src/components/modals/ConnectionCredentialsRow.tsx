@@ -1,4 +1,5 @@
 import type { Credential } from "../../types/models";
+import { GlassSelect } from "../ui/GlassSelect";
 import { Input } from "../ui/Input";
 import { ToggleSwitch } from "../ui/ToggleSwitch";
 
@@ -51,21 +52,20 @@ export function ConnectionCredentialsRow({
             placeholder="administrator"
           />
         )}
-        <label className="flex flex-col gap-1 text-xs">
+        <div className="flex flex-col gap-1 text-xs">
           <span className="font-medium text-[var(--text-secondary)]">Identifiant lié</span>
-          <select
+          <GlassSelect
+            size="sm"
             value={credentialId}
-            onChange={(e) => onCredentialIdChange(e.target.value)}
-            className="h-8 px-2 rounded-md bg-[var(--bg-input)] border border-[var(--border-strong)] text-xs text-[var(--text-primary)]"
-          >
-            <option value="">Aucun (secret inline)</option>
-            {credentials.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name} ({c.username})
-              </option>
-            ))}
-          </select>
-        </label>
+            options={[
+              { value: "", label: "Aucun (secret inline)" },
+              ...credentials.map((c) => ({ value: c.id, label: `${c.name} (${c.username})` })),
+            ]}
+            onChange={onCredentialIdChange}
+            title="Identifiant lié"
+            className="w-full"
+          />
+        </div>
         <Input
           label={secretLabel}
           type="password"

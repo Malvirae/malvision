@@ -46,6 +46,14 @@ export const RdpSessionView = forwardRef<RdpSessionHandle, RdpSessionViewProps>(
     const inFlightConnectRef = useRef(false);
     const rafRef = useRef<number | null>(null);
     const lastBoundsRef = useRef<RdpBounds>({ x: 0, y: 0, width: 100, height: 100 });
+    const lastSyncedRef = useRef<{
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      visible: boolean;
+      windowLabel: string;
+    } | null>(null);
 
     const [mode, setMode] = useState<"embedded" | "native_mstsc">(
       defaultMultiMonitor ? "native_mstsc" : "embedded",
@@ -82,6 +90,27 @@ export const RdpSessionView = forwardRef<RdpSessionHandle, RdpSessionViewProps>(
           rafRef.current = null;
           const b = measurePhysicalBounds();
           if (!b) return;
+          const prev = lastSyncedRef.current;
+          if (
+            prev &&
+            prev.windowLabel === windowLabel &&
+            prev.visible === visible &&
+            (!visible ||
+              (prev.x === b.x &&
+                prev.y === b.y &&
+                prev.width === b.width &&
+                prev.height === b.height))
+          ) {
+            return;
+          }
+          lastSyncedRef.current = {
+            x: b.x,
+            y: b.y,
+            width: b.width,
+            height: b.height,
+            visible,
+            windowLabel,
+          };
           void api.rdpSyncBounds(sessionId, windowLabel, b, visible).catch(() => {});
         });
       },
@@ -103,6 +132,7 @@ export const RdpSessionView = forwardRef<RdpSessionHandle, RdpSessionViewProps>(
       setDisconnectCode(null);
       try {
         const snap = await api.rdpConnect(sessionId, windowLabel, bounds);
+        lastSyncedRef.current = null;
         setStatus(snap.status);
         setStatusDetail(snap.last_error);
         setDisconnectCode(snap.disconnect_code);
@@ -157,6 +187,7 @@ export const RdpSessionView = forwardRef<RdpSessionHandle, RdpSessionViewProps>(
             .rdpDisconnect(sessionId)
             .catch(() => {})
             .finally(() => {
+              lastSyncedRef.current = null;
               void connectRdp();
             });
         },
@@ -208,6 +239,7 @@ export const RdpSessionView = forwardRef<RdpSessionHandle, RdpSessionViewProps>(
         mounted = false;
         void uStatus.then((fn) => fn());
         if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+        lastSyncedRef.current = null;
         void api.rdpSyncBounds(sessionId, windowLabel, lastBoundsRef.current, false).catch(() => {});
       };
       // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -233,12 +265,10 @@ export const RdpSessionView = forwardRef<RdpSessionHandle, RdpSessionViewProps>(
       window.addEventListener("resize", trigger);
       const win = getCurrentWindow();
       const unlistenMove = win.onMoved(trigger);
-      const unlistenFocus = win.onFocusChanged(trigger);
       return () => {
         ro.disconnect();
         window.removeEventListener("resize", trigger);
         void unlistenMove.then((fn) => fn());
-        void unlistenFocus.then((fn) => fn());
       };
     }, [connectRdp, isObscured, isFullscreen, measurePhysicalBounds, mode, status, syncBounds]);
 

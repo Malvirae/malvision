@@ -39,6 +39,14 @@ export function WebSessionView({
   const pendingOpenRef = useRef(false);
   const rafRef = useRef<number | null>(null);
   const lastBoundsRef = useRef<WebBounds>({ x: 0, y: 0, width: 100, height: 100 });
+  const lastSyncedRef = useRef<{
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    visible: boolean;
+    windowLabel: string;
+  } | null>(null);
 
   const [urlInput, setUrlInput] = useState(initialUrl);
   const [opened, setOpened] = useState(false);
@@ -66,6 +74,27 @@ export function WebSessionView({
         rafRef.current = null;
         const b = measureLogicalBounds();
         if (!b) return;
+        const prev = lastSyncedRef.current;
+        if (
+          prev &&
+          prev.windowLabel === windowLabel &&
+          prev.visible === visible &&
+          (!visible ||
+            (prev.x === b.x &&
+              prev.y === b.y &&
+              prev.width === b.width &&
+              prev.height === b.height))
+        ) {
+          return;
+        }
+        lastSyncedRef.current = {
+          x: b.x,
+          y: b.y,
+          width: b.width,
+          height: b.height,
+          visible,
+          windowLabel,
+        };
         void api.webSyncBounds(sessionId, windowLabel, b, visible).catch(() => {});
       });
     },
@@ -81,6 +110,7 @@ export function WebSessionView({
     pendingOpenRef.current = false;
     try {
       const created = await api.webOpen(sessionId, windowLabel, bounds, !isObscured);
+      lastSyncedRef.current = null;
       setUrlInput(created.current_url);
       setOpened(true);
       setErrorMsg(null);
@@ -114,6 +144,7 @@ export function WebSessionView({
       mounted = false;
       void uNav.then((fn) => fn());
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      lastSyncedRef.current = null;
       void api.webSyncBounds(sessionId, windowLabel, lastBoundsRef.current, false).catch(() => {});
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

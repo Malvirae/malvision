@@ -4,6 +4,7 @@ import type { MergedFolder, VaultSummary } from "../../types/models";
 import type { CreateFolderRequest, UpdateFolderRequest } from "../../types/requests";
 import { compareFolders } from "../../utils/sortNames";
 import { Button } from "../ui/Button";
+import { GlassSelect } from "../ui/GlassSelect";
 import { Input, TextArea } from "../ui/Input";
 import { Modal } from "../ui/Modal";
 
@@ -161,25 +162,27 @@ export function FolderModal({
 
         <Input label="Nom du dossier" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
 
-        <label className="flex flex-col gap-1 text-xs">
+        <div className="flex flex-col gap-1 text-xs">
           <span className="font-medium text-[var(--text-secondary)]">Dossier parent</span>
-          <select
+          <GlassSelect
+            size="sm"
             value={parentId ?? ""}
-            onChange={(e) => setParentId(e.target.value || null)}
-            className="h-8 px-2.5 rounded-md bg-[var(--bg-input)] border border-[var(--border-strong)] text-xs text-[var(--text-primary)]"
-          >
-            <option value="">Racine</option>
-            {folders
-              .filter((f) => f.folder.id !== editing?.folder.id)
-              .slice()
-              .sort(compareFolders)
-              .map((f) => (
-                <option key={f.folder.id} value={f.folder.id}>
-                  {f.folder.name} ({f.vault_name || (f.source_vault_kind === "shared" ? "Partagé" : "Perso")})
-                </option>
-              ))}
-          </select>
-        </label>
+            options={[
+              { value: "", label: "Racine" },
+              ...folders
+                .filter((f) => f.folder.id !== editing?.folder.id)
+                .slice()
+                .sort(compareFolders)
+                .map((f) => ({
+                  value: f.folder.id,
+                  label: `${f.folder.name} (${f.vault_name || (f.source_vault_kind === "shared" ? "Partagé" : "Perso")})`,
+                })),
+            ]}
+            onChange={(val) => setParentId(val || null)}
+            title="Dossier parent"
+            className="w-full"
+          />
+        </div>
 
         <Input
           label="Ordre d'affichage"

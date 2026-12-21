@@ -1,4 +1,5 @@
 import type { UiSettings } from "../../types/models";
+import { GlassSelect } from "../ui/GlassSelect";
 import { ToggleSwitch } from "../ui/ToggleSwitch";
 import { SettingsRow } from "./SettingsRow";
 
@@ -53,22 +54,25 @@ export function SettingsSecurityTab({ draft, onChange }: SettingsSecurityTabProp
         title="Verrouillage automatique après inactivité"
         description="Verrouille les coffres si aucune entrée clavier/souris n'est détectée."
       >
-        <select
-          value={draft.idle_lock_minutes}
-          onChange={(e) =>
+        <GlassSelect
+          size="sm"
+          value={String(draft.idle_lock_minutes)}
+          options={[
+            { value: "0", label: "Désactivé" },
+            { value: "5", label: "5 minutes" },
+            { value: "15", label: "15 minutes" },
+            { value: "30", label: "30 minutes" },
+            { value: "60", label: "60 minutes" },
+          ]}
+          onChange={(val) =>
             onChange((prev) => ({
               ...prev,
-              idle_lock_minutes: Math.max(0, Math.min(240, Number(e.target.value) || 0)),
+              idle_lock_minutes: Math.max(0, Math.min(240, Number(val) || 0)),
             }))
           }
-          className="h-8 px-2.5 rounded-xl glass-input text-xs text-[var(--text-primary)] focus:outline-none"
-        >
-          <option value={0}>Désactivé</option>
-          <option value={5}>5 minutes</option>
-          <option value={15}>15 minutes</option>
-          <option value={30}>30 minutes</option>
-          <option value={60}>60 minutes</option>
-        </select>
+          title="Verrouillage automatique après inactivité"
+          className="min-w-[132px]"
+        />
       </SettingsRow>
 
       <SettingsRow

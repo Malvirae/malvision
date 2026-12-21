@@ -2,12 +2,12 @@ use std::ffi::c_void;
 
 use windows::Win32::Foundation::{HWND, LPARAM, RECT};
 use windows::Win32::Graphics::Gdi::{RDW_ALLCHILDREN, RDW_INVALIDATE, RDW_UPDATENOW, RedrawWindow};
-use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
+use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, GetFocus, SetFocus};
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumChildWindows, GW_CHILD, GWL_STYLE, GetClientRect, GetParent, GetWindow, GetWindowLongPtrW,
-    HWND_TOP, IsWindow, SET_WINDOW_POS_FLAGS, SW_HIDE, SW_SHOW, SWP_FRAMECHANGED, SWP_NOACTIVATE,
-    SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SetWindowLongPtrW, SetWindowPos,
-    ShowWindow, WS_CLIPCHILDREN, WS_CLIPSIBLINGS,
+    HWND_TOP, IsChild, IsWindow, SET_WINDOW_POS_FLAGS, SW_HIDE, SW_SHOWNOACTIVATE,
+    SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW,
+    SetWindowLongPtrW, SetWindowPos, ShowWindow, WS_CLIPCHILDREN, WS_CLIPSIBLINGS,
 };
 use windows_core::BOOL;
 
@@ -110,6 +110,7 @@ pub(crate) unsafe fn position_and_show_rdp_hwnd(
             flags |= SET_WINDOW_POS_FLAGS(0);
         }
 
+        let _ = EnableWindow(ax_hwnd, true);
         let _ = SetWindowPos(ax_hwnd, Some(HWND_TOP), x, y, w, h, flags);
 
         if let Ok(inner) = GetWindow(ax_hwnd, GW_CHILD)
@@ -118,7 +119,7 @@ pub(crate) unsafe fn position_and_show_rdp_hwnd(
             let _ = SetWindowPos(inner, None, 0, 0, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
         }
 
-        let _ = ShowWindow(ax_hwnd, SW_SHOW);
+        let _ = ShowWindow(ax_hwnd, SW_SHOWNOACTIVATE);
         let _ = RedrawWindow(
             Some(ax_hwnd),
             None,
@@ -128,13 +129,19 @@ pub(crate) unsafe fn position_and_show_rdp_hwnd(
     }
 }
 
-/// Masque proprement `ax_hwnd` et rend le focus clavier à la fenêtre parente / WebView2.
+/// Désactive et masque proprement `ax_hwnd`, puis rend le focus à la fenêtre parente uniquement s'il était dans RDP.
 pub(crate) unsafe fn hide_rdp_hwnd(parent_hwnd: HWND, ax_hwnd: HWND) {
     unsafe {
-        if is_valid_hwnd(ax_hwnd) {
+        let valid_ax = is_valid_hwnd(ax_hwnd);
+        let focused = GetFocus();
+        let rdp_had_focus = !focused.is_invalid()
+            && valid_ax
+            && (focused == ax_hwnd || IsChild(ax_hwnd, focused).as_bool());
+        if valid_ax {
+            let _ = EnableWindow(ax_hwnd, false);
             let _ = ShowWindow(ax_hwnd, SW_HIDE);
         }
-        if is_valid_hwnd(parent_hwnd) {
+        if rdp_had_focus && is_valid_hwnd(parent_hwnd) {
             let _ = SetFocus(Some(parent_hwnd));
         }
     }

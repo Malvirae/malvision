@@ -20,6 +20,7 @@ import malvisionLogo from "../../assets/malvision-logo.png";
 import type { UiThemeMode, VaultSummary } from "../../types/models";
 
 interface TitlebarProps {
+  appVersion: string;
   vaults: VaultSummary[];
   themeMode: UiThemeMode;
   isPortable: boolean;
@@ -36,6 +37,7 @@ interface TitlebarProps {
 }
 
 export function Titlebar({
+  appVersion,
   vaults,
   themeMode,
   isPortable,
@@ -96,8 +98,8 @@ export function Titlebar({
           <span className="text-[12.5px] font-semibold tracking-tight text-[var(--text-primary)]">
             Malvision
           </span>
-          <span className="font-mono-code text-[9.5px] px-1.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-hover)] font-semibold">
-            2.0
+          <span className="font-mono-code tabular-nums text-[10px] px-1.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-hover)] font-semibold">
+            {appVersion}
           </span>
           {isPortable && (
             <span className="font-mono-code text-[9px] px-1.5 py-0.5 rounded-full bg-emerald-500/18 border border-emerald-400/35 text-emerald-400 font-semibold tracking-wider">

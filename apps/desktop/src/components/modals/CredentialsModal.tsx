@@ -4,6 +4,7 @@ import type { Credential, CredentialKind, VaultSummary } from "../../types/model
 import type { CreateCredentialRequest, UpdateCredentialRequest } from "../../types/requests";
 import { PillBadge } from "../ui/Badge";
 import { Button } from "../ui/Button";
+import { GlassSelect } from "../ui/GlassSelect";
 import { Input } from "../ui/Input";
 import { Modal } from "../ui/Modal";
 
@@ -178,35 +179,35 @@ export function CredentialsModal({
           </div>
 
           {!editing && (
-            <label className="flex flex-col gap-1 text-xs">
+            <div className="flex flex-col gap-1 text-xs">
               <span className="font-medium text-[var(--text-secondary)]">Coffre</span>
-              <select
+              <GlassSelect
+                size="sm"
                 value={vaultId}
-                onChange={(e) => setVaultId(e.target.value)}
-                className="h-8 px-2 rounded-md bg-[var(--bg-surface)] border border-[var(--border-strong)] text-xs"
-              >
-                {writableVaults.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+                options={writableVaults.map((v) => ({ value: v.id, label: v.name }))}
+                onChange={setVaultId}
+                title="Coffre cible"
+                className="w-full"
+              />
+            </div>
           )}
 
           <Input label="Nom" value={name} onChange={(e) => setName(e.target.value)} />
-          <label className="flex flex-col gap-1 text-xs">
+          <div className="flex flex-col gap-1 text-xs">
             <span className="font-medium text-[var(--text-secondary)]">Type</span>
-            <select
+            <GlassSelect
+              size="sm"
               value={kind}
-              onChange={(e) => setKind(e.target.value as CredentialKind)}
-              className="h-8 px-2 rounded-md bg-[var(--bg-surface)] border border-[var(--border-strong)] text-xs"
-            >
-              <option value="password">Mot de passe</option>
-              <option value="ssh_key">Clé SSH</option>
-              <option value="token">Token / API</option>
-            </select>
-          </label>
+              options={[
+                { value: "password", label: "Mot de passe" },
+                { value: "ssh_key", label: "Clé SSH" },
+                { value: "token", label: "Token / API" },
+              ]}
+              onChange={(val) => setKind(val as CredentialKind)}
+              title="Type d'identifiant"
+              className="w-full"
+            />
+          </div>
           <Input label="Utilisateur" mono value={username} onChange={(e) => setUsername(e.target.value)} />
           <Input label="Domaine" mono value={domain} onChange={(e) => setDomain(e.target.value)} />
           <Input

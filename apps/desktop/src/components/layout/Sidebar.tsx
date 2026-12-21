@@ -31,6 +31,7 @@ import type {
   VaultSummary,
 } from "../../types/models";
 import { ProtocolBadge } from "../ui/Badge";
+import { GlassSelect } from "../ui/GlassSelect";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { StatusDot } from "../ui/StatusDot";
 import { SidebarTree } from "../tree/SidebarTree";
@@ -202,21 +203,21 @@ export function Sidebar({
               className="motion-fast w-full h-7 pl-8 pr-3 rounded-full glass-input focus:outline-none text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
             />
           </div>
-          <select
+          <GlassSelect
+            size="xs"
+            roundedFull
+            align="end"
+            minMenuWidth={132}
+            maxMenuWidth={156}
             value={filter.protocol}
-            onChange={(e) =>
-              onFilterChange({ ...filter, protocol: e.target.value as Protocol | "all" })
-            }
+            options={[
+              { value: "all", label: "Protocole" },
+              ...PROTOCOLS.map((p) => ({ value: p.id, label: p.label })),
+            ]}
+            onChange={(val) => onFilterChange({ ...filter, protocol: val as Protocol | "all" })}
             title="Filtrer par protocole"
-            className="h-7 px-2.5 rounded-full glass-input text-[11px] text-[var(--text-secondary)] focus:outline-none shrink-0"
-          >
-            <option value="all">Protocole</option>
-            {PROTOCOLS.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label}
-              </option>
-            ))}
-          </select>
+            className="shrink-0 max-w-[116px]"
+          />
         </div>
 
         <SegmentedControl<QuickScopeFilter>

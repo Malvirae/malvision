@@ -1,4 +1,5 @@
 import type { UiSettings } from "../../types/models";
+import { GlassSelect } from "../ui/GlassSelect";
 import { ToggleSwitch } from "../ui/ToggleSwitch";
 import { SettingsRow } from "./SettingsRow";
 
@@ -32,22 +33,22 @@ export function SettingsNetworkSection({ draft, onChange }: SettingsNetworkSecti
         description="Fréquence des vérifications TCP automatiques."
         disabled={!draft.enable_status_probes}
       >
-        <select
+        <GlassSelect
+          size="sm"
           disabled={!draft.enable_status_probes}
-          value={draft.status_probe_interval_secs}
-          onChange={(e) =>
-            onChange((prev) => ({
-              ...prev,
-              status_probe_interval_secs: Number(e.target.value) || 60,
-            }))
+          value={String(draft.status_probe_interval_secs)}
+          options={[
+            { value: "30", label: "Toutes les 30 s" },
+            { value: "60", label: "Toutes les 60 s" },
+            { value: "120", label: "Toutes les 2 min" },
+            { value: "300", label: "Toutes les 5 min" },
+          ]}
+          onChange={(val) =>
+            onChange((prev) => ({ ...prev, status_probe_interval_secs: Number(val) || 60 }))
           }
-          className="h-8 px-2.5 rounded-xl glass-input text-xs text-[var(--text-primary)] focus:outline-none disabled:opacity-50"
-        >
-          <option value={30}>Toutes les 30 s</option>
-          <option value={60}>Toutes les 60 s</option>
-          <option value={120}>Toutes les 2 min</option>
-          <option value={300}>Toutes les 5 min</option>
-        </select>
+          title="Intervalle de scan"
+          className="min-w-[148px]"
+        />
       </SettingsRow>
 
       <SettingsRow

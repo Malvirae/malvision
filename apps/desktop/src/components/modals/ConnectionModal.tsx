@@ -22,6 +22,7 @@ import type {
   UpdateConnectionRequest,
 } from "../../types/requests";
 import { Button } from "../ui/Button";
+import { GlassSelect } from "../ui/GlassSelect";
 import { Input } from "../ui/Input";
 import { Modal } from "../ui/Modal";
 import { ConnectionCredentialsRow } from "./ConnectionCredentialsRow";
@@ -293,21 +294,17 @@ export function ConnectionModal({
             onChange={(e) => setName(e.target.value)}
             placeholder="SRV-AD-01"
           />
-          <label className="flex flex-col gap-1 text-xs">
+          <div className="flex flex-col gap-1 text-xs">
             <span className="font-medium text-[var(--text-secondary)]">Dossier</span>
-            <select
+            <GlassSelect
+              size="sm"
               value={folderId ?? ""}
-              onChange={(e) => setFolderId(e.target.value || null)}
-              className="h-8 px-2.5 rounded-md bg-[var(--bg-input)] border border-[var(--border-strong)] text-xs text-[var(--text-primary)]"
-            >
-              <option value="">Racine</option>
-              {sortedFolders.map((f) => (
-                <option key={f.folder.id} value={f.folder.id}>
-                  {f.folder.name} ({f.vault_name || (f.source_vault_kind === "shared" ? "Partagé" : "Perso")})
-                </option>
-              ))}
-            </select>
-          </label>
+              options={[{ value: "", label: "Racine" }, ...sortedFolders.map((f) => ({ value: f.folder.id, label: `${f.folder.name} (${f.vault_name || (f.source_vault_kind === "shared" ? "Partagé" : "Perso")})` }))]}
+              onChange={(val) => setFolderId(val || null)}
+              title="Dossier"
+              className="w-full"
+            />
+          </div>
         </div>
 
         {!hideHostAndPort && (

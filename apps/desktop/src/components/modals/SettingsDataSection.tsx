@@ -10,6 +10,7 @@ import {
 } from "../../lib/api";
 import type { V1ImportReport, VaultSummary } from "../../types/models";
 import { Button } from "../ui/Button";
+import { GlassSelect } from "../ui/GlassSelect";
 
 interface SettingsDataSectionProps {
   vaults: VaultSummary[];
@@ -148,17 +149,14 @@ export function SettingsDataSection({
           </Button>
         </div>
         <div className="flex items-center gap-2">
-          <select
+          <GlassSelect
+            size="sm"
             value={v1TargetId}
-            onChange={(e) => setV1TargetId(e.target.value)}
-            className="flex-1 min-w-0 h-8 px-2.5 rounded-xl glass-input text-xs text-[var(--text-primary)] focus:outline-none"
-          >
-            {writableVaults.map((v) => (
-              <option key={v.id} value={v.id}>
-                Cible : {v.name}
-              </option>
-            ))}
-          </select>
+            options={writableVaults.map((v) => ({ value: v.id, label: `Cible : ${v.name}` }))}
+            onChange={setV1TargetId}
+            title="Coffre cible pour l'import v1"
+            className="flex-1 min-w-0"
+          />
           <Button
             size="xs"
             variant="primary"
@@ -193,17 +191,14 @@ export function SettingsDataSection({
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <select
+          <GlassSelect
+            size="sm"
             value={backupVaultId}
-            onChange={(e) => setBackupVaultId(e.target.value)}
-            className="flex-1 min-w-0 h-8 px-2.5 rounded-xl glass-input text-xs text-[var(--text-primary)] focus:outline-none"
-          >
-            {unlockedVaults.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.name}
-              </option>
-            ))}
-          </select>
+            options={unlockedVaults.map((v) => ({ value: v.id, label: v.name }))}
+            onChange={setBackupVaultId}
+            title="Coffre à sauvegarder"
+            className="flex-1 min-w-0"
+          />
           <Button
             size="xs"
             variant="secondary"
@@ -225,17 +220,14 @@ export function SettingsDataSection({
             Aucun mot de passe ni aucune clé privée n&apos;est jamais exporté en clair.
           </p>
         </div>
-        <select
+        <GlassSelect
+          size="sm"
           value={jsonVaultId}
-          onChange={(e) => setJsonVaultId(e.target.value)}
-          className="h-8 px-2.5 rounded-xl glass-input text-xs text-[var(--text-primary)] focus:outline-none"
-        >
-          {unlockedVaults.map((v) => (
-            <option key={v.id} value={v.id}>
-              Coffre : {v.name}
-            </option>
-          ))}
-        </select>
+          options={unlockedVaults.map((v) => ({ value: v.id, label: `Coffre : ${v.name}` }))}
+          onChange={setJsonVaultId}
+          title="Coffre pour export/import JSON"
+          className="w-full"
+        />
         <div className="flex items-center gap-2 flex-wrap">
           <Button
             size="xs"

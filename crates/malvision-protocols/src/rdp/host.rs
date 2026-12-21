@@ -227,16 +227,23 @@ impl RdpNativeHost {
     }
 
     /// Masque immédiatement le contrôle Win32 sans interrompre la session RDP.
-    pub fn hide(&mut self) {
+    pub fn hide(&mut self) -> bool {
+        if !self.last_visible {
+            return false;
+        }
         self.last_visible = false;
         unsafe {
             hide_rdp_hwnd(self.parent_hwnd, self.ax_hwnd);
         }
+        true
     }
 
     /// Positionne le HWND enfant sans bloquer et indique si un appel `UpdateSessionDisplaySettings` est souhaité.
     pub fn set_bounds(&mut self, bounds: RdpHostBounds, visible: bool) -> Option<(u32, u32)> {
         if self.multi_monitor && self.is_active() {
+            return None;
+        }
+        if self.last_visible == visible && (!visible || self.last_bounds == bounds) {
             return None;
         }
         self.last_bounds = bounds;

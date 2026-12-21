@@ -14,6 +14,7 @@ type SettingsTabId = "general" | "security" | "network" | "protocols" | "data" |
 
 interface SettingsModalProps {
   open: boolean;
+  appVersion: string;
   settings: UiSettings;
   vaults: VaultSummary[];
   personalVaultId: string;
@@ -38,6 +39,7 @@ const TABS: { id: SettingsTabId; label: string; icon: React.ReactNode }[] = [
 
 export function SettingsModal({
   open,
+  appVersion,
   settings,
   vaults,
   personalVaultId,
@@ -103,7 +105,8 @@ export function SettingsModal({
           <div>
             <h2 className="text-sm font-semibold text-[var(--text-primary)]">Paramètres</h2>
             <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-              Préférences locales · Malvision 2.0.3
+              Préférences locales · Malvision{" "}
+              <span className="font-mono-code tabular-nums">{appVersion}</span>
             </p>
           </div>
           <button
