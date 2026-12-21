@@ -168,6 +168,7 @@ export function SessionViewport({
           <SshTerminalView
             ref={sshRef}
             sessionId={session.session_id}
+            isObscured={isObscured}
             onTunnelsChange={setTunnels}
             onCloseSession={() => onClose(session.session_id)}
           />

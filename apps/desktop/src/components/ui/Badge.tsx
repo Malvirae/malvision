@@ -12,15 +12,14 @@ export function ProtocolBadge({
   const meta = getProtocolMeta(protocol);
   return (
     <span
-      className="font-mono-code inline-flex items-center justify-center rounded-lg font-semibold tracking-tight shrink-0 border"
+      className={`font-mono-code inline-flex items-center justify-center rounded-lg font-semibold tracking-tight leading-none whitespace-nowrap shrink-0 border ${
+        compact ? "h-[18px] px-1.5 text-[9.5px]" : "h-[20px] px-2 text-[10px]"
+      }`}
       style={{
         color: meta.accent,
         backgroundColor: meta.softBg,
         borderColor: `${meta.accent}42`,
         boxShadow: `inset 0 1px 0 rgba(255,255,255,0.20), 0 0 14px ${meta.accent}24`,
-        fontSize: compact ? "9px" : "10px",
-        padding: compact ? "1.5px 5px" : "2.5px 7px",
-        lineHeight: 1.2,
       }}
     >
       {meta.badge}
@@ -46,7 +45,7 @@ export function PillBadge({
 
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-medium whitespace-nowrap shrink-0 ${tones[tone]}`}
+      className={`inline-flex items-center justify-center gap-1 h-[20px] rounded-full border px-2.5 text-[10px] leading-none font-medium whitespace-nowrap shrink-0 ${tones[tone]}`}
     >
       {children}
     </span>

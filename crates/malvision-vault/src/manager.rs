@@ -99,6 +99,7 @@ impl VaultManager {
                     kind: VaultKind::Personal,
                     protection: store.protection(),
                     remember_on_this_pc: false,
+                    lock_on_pc_lock: true,
                     is_read_only: false,
                     color: None,
                 };
@@ -253,6 +254,7 @@ impl VaultManager {
             kind,
             protection: store.protection(),
             remember_on_this_pc: password.is_some() && remember_on_this_pc,
+            lock_on_pc_lock: true,
             is_read_only: false,
             color,
         };
@@ -288,6 +290,7 @@ impl VaultManager {
             kind,
             protection: store.protection(),
             remember_on_this_pc,
+            lock_on_pc_lock: true,
             is_read_only: read_only,
             color,
         };

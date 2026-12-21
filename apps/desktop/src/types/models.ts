@@ -177,6 +177,7 @@ export interface VaultSummary {
   status: VaultRuntimeStatus;
   status_error: string | null;
   remember_on_this_pc: boolean;
+  lock_on_pc_lock: boolean;
   is_read_only: boolean;
   color: string | null;
   is_personal: boolean;

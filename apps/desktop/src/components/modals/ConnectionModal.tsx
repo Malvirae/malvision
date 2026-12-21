@@ -303,7 +303,7 @@ export function ConnectionModal({
               <option value="">Racine</option>
               {sortedFolders.map((f) => (
                 <option key={f.folder.id} value={f.folder.id}>
-                  {f.folder.name} ({f.source_vault_kind === "shared" ? "Partagé" : "Perso"})
+                  {f.folder.name} ({f.vault_name || (f.source_vault_kind === "shared" ? "Partagé" : "Perso")})
                 </option>
               ))}
             </select>

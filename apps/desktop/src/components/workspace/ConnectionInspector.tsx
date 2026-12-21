@@ -218,8 +218,10 @@ export function ConnectionInspector({
           </PillBadge>
           {item.is_personal_in_shared && (
             <PillBadge tone="indigo">
-              <Lock className="w-2.5 h-2.5" />
-              Perso dans dossier partagé
+              <Lock className="w-2.5 h-2.5 shrink-0" />
+              <span className="truncate max-w-44">
+                {item.vault_name || "Perso"} dans dossier partagé
+              </span>
             </PillBadge>
           )}
           {item.is_orphaned_parent && <PillBadge tone="amber">Parent absent</PillBadge>}

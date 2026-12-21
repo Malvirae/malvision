@@ -42,12 +42,13 @@ export interface SshTerminalHandle {
 
 interface SshTerminalViewProps {
   sessionId: string;
+  isObscured?: boolean;
   onTunnelsChange: (tunnels: TunnelStatusInfo[]) => void;
   onCloseSession?: () => void;
 }
 
 export const SshTerminalView = forwardRef<SshTerminalHandle, SshTerminalViewProps>(
-  function SshTerminalView({ sessionId, onTunnelsChange, onCloseSession }, ref) {
+  function SshTerminalView({ sessionId, isObscured = false, onTunnelsChange, onCloseSession }, ref) {
     const containerRef = useRef<HTMLDivElement>(null);
     const termRef = useRef<Terminal | null>(null);
     const fitRef = useRef<FitAddon | null>(null);
@@ -313,6 +314,10 @@ export const SshTerminalView = forwardRef<SshTerminalHandle, SshTerminalViewProp
         searchRef.current = null;
       };
     }, [connectSession, sendRawText, sessionId]);
+
+    useEffect(() => {
+      if (isObscured) termRef.current?.blur();
+    }, [isObscured]);
 
     const handleContextMenu = (e: React.MouseEvent) => {
       e.preventDefault();

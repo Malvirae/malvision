@@ -71,6 +71,8 @@ export const api = {
     invoke<VaultSummary[]>("change_vault_security", { req }),
   setVaultRememberOnPc: (req: SetVaultRememberRequest) =>
     invoke<VaultSummary[]>("set_vault_remember_on_pc", { req }),
+  setVaultLockOnPcLock: (vaultId: string, enabled: boolean) =>
+    invoke<VaultSummary[]>("set_vault_lock_on_pc_lock", { vaultId, enabled }),
   setVaultAdminGuard: (req: SetVaultAdminGuardRequest) =>
     invoke<VaultSummary[]>("set_vault_admin_guard", { req }),
   importV1Database: (req: ImportV1Request) =>
@@ -253,6 +255,8 @@ export const api = {
     invoke<RdpSessionSnapshot | null>("rdp_get_snapshot", { sessionId }),
   rdpSetVisibleSessions: (windowLabel: string, visibleSessionIds: string[]) =>
     invoke<void>("rdp_set_visible_sessions", { windowLabel, visibleSessionIds }),
+  focusMainWebview: (windowLabel: string = "main") =>
+    invoke<void>("focus_main_webview", { windowLabel }),
 
   webOpen: (
     sessionId: string,

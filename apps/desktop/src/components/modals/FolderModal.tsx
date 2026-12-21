@@ -35,9 +35,10 @@ export function FolderModal({
   onError,
 }: FolderModalProps) {
   const sharedVault = vaults.find((v) => v.kind === "shared" && v.status === "unlocked" && !v.is_read_only);
-  const hasPersonalVault = vaults.some(
+  const personalVault = vaults.find(
     (v) => v.id === personalVaultId && v.kind === "personal" && v.status === "unlocked" && !v.is_read_only,
   );
+  const hasPersonalVault = Boolean(personalVault);
   const [vaultId, setVaultId] = useState(personalVaultId);
   const [parentId, setParentId] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -139,8 +140,8 @@ export function FolderModal({
                     : "text-[var(--text-secondary)]"
                 }`}
               >
-                <Users className="w-3 h-3" />
-                Partagé
+                <Users className="w-3 h-3 shrink-0" />
+                <span className="truncate max-w-28">{sharedVault.name}</span>
               </button>
               <button
                 type="button"
@@ -151,8 +152,8 @@ export function FolderModal({
                     : "text-[var(--text-secondary)]"
                 }`}
               >
-                <Lock className="w-3 h-3" />
-                Perso
+                <Lock className="w-3 h-3 shrink-0" />
+                <span className="truncate max-w-28">{personalVault?.name ?? "Perso"}</span>
               </button>
             </div>
           </div>
@@ -174,7 +175,7 @@ export function FolderModal({
               .sort(compareFolders)
               .map((f) => (
                 <option key={f.folder.id} value={f.folder.id}>
-                  {f.folder.name} ({f.source_vault_kind === "shared" ? "Partagé" : "Perso"})
+                  {f.folder.name} ({f.vault_name || (f.source_vault_kind === "shared" ? "Partagé" : "Perso")})
                 </option>
               ))}
           </select>

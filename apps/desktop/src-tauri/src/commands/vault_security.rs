@@ -155,6 +155,18 @@ pub fn set_vault_remember_on_pc(
 }
 
 #[tauri::command]
+pub fn set_vault_lock_on_pc_lock(
+    vault_id: VaultId,
+    enabled: bool,
+    state: State<'_, AppState>,
+) -> Result<Vec<VaultSummaryDto>, String> {
+    let mut mgr = state.lock_manager()?;
+    mgr.set_vault_lock_on_pc_lock(vault_id, enabled)
+        .map_err(|e| e.to_string())?;
+    Ok(build_vault_summaries(&mgr))
+}
+
+#[tauri::command]
 pub fn set_vault_admin_guard(
     req: SetVaultAdminGuardRequest,
     state: State<'_, AppState>,

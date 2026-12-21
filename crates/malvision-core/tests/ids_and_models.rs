@@ -150,6 +150,7 @@ fn vault_entities_and_personal_override_roundtrip_and_validation() {
         kind: VaultKind::Shared,
         protection: VaultProtection::MasterPassword,
         remember_on_this_pc: true,
+        lock_on_pc_lock: true,
         is_read_only: true,
         color: Some("#0078D4".to_string()),
     };

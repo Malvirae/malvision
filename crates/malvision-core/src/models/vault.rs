@@ -26,6 +26,10 @@ pub enum VaultProtection {
     MasterPassword,
 }
 
+const fn default_true() -> bool {
+    true
+}
+
 /// Métadonnées descriptives d'un coffre monté dans l'application.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct VaultDescriptor {
@@ -35,6 +39,8 @@ pub struct VaultDescriptor {
     pub kind: VaultKind,
     pub protection: VaultProtection,
     pub remember_on_this_pc: bool,
+    #[serde(default = "default_true")]
+    pub lock_on_pc_lock: bool,
     pub is_read_only: bool,
     pub color: Option<String>,
 }

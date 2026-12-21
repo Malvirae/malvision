@@ -8,11 +8,17 @@ import { ToggleSwitch } from "../ui/ToggleSwitch";
 
 interface VaultSecurityPanelProps {
   vault: VaultSummary;
+  globalWinLockEnabled: boolean;
   onUpdated: () => Promise<void>;
   onToast: (title: string, tone: "info" | "success" | "warning" | "error", detail?: string) => void;
 }
 
-export function VaultSecurityPanel({ vault, onUpdated, onToast }: VaultSecurityPanelProps) {
+export function VaultSecurityPanel({
+  vault,
+  globalWinLockEnabled,
+  onUpdated,
+  onToast,
+}: VaultSecurityPanelProps) {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -25,6 +31,51 @@ export function VaultSecurityPanel({ vault, onUpdated, onToast }: VaultSecurityP
   const [guardNewAdmin, setGuardNewAdmin] = useState("");
   const [guardConfirmAdmin, setGuardConfirmAdmin] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const handleToggleLockOnPcLock = async (enabled: boolean) => {
+    setBusy(true);
+    try {
+      await api.setVaultLockOnPcLock(vault.id, enabled);
+      await onUpdated();
+      onToast(
+        enabled ? "Verrouillage Win+L activé" : "Verrouillage Win+L désactivé",
+        "success",
+        enabled
+          ? `${vault.name} se verrouillera lorsque Windows sera verrouillé.`
+          : `${vault.name} restera déverrouillé lors d'un verrouillage Windows.`,
+      );
+    } catch (err) {
+      onToast("Erreur réglage Win+L", "error", String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const lockOnPcLockControl = (
+    <div className="flex flex-col gap-1.5 rounded-xl bg-[var(--bg-input)] border border-[var(--border-subtle)] px-3 py-2">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <div className="text-xs font-medium text-[var(--text-primary)]">
+            Verrouiller au verrouillage du PC (Win+L)
+          </div>
+          <p className="text-[10.5px] text-[var(--text-muted)]">
+            Désactivez pour garder ce coffre déverrouillé lorsque vous verrouillez Windows.
+          </p>
+        </div>
+        <ToggleSwitch
+          checked={vault.lock_on_pc_lock}
+          disabled={busy}
+          ariaLabel="Verrouiller au verrouillage du PC (Win+L)"
+          onChange={(checked) => void handleToggleLockOnPcLock(checked)}
+        />
+      </div>
+      {!globalWinLockEnabled && (
+        <p className="text-[10px] text-amber-300/90">
+          Le verrouillage global Win+L est actuellement désactivé dans Réglages → Sécurité.
+        </p>
+      )}
+    </div>
+  );
 
   const handleToggleRemember = async (remember: boolean) => {
     setBusy(true);
@@ -152,9 +203,21 @@ export function VaultSecurityPanel({ vault, onUpdated, onToast }: VaultSecurityP
     }
   };
 
+  if (vault.is_read_only) {
+    return (
+      <div className="pt-3 border-t border-[var(--border-subtle)] flex flex-col gap-2">
+        {lockOnPcLockControl}
+        <p className="text-[10.5px] text-[var(--text-muted)]">
+          Coffre monté en lecture seule : seul ce réglage local par PC est modifiable ici.
+        </p>
+      </div>
+    );
+  }
+
   if (!vault.has_password) {
     return (
       <div className="pt-3 border-t border-[var(--border-subtle)] flex flex-col gap-2.5">
+        {lockOnPcLockControl}
         <div className="text-xs font-semibold text-amber-300">
           Définir un mot de passe maître
         </div>
@@ -217,6 +280,8 @@ export function VaultSecurityPanel({ vault, onUpdated, onToast }: VaultSecurityP
           onChange={(checked) => void handleToggleRemember(checked)}
         />
       </div>
+
+      {lockOnPcLockControl}
 
       <div className="rounded-xl bg-[var(--bg-input)] border border-[var(--border-subtle)] p-3 flex flex-col gap-2.5">
         <div className="text-xs font-semibold text-[var(--text-primary)]">

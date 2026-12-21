@@ -68,11 +68,11 @@ export function TabBar({
           // Ignore malformed drop payload.
         }
       }}
-      className={`relative z-10 h-11 shrink-0 flex items-center justify-between px-3 py-1.5 border-b border-[var(--border-subtle)] select-none transition-colors ${
+      className={`relative z-10 h-[56px] shrink-0 flex items-center justify-between px-3 border-b border-[var(--border-subtle)] select-none transition-colors ${
         dragOver ? "ring-1 ring-inset ring-[var(--accent)]" : ""
       } ${layoutMode !== "single" && isFocused ? "border-b-[var(--accent-ring)]" : ""}`}
     >
-      <div className="flex items-center gap-1.5 overflow-x-auto min-w-0 flex-1 pr-2">
+      <div className="flex items-center gap-1.5 overflow-x-auto min-w-0 flex-1 pr-2 h-full">
         {tabs.map((tabId) => {
           const active = tabId === activeTabId;
           if (tabId === HOME_TAB_ID) {
@@ -85,14 +85,16 @@ export function TabBar({
                   e.preventDefault();
                   onContextMenuTab(tabId, e.clientX, e.clientY);
                 }}
-                className={`motion-fast h-7 px-3 rounded-full inline-flex items-center gap-1.5 text-xs shrink-0 cursor-pointer ${
+                className={`motion-fast h-8 px-3 rounded-full inline-flex items-center gap-1.5 text-xs leading-none shrink-0 cursor-pointer ${
                   active
                     ? "lg-tab-active text-[var(--text-primary)] font-medium"
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--lg-card-hover-bg)]"
                 }`}
               >
                 <Home className="relative z-10 w-3.5 h-3.5 text-[var(--accent-hover)] shrink-0" />
-                <span className="relative z-10">Accueil</span>
+                <span className="relative z-10 inline-flex items-center leading-none">
+                  Accueil
+                </span>
               </button>
             );
           }
@@ -138,20 +140,22 @@ export function TabBar({
                     }
                   : undefined
               }
-              className={`motion-fast group h-7 max-w-48 pl-2.5 pr-1.5 rounded-full inline-flex items-center gap-1.5 text-xs shrink-0 cursor-pointer ${
+              className={`motion-fast group h-8 max-w-52 pl-2 pr-1.5 rounded-full inline-flex items-center gap-1.5 text-xs leading-none shrink-0 cursor-pointer ${
                 active
                   ? "lg-tab-active text-[var(--text-primary)] font-medium"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--lg-card-hover-bg)]"
               }`}
             >
               <span
-                className="relative z-10 font-mono-code text-[9px] px-1.5 py-0.5 rounded-full font-semibold shrink-0"
+                className="relative z-10 h-[18px] px-1.5 rounded-full inline-flex items-center justify-center font-mono-code text-[9.5px] font-semibold leading-none shrink-0"
                 style={{ color: meta.accent, backgroundColor: meta.softBg }}
               >
                 {meta.badge}
               </span>
               <span className={`relative z-10 w-1.5 h-1.5 rounded-full shrink-0 ${statusDot}`} />
-              <span className="relative z-10 truncate">{session.title}</span>
+              <span className="relative z-10 block min-w-0 truncate leading-[1.2]">
+                {session.title}
+              </span>
               <button
                 type="button"
                 onClick={(e) => {
@@ -159,7 +163,7 @@ export function TabBar({
                   onCloseTab(tabId);
                 }}
                 aria-label={`Fermer ${session.title}`}
-                className="relative z-10 p-0.5 rounded-full opacity-55 group-hover:opacity-100 hover:bg-[var(--bg-surface-hover)] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
+                className="relative z-10 h-4 w-4 rounded-full inline-flex items-center justify-center opacity-55 group-hover:opacity-100 hover:bg-[var(--bg-surface-hover)] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
               >
                 <X className="w-3 h-3" />
               </button>
@@ -176,7 +180,7 @@ export function TabBar({
                 type="button"
                 onClick={onSwapPanes}
                 title="Inverser les panneaux"
-                className="motion-fast h-6 w-6 rounded inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
+                className="motion-fast h-7 w-7 rounded-lg inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
               >
                 <ArrowLeftRight className="w-3.5 h-3.5" />
               </button>
@@ -190,7 +194,7 @@ export function TabBar({
                     ? "Passer en split haut / bas"
                     : "Passer en split côte à côte"
                 }
-                className="motion-fast h-6 w-6 rounded inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
+                className="motion-fast h-7 w-7 rounded-lg inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
               >
                 {layoutMode === "split-horizontal" ? (
                   <Rows2 className="w-3.5 h-3.5" />
@@ -203,7 +207,7 @@ export function TabBar({
               type="button"
               onClick={onSplitHorizontal}
               title="Split côte à côte (Ctrl+\)"
-              className={`motion-fast h-6 w-6 rounded inline-flex items-center justify-center cursor-pointer ${
+              className={`motion-fast h-7 w-7 rounded-lg inline-flex items-center justify-center cursor-pointer ${
                 layoutMode === "split-horizontal"
                   ? "bg-[var(--accent-soft)] text-[var(--accent-hover)]"
                   : "text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]"
@@ -215,7 +219,7 @@ export function TabBar({
               type="button"
               onClick={onSplitVertical}
               title="Split haut / bas"
-              className={`motion-fast h-6 w-6 rounded inline-flex items-center justify-center cursor-pointer ${
+              className={`motion-fast h-7 w-7 rounded-lg inline-flex items-center justify-center cursor-pointer ${
                 layoutMode === "split-vertical"
                   ? "bg-[var(--accent-soft)] text-[var(--accent-hover)]"
                   : "text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]"
@@ -233,7 +237,7 @@ export function TabBar({
               ? "Choisir quoi afficher dans ce panneau"
               : "Ouvrir rapidement (Ctrl+K)"
           }
-          className="motion-fast h-6 w-6 rounded inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
+          className="motion-fast h-7 w-7 rounded-lg inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
         </button>
@@ -242,7 +246,7 @@ export function TabBar({
             type="button"
             onClick={onCloseSplit}
             title="Fermer le panneau divisé"
-            className="motion-fast h-6 w-6 rounded inline-flex items-center justify-center text-[var(--text-muted)] hover:text-rose-400 hover:bg-rose-500/15 cursor-pointer"
+            className="motion-fast h-7 w-7 rounded-lg inline-flex items-center justify-center text-[var(--text-muted)] hover:text-rose-400 hover:bg-rose-500/15 cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
           </button>

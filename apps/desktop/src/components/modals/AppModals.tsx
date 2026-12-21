@@ -225,6 +225,7 @@ export function AppModals({
       <VaultsModal
         open={vaultsOpen}
         vaults={workspace.vaults}
+        globalWinLockEnabled={settings.lock_on_windows_lock}
         onClose={onCloseVaults}
         onRefresh={reloadAll}
         onOpenUnlock={onOpenUnlock}

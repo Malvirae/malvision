@@ -348,15 +348,20 @@ pub async fn set_visible_rdp_sessions(
         let label_owned = window_label.to_string();
         run_on_main_async(app, move || {
             let target_parent = resolve_parent_hwnd_raw(&app_clone, &label_owned).ok();
+            let mut hid_any = false;
             with_main_hosts_mut(|map| {
                 for (&sid, host) in map.iter_mut() {
                     let in_window = tracked.contains(&sid)
                         || target_parent.is_some_and(|p| p == host.parent_hwnd_raw());
                     if in_window && !visible_set.contains(&sid) {
                         host.hide();
+                        hid_any = true;
                     }
                 }
             });
+            if hid_any && visible_set.is_empty() {
+                crate::focus::restore_main_webview_focus_on_main(&app_clone, &label_owned);
+            }
             Ok(())
         })
         .await?;

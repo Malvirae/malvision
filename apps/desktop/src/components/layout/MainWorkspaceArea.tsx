@@ -176,8 +176,10 @@ export function MainWorkspaceArea({
   // Réconciliation centralisée : garantit que tout hôte RDP/Web inactif ou recouvert est immédiatement masqué.
   useEffect(() => {
     if (effectiveObscured) {
-      void api.rdpSetVisibleSessions("main", []).catch(() => {});
-      void api.webSetVisibleSessions("main", []).catch(() => {});
+      void Promise.allSettled([
+        api.rdpSetVisibleSessions("main", []),
+        api.webSetVisibleSessions("main", []),
+      ]).then(() => api.focusMainWebview("main").catch(() => {}));
       return;
     }
     const visibleIds = [pane0Active, pane1Active].filter((id) => id && id !== HOME_TAB_ID);

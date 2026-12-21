@@ -103,7 +103,7 @@ export function SettingsModal({
           <div>
             <h2 className="text-sm font-semibold text-[var(--text-primary)]">Paramètres</h2>
             <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-              Préférences locales · Malvision 2.0.2
+              Préférences locales · Malvision 2.0.3
             </p>
           </div>
           <button

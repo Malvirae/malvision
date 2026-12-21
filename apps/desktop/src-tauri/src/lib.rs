@@ -4,6 +4,7 @@ mod commands;
 mod dto;
 mod dto_requests;
 mod file_manager;
+mod focus;
 mod net_monitor;
 mod paths;
 mod rdp_manager;
@@ -160,6 +161,7 @@ pub fn run() {
             commands::vaults::remove_vault,
             commands::vault_security::change_vault_security,
             commands::vault_security::set_vault_remember_on_pc,
+            commands::vault_security::set_vault_lock_on_pc_lock,
             commands::vault_security::set_vault_admin_guard,
             commands::vaults::import_v1_database,
             commands::vaults::refresh_vaults,
@@ -230,6 +232,7 @@ pub fn run() {
             commands::rdp::rdp_get_snapshot,
             commands::rdp::rdp_set_visible_sessions,
             commands::rdp_native::rdp_launch_native_mstsc,
+            focus::focus_main_webview,
             commands::web::web_open,
             commands::web::web_sync_bounds,
             commands::web::web_navigate,

@@ -36,6 +36,45 @@ pub fn lock_application(app: &AppHandle, reason: &str) -> usize {
     locked_count
 }
 
+/// Selective lock invoked on Windows `WTS_SESSION_LOCK` (`Win+L`).
+/// Vaults with `lock_on_pc_lock == false` remain unlocked; `AppLockScreen` is only
+/// triggered if zero vaults remain unlocked.
+pub fn lock_application_on_windows_lock(app: &AppHandle) -> usize {
+    let state = app.state::<AppState>();
+    let (has_vaults, locked_count, remaining_unlocked) = if let Ok(mut mgr) = state.lock_manager() {
+        if mgr.registry().vaults().is_empty() {
+            (false, 0, 0)
+        } else {
+            let (locked, remaining) = mgr.lock_vaults_on_pc_lock();
+            (true, locked, remaining)
+        }
+    } else {
+        (false, 0, 0)
+    };
+
+    if !has_vaults || locked_count == 0 {
+        return 0;
+    }
+
+    state.purge_clipboard_if_owned();
+
+    if remaining_unlocked > 0 {
+        let _ = app.emit("vaults:changed", ());
+        let _ = app.emit("workspace:changed", ());
+        return locked_count;
+    }
+
+    state.app_locked.store(true, Ordering::SeqCst);
+    hide_all_rdp_sessions(app);
+    hide_all_web_sessions(app);
+
+    let _ = app.emit("vaults:locked", ());
+    let _ = app.emit("vaults:changed", ());
+    let _ = app.emit("app:locked", "windows_lock");
+
+    locked_count
+}
+
 fn has_active_unlocked_session(state: &AppState) -> bool {
     if state.app_locked.load(Ordering::SeqCst) {
         return false;
@@ -138,7 +177,7 @@ mod win32_wts {
     };
     use windows::core::{PCWSTR, w};
 
-    use super::lock_application;
+    use super::lock_application_on_windows_lock;
     use crate::state::AppState;
 
     static WTS_APP: OnceLock<AppHandle> = OnceLock::new();
@@ -158,7 +197,7 @@ mod win32_wts {
                         .map(|s| s.lock_on_windows_lock)
                         .unwrap_or(true);
                     if should_lock {
-                        lock_application(app, "windows_lock");
+                        lock_application_on_windows_lock(app);
                     }
                 }
                 LRESULT(0)

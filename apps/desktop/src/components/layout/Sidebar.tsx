@@ -109,22 +109,37 @@ export function Sidebar({
   onOpenSettings,
 }: SidebarProps) {
   const resizing = useRef(false);
+  const personalVaults = vaults.filter((v) => v.kind === "personal");
   const sharedVaults = vaults.filter((v) => v.kind === "shared");
+  const personalLabel =
+    personalVaults.length === 1
+      ? personalVaults[0].name.trim() || "Perso"
+      : personalVaults.length > 1
+        ? "Persos"
+        : "Perso";
   const sharedLabel =
     sharedVaults.length === 1
-      ? sharedVaults[0].name.length > 11
-        ? `${sharedVaults[0].name.slice(0, 10)}…`
-        : sharedVaults[0].name
-      : "Partagés";
-  const scopeOptions = SCOPES.map((opt) =>
-    opt.value === "shared"
-      ? {
-          ...opt,
-          label: sharedLabel,
-          title: sharedVaults.length === 1 ? sharedVaults[0].name : "Coffres partagés",
-        }
-      : opt,
-  );
+      ? sharedVaults[0].name.trim() || "Partagé"
+      : sharedVaults.length > 1
+        ? "Partagés"
+        : "Partagé";
+  const scopeOptions = SCOPES.map((opt) => {
+    if (opt.value === "personal") {
+      return {
+        ...opt,
+        label: personalLabel,
+        title: personalVaults.length === 1 ? personalVaults[0].name : "Coffres personnels",
+      };
+    }
+    if (opt.value === "shared") {
+      return {
+        ...opt,
+        label: sharedLabel,
+        title: sharedVaults.length === 1 ? sharedVaults[0].name : "Coffres partagés",
+      };
+    }
+    return opt;
+  });
   const { roots, rootConnections } = buildWorkspaceTree(folders, connections, filter);
   const pinnedFolders = folders
     .filter((f) => f.is_pinned && folderMatchesFilter(f, filter, roots))
@@ -155,27 +170,27 @@ export function Sidebar({
       style={{ width }}
       className="lg-island relative shrink-0 h-full rounded-[22px] overflow-hidden flex flex-col"
     >
-      <div className="relative z-10 p-3 gap-2.5 flex flex-col border-b border-[var(--border-subtle)]">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onNewConnection}
-            className="motion-fast btn-primary-glass flex-1 min-w-0 h-8 px-3 rounded-full text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5 shrink-0" />
-            <span>Connexion</span>
-          </button>
-          <button
-            type="button"
-            onClick={onNewFolder}
-            title="Nouveau dossier"
-            className="motion-fast btn-secondary-glass h-8 px-3 rounded-full text-xs inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer"
-          >
-            <FolderPlus className="w-3.5 h-3.5 shrink-0" />
-            <span>Dossier</span>
-          </button>
-        </div>
+      <div className="relative z-10 h-[56px] shrink-0 px-3 flex items-center gap-2 border-b border-[var(--border-subtle)]">
+        <button
+          type="button"
+          onClick={onNewConnection}
+          className="motion-fast btn-primary-glass flex-1 min-w-0 h-8 px-3 rounded-full text-xs leading-none font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+        >
+          <Plus className="w-3.5 h-3.5 shrink-0" />
+          <span className="inline-flex items-center leading-none">Connexion</span>
+        </button>
+        <button
+          type="button"
+          onClick={onNewFolder}
+          title="Nouveau dossier"
+          className="motion-fast btn-secondary-glass h-8 px-3 rounded-full text-xs leading-none inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer"
+        >
+          <FolderPlus className="w-3.5 h-3.5 shrink-0" />
+          <span className="inline-flex items-center leading-none">Dossier</span>
+        </button>
+      </div>
 
+      <div className="relative z-10 px-3 py-2.5 gap-2 flex flex-col border-b border-[var(--border-subtle)]">
         <div className="flex items-center gap-1.5">
           <div className="relative flex-1 min-w-0">
             <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-2" />

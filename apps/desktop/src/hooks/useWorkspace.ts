@@ -104,6 +104,14 @@ export function useWorkspace(
       }
     });
 
+    const unlistenVaultsChanged = listen("vaults:changed", async () => {
+      try {
+        await reloadAll();
+      } catch {
+        // ignore
+      }
+    });
+
     const unlistenWorkspace = listen("workspace:changed", async () => {
       try {
         const ws = await api.getWorkspace();
@@ -123,6 +131,7 @@ export function useWorkspace(
       void unlistenAppLocked.then((fn) => fn());
       void unlistenAppUnlocked.then((fn) => fn());
       void unlistenLocked.then((fn) => fn());
+      void unlistenVaultsChanged.then((fn) => fn());
       void unlistenWorkspace.then((fn) => fn());
       void unlistenSettings.then((fn) => fn());
     };

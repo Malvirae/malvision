@@ -31,6 +31,34 @@ impl VaultManager {
         locked
     }
 
+    /// Locks only unlocked vaults whose local `lock_on_pc_lock` flag is enabled (`Win+L`).
+    /// Returns `(locked_count, remaining_unlocked_count)`.
+    pub fn lock_vaults_on_pc_lock(&mut self) -> (usize, usize) {
+        let targets: Vec<VaultId> = self
+            .registry
+            .vaults()
+            .iter()
+            .filter(|v| v.lock_on_pc_lock)
+            .map(|v| v.id)
+            .collect();
+        let mut locked = 0usize;
+        for id in targets {
+            if let Some(store) = self.stores.get_mut(&id)
+                && store.is_unlocked()
+            {
+                store.lock();
+                self.statuses.insert(id, VaultStatus::Locked);
+                locked += 1;
+            }
+        }
+        (locked, self.unlocked_vault_count())
+    }
+
+    /// Updates the local `lock_on_pc_lock` preference for a registered vault.
+    pub fn set_vault_lock_on_pc_lock(&mut self, id: VaultId, enabled: bool) -> VaultResult<()> {
+        self.registry.set_lock_on_pc_lock(id, enabled)
+    }
+
     /// Re-opens all locked vaults that are unprotected or have a valid remembered local KEK.
     /// Intended ONLY for startup / initial session restoration — never for post-lock bypass.
     pub fn unlock_all_auto_unlockable(&mut self, sealer: &dyn LocalKeySealer) -> usize {

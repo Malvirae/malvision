@@ -14,6 +14,7 @@ import {
   Settings,
   Upload,
 } from "lucide-react";
+import { usePaletteFocusRestore } from "../../hooks/usePaletteFocusRestore";
 import { useSpotlight } from "../../hooks/useSpotlight";
 import { formatHostPort } from "../../lib/protocols";
 import { compareConnections, compareFolders } from "../../utils/sortNames";
@@ -77,13 +78,14 @@ export function CommandPalette({
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const spotlight = useSpotlight();
+  const focusCtl = usePaletteFocusRestore(open, inputRef, dialogRef);
 
   useEffect(() => {
     if (open) {
       setQuery("");
       setActiveIndex(0);
-      window.setTimeout(() => inputRef.current?.focus(), 10);
     }
   }, [open]);
 
@@ -138,7 +140,7 @@ export function CommandPalette({
       id: `folder-${f.folder.id}`,
       group: "Dossiers",
       title: f.folder.name,
-      subtitle: f.source_vault_kind === "shared" ? "Dossier partagé" : "Dossier personnel",
+      subtitle: f.vault_name || (f.source_vault_kind === "shared" ? "Dossier partagé" : "Dossier personnel"),
       icon: <Folder className="w-3.5 h-3.5 text-[var(--accent-hover)]" />,
       onExecute: () => onSelectFolder(f.folder.id),
     }));
@@ -266,6 +268,7 @@ export function CommandPalette({
 
   const execute = (item: PaletteItem | undefined) => {
     if (!item) return;
+    focusCtl.markExecuted();
     onClose();
     item.onExecute();
   };
@@ -278,6 +281,7 @@ export function CommandPalette({
       }}
     >
       <div
+        ref={dialogRef}
         onMouseMove={spotlight.onMouseMove}
         onMouseLeave={spotlight.onMouseLeave}
         className="lg-modal spotlight-card glass-modal-in w-full max-w-2xl rounded-[24px] overflow-hidden"

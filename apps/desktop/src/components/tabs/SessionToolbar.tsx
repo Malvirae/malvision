@@ -96,20 +96,20 @@ export function SessionToolbar({
           : "Déconnecté";
 
   return (
-    <div className="h-9 shrink-0 px-2.5 border-b border-[var(--border-subtle)] bg-[var(--bg-sidebar)] flex items-center justify-between gap-2 overflow-x-auto">
-      <div className="flex items-center gap-2 min-w-0">
+    <div className="h-10 shrink-0 px-3 border-b border-[var(--border-subtle)] bg-[var(--bg-sidebar)] flex items-center justify-between gap-2 overflow-x-auto">
+      <div className="flex items-center gap-2 min-w-0 h-full">
         <ProtocolBadge protocol={session.protocol} compact />
-        <span className="text-xs font-semibold text-[var(--text-primary)] truncate">
-          {session.title}
+        <span className="inline-flex items-center min-w-0 text-xs font-semibold leading-[1.2] text-[var(--text-primary)]">
+          <span className="truncate">{session.title}</span>
         </span>
-        <span className="font-mono-code text-[11px] text-[var(--text-muted)] truncate allow-select">
-          {endpoint}
+        <span className="inline-flex items-center min-w-0 font-mono-code text-[11px] leading-[1.2] text-[var(--text-muted)] allow-select">
+          <span className="truncate">{endpoint}</span>
         </span>
         <PillBadge tone={statusTone}>{statusLabel}</PillBadge>
 
         {isFiles && (
           <PillBadge tone={session.protocol === "ftp" ? "amber" : "emerald"}>
-            <span className="inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+            <span className="inline-flex items-center gap-1 leading-none whitespace-nowrap shrink-0">
               {session.protocol === "ftp" ? (
                 <ShieldAlert className="w-3 h-3 shrink-0" />
               ) : (

@@ -218,11 +218,11 @@ export function ConnectionTreeRow({
       )}
       {item.is_personal_in_shared && (
         <span
-          title="Connexion personnelle dans un dossier partagé"
-          className="inline-flex items-center gap-0.5 text-[9px] px-1 rounded bg-indigo-500/15 text-indigo-400 shrink-0"
+          title={`${item.vault_name || "Personnel"} dans un dossier partagé`}
+          className="inline-flex items-center gap-0.5 text-[9px] px-1 rounded bg-indigo-500/15 text-indigo-400 shrink-0 max-w-16"
         >
-          <Lock className="w-2.5 h-2.5" />
-          Perso
+          <Lock className="w-2.5 h-2.5 shrink-0" />
+          <span className="truncate">{item.vault_name || "Perso"}</span>
         </span>
       )}
       {item.is_orphaned_parent && (

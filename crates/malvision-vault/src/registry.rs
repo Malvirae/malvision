@@ -146,6 +146,18 @@ impl AppVaultRegistry {
         self.save()
     }
 
+    /// Updates local preference controlling whether this vault locks on Windows session lock (`Win+L`).
+    pub fn set_lock_on_pc_lock(&mut self, id: VaultId, enabled: bool) -> VaultResult<()> {
+        let desc = self
+            .data
+            .vaults
+            .iter_mut()
+            .find(|v| v.id == id)
+            .ok_or(VaultError::VaultNotFound(id))?;
+        desc.lock_on_pc_lock = enabled;
+        self.save()
+    }
+
     /// Seals and persists a vault's KEK under `sealed_keys/<vault_id>.seal`.
     pub fn store_sealed_kek(
         &self,

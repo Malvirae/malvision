@@ -333,3 +333,114 @@ fn unlock_unprotected_vaults_never_bypasses_password_vault_with_dpapi() {
     assert_eq!(mgr.status(legacy_id), Some(&VaultStatus::Unlocked));
     assert_eq!(mgr.status(protected_id), Some(&VaultStatus::Locked));
 }
+
+#[test]
+fn vaults_json_without_lock_on_pc_lock_defaults_to_true() {
+    use malvision_core::VaultId;
+    use malvision_vault::AppVaultRegistry;
+
+    let dir = tempdir().expect("tempdir");
+    let data_dir = dir.path().join("appdata");
+    std::fs::create_dir_all(&data_dir).expect("mkdir");
+    let vid = VaultId::new();
+    let legacy_json = format!(
+        r#"{{
+  "active_vault_id": "{vid}",
+  "onboarding_completed": true,
+  "vaults": [
+    {{
+      "id": "{vid}",
+      "name": "Malvi",
+      "path": "C:\\temp\\malvi.mvault",
+      "kind": "personal",
+      "protection": "master_password",
+      "remember_on_this_pc": true,
+      "is_read_only": false,
+      "color": null
+    }}
+  ]
+}}"#
+    );
+    std::fs::write(data_dir.join("vaults.json"), legacy_json).expect("write legacy vaults.json");
+
+    let reg = AppVaultRegistry::load_or_init_in(&data_dir).expect("load registry");
+    let desc = reg.find_vault(vid).expect("vault found");
+    assert!(desc.lock_on_pc_lock);
+}
+
+#[test]
+fn lock_on_pc_lock_persists_and_selectively_locks_on_windows_lock() {
+    use malvision_vault::AppVaultRegistry;
+
+    let dir = tempdir().expect("tempdir");
+    let data_dir = dir.path().join("appdata");
+    let sealer = WindowsDpapiSealer;
+    let pw = SecretString::new("WinLockTest#2026".into());
+
+    let mut mgr = VaultManager::initialize_desktop(&data_dir, &sealer).expect("init");
+    let vault_lock = mgr
+        .register_and_create_vault(
+            dir.path().join("lock_me.mvault"),
+            "Aloa Commun",
+            VaultKind::Shared,
+            Some(&pw),
+            KdfParams::fast_for_tests(),
+            false,
+            None,
+            &sealer,
+        )
+        .expect("create shared");
+    let vault_stay = mgr
+        .register_and_create_vault(
+            dir.path().join("stay_open.mvault"),
+            "Malvi",
+            VaultKind::Personal,
+            Some(&pw),
+            KdfParams::fast_for_tests(),
+            true,
+            None,
+            &sealer,
+        )
+        .expect("create personal");
+
+    assert!(
+        mgr.registry()
+            .find_vault(vault_lock)
+            .expect("a")
+            .lock_on_pc_lock
+    );
+    assert!(
+        mgr.registry()
+            .find_vault(vault_stay)
+            .expect("b")
+            .lock_on_pc_lock
+    );
+
+    mgr.set_vault_lock_on_pc_lock(vault_stay, false)
+        .expect("disable lock_on_pc_lock");
+    let reloaded = AppVaultRegistry::load_or_init_in(&data_dir).expect("reload reg");
+    assert!(
+        !reloaded
+            .find_vault(vault_stay)
+            .expect("stay")
+            .lock_on_pc_lock
+    );
+    assert!(
+        reloaded
+            .find_vault(vault_lock)
+            .expect("lock")
+            .lock_on_pc_lock
+    );
+
+    // Selective Win+L lock: only vault_lock locks; vault_stay remains unlocked.
+    let (locked, remaining) = mgr.lock_vaults_on_pc_lock();
+    assert_eq!((locked, remaining), (1, 1));
+    assert_eq!(mgr.status(vault_lock), Some(&VaultStatus::Locked));
+    assert_eq!(mgr.status(vault_stay), Some(&VaultStatus::Unlocked));
+
+    // Manual lock always locks ALL vaults regardless of lock_on_pc_lock.
+    let manual_locked = mgr.lock_all_vaults();
+    assert_eq!(manual_locked, 1);
+    assert_eq!(mgr.status(vault_lock), Some(&VaultStatus::Locked));
+    assert_eq!(mgr.status(vault_stay), Some(&VaultStatus::Locked));
+}

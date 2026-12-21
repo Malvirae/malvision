@@ -87,7 +87,7 @@ export function SegmentedControl<T extends string>({
             type="button"
             title={opt.title}
             onClick={() => onChange(opt.value)}
-            className={`relative z-10 inline-flex items-center justify-center gap-1.5 rounded-full font-medium cursor-pointer whitespace-nowrap transition-colors duration-150 ${
+            className={`relative z-10 inline-flex items-center justify-center gap-1.5 rounded-full font-medium cursor-pointer whitespace-nowrap min-w-0 transition-colors duration-150 ${
               fullWidth ? "flex-1" : ""
             } ${padCls} ${
               active
@@ -96,7 +96,7 @@ export function SegmentedControl<T extends string>({
             }`}
           >
             {opt.icon}
-            <span>{opt.label}</span>
+            <span className="truncate">{opt.label}</span>
             {typeof opt.count === "number" && (
               <span
                 className={`font-mono-code text-[10px] ${

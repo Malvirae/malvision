@@ -11,6 +11,7 @@ import { VaultSecurityPanel } from "./VaultSecurityPanel";
 interface VaultsModalProps {
   open: boolean;
   vaults: VaultSummary[];
+  globalWinLockEnabled: boolean;
   onClose: () => void;
   onRefresh: () => Promise<void>;
   onOpenUnlock: (vault: VaultSummary) => void;
@@ -20,6 +21,7 @@ interface VaultsModalProps {
 export function VaultsModal({
   open,
   vaults,
+  globalWinLockEnabled,
   onClose,
   onRefresh,
   onOpenUnlock,
@@ -126,6 +128,7 @@ export function VaultsModal({
                     )}
                     {v.has_admin_guard && <PillBadge tone="indigo">Verrou Admin</PillBadge>}
                     {v.remembered_on_pc && <PillBadge tone="neutral">Mémorisé</PillBadge>}
+                    {!v.lock_on_pc_lock && <PillBadge tone="amber">Reste ouvert (Win+L)</PillBadge>}
                     {v.is_read_only && <PillBadge tone="neutral">Lecture seule</PillBadge>}
                   </div>
                   <div className="font-mono-code text-[11px] text-[var(--text-muted)] mt-1 truncate allow-select">
@@ -158,10 +161,9 @@ export function VaultsModal({
                   {v.status === "unlocked" && (
                     <Button
                       size="xs"
-                      disabled={v.is_read_only}
                       title={
                         v.is_read_only
-                          ? "Coffre monté en lecture seule"
+                          ? "Configurer le verrouillage Win+L local (lecture seule)"
                           : "Configurer la sécurité du coffre"
                       }
                       icon={<Shield className="w-3 h-3" />}
@@ -184,9 +186,10 @@ export function VaultsModal({
                 </div>
               </div>
 
-              {isEditingSec && !v.is_read_only && (
+              {isEditingSec && (
                 <VaultSecurityPanel
                   vault={v}
+                  globalWinLockEnabled={globalWinLockEnabled}
                   onUpdated={onRefresh}
                   onToast={onToast}
                 />

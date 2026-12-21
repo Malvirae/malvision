@@ -135,12 +135,17 @@ pub fn set_visible_web_sessions(app: &AppHandle, window_label: &str, visible_ids
         .lock_web()
         .map(|w| w.entries_in_window(window_label))
         .unwrap_or_default();
+    let mut hid_any = false;
     for (sid, wv_label) in entries {
         if !visible_set.contains(&sid)
             && let Some(wv) = app.get_webview(&wv_label)
         {
             let _ = wv.hide();
+            hid_any = true;
         }
+    }
+    if hid_any && visible_set.is_empty() {
+        crate::focus::restore_main_webview_focus(app, window_label);
     }
 }
 
