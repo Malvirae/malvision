@@ -134,6 +134,7 @@ export function createDefaultProtocolConfig(protocol: Protocol): ProtocolConfig 
 }
 
 export function formatHostPort(host: string, protocol: Protocol, port: number | null): string {
+  if (protocol === "anydesk" || protocol === "rustdesk") return host;
   const effective = port ?? getProtocolMeta(protocol).defaultPort;
   if (!effective) return host;
   if (host.includes(":") && !host.startsWith("[")) {

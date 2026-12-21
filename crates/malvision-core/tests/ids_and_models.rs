@@ -44,6 +44,31 @@ fn protocol_defaults_and_configs_json_roundtrip() {
     assert_eq!(Protocol::AnyDesk.default_port(), None);
     assert_eq!(Protocol::RustDesk.default_port(), None);
 
+    assert_eq!(
+        serde_json::to_string(&Protocol::AnyDesk).expect("ser anydesk"),
+        "\"anydesk\""
+    );
+    assert_eq!(
+        serde_json::to_string(&Protocol::RustDesk).expect("ser rustdesk"),
+        "\"rustdesk\""
+    );
+    assert_eq!(
+        serde_json::from_str::<Protocol>("\"anydesk\"").expect("de anydesk"),
+        Protocol::AnyDesk
+    );
+    assert_eq!(
+        serde_json::from_str::<Protocol>("\"any_desk\"").expect("de any_desk alias"),
+        Protocol::AnyDesk
+    );
+    assert_eq!(
+        serde_json::from_str::<Protocol>("\"rustdesk\"").expect("de rustdesk"),
+        Protocol::RustDesk
+    );
+    assert_eq!(
+        serde_json::from_str::<Protocol>("\"rust_desk\"").expect("de rust_desk alias"),
+        Protocol::RustDesk
+    );
+
     let configs = vec![
         ProtocolConfig::Rdp(RdpConfig {
             domain: Some("CORP".to_string()),

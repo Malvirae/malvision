@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, Copy, KeyRound, Lock, Play, Power, Star, User, Users } from "lucide-react";
+import { Check, Copy, KeyRound, Lock, Play, Power, Star, User, Users, Zap } from "lucide-react";
 import { useSpotlight } from "../../hooks/useSpotlight";
 import { formatHostPort } from "../../lib/protocols";
 import type { HostProbeResult, MergedConnection, VaultSummary } from "../../types/models";
@@ -67,6 +67,8 @@ export function CockpitTable({
         );
         const vault = vaults.find((v) => v.id === item.source_vault_id);
         const probe = probeStatuses.get(item.connection.id);
+        const isP2p =
+          item.connection.protocol === "anydesk" || item.connection.protocol === "rustdesk";
         const delayMs = Math.min(idx * 14, 180);
 
         return (
@@ -114,6 +116,11 @@ export function CockpitTable({
                 />
               </button>
               <span className="font-medium truncate">{item.connection.name}</span>
+              {item.connection.is_priority && (
+                <span title="Connexion prioritaire (remontée en tête)" className="shrink-0">
+                  <Zap className="w-3 h-3 text-sky-400 fill-sky-400/25" />
+                </span>
+              )}
               {item.is_personal_in_shared && (
                 <Lock className="w-2.5 h-2.5 text-indigo-400 shrink-0" />
               )}
@@ -145,10 +152,12 @@ export function CockpitTable({
             </div>
 
             <div className="relative z-10 col-span-2 flex items-center gap-1.5 min-w-0 pr-2">
-              {probe && probe.state !== "not_applicable" ? (
+              {isP2p ? (
+                <span className="text-[10.5px] text-[var(--text-muted)]">P2P</span>
+              ) : probe && probe.state !== "not_applicable" ? (
                 <StatusDot probe={probe} showLatency size="sm" />
               ) : (
-                <span className="text-[10.5px] text-[var(--text-muted)]">P2P</span>
+                <span className="text-[10.5px] text-[var(--text-muted)]">—</span>
               )}
             </div>
 

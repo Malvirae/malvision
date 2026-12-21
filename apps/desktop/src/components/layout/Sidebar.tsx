@@ -12,8 +12,10 @@ import {
   Plus,
   Search,
   Settings,
+  Zap,
 } from "lucide-react";
 import { PROTOCOLS } from "../../lib/protocols";
+import { compareConnections, compareFolders } from "../../utils/sortNames";
 import {
   buildWorkspaceTree,
   connectionMatchesFilter,
@@ -124,12 +126,12 @@ export function Sidebar({
       : opt,
   );
   const { roots, rootConnections } = buildWorkspaceTree(folders, connections, filter);
-  const pinnedFolders = folders.filter(
-    (f) => f.is_pinned && folderMatchesFilter(f, filter, roots),
-  );
-  const pinnedConnections = connections.filter(
-    (c) => (c.is_favorite || c.is_pinned) && connectionMatchesFilter(c, filter),
-  );
+  const pinnedFolders = folders
+    .filter((f) => f.is_pinned && folderMatchesFilter(f, filter, roots))
+    .sort(compareFolders);
+  const pinnedConnections = connections
+    .filter((c) => (c.is_favorite || c.is_pinned) && connectionMatchesFilter(c, filter))
+    .sort(compareConnections);
 
   const startResize = () => {
     resizing.current = true;
@@ -251,6 +253,11 @@ export function Sidebar({
                   <ProtocolBadge protocol={c.connection.protocol} compact />
                   <StatusDot probe={probeStatuses.get(c.connection.id)} />
                   <span className="truncate flex-1">{c.connection.name}</span>
+                  {c.connection.is_priority && (
+                    <span title="Connexion prioritaire (remontée en tête)" className="shrink-0">
+                      <Zap className="w-3 h-3 text-sky-400 fill-sky-400/25" />
+                    </span>
+                  )}
                 </button>
               ))}
             </div>

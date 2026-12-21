@@ -163,7 +163,7 @@ pub(crate) fn read_v1_connections(conn: &SqlConnection) -> VaultResult<Vec<V1Con
     let sql = format!(
         "SELECT folder_id, {}, name, protocol, host, port, {}, {}, {},
                 {}, {}, {}, encrypted_password, {}, {}, {},
-                {}, {}, {}, {}, {}, {}
+                {}, {}, {}, {}, {}, {}, {}
          FROM connections ORDER BY id ASC",
         col_or("credential_id", "NULL"),
         col_or("username", "''"),
@@ -181,16 +181,24 @@ pub(crate) fn read_v1_connections(conn: &SqlConnection) -> VaultResult<Vec<V1Con
         col_or("wol_host", "NULL"),
         col_or("wol_mac", "NULL"),
         col_or("wol_port", "NULL"),
+        col_or("remote_id", "NULL"),
     );
 
     let mut stmt = conn.prepare(&sql)?;
     let rows = stmt.query_map([], |row| {
+        let host_raw = read_opt_string(row, 4)?.unwrap_or_default();
+        let remote_id_raw = read_opt_string(row, 22)?.unwrap_or_default();
+        let resolved_host = if host_raw.trim().is_empty() && !remote_id_raw.trim().is_empty() {
+            remote_id_raw
+        } else {
+            host_raw
+        };
         Ok(V1ConnRow {
             folder_id: read_opt_i64(row, 0)?,
             credential_id: read_opt_i64(row, 1)?,
             name: read_opt_string(row, 2)?.unwrap_or_default(),
             protocol: read_opt_string(row, 3)?.unwrap_or_else(|| "rdp".to_string()),
-            host: read_opt_string(row, 4)?.unwrap_or_default(),
+            host: resolved_host,
             port: read_opt_i64(row, 5)?.unwrap_or(0),
             username: read_opt_string(row, 6)?.unwrap_or_default(),
             domain: read_opt_string(row, 7)?.unwrap_or_default(),

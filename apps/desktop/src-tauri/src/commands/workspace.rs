@@ -95,10 +95,24 @@ pub fn delete_folder(
     build_workspace_snapshot(&mgr)
 }
 
+fn strip_port_suffix(raw: &str) -> &str {
+    let trimmed = raw.trim();
+    if let Some((left, right)) = trimmed.rsplit_once(':')
+        && !left.is_empty()
+        && !left.contains(':')
+        && !right.is_empty()
+        && right.bytes().all(|b| b.is_ascii_digit())
+    {
+        return left.trim();
+    }
+    trimmed
+}
+
 fn normalize_connection_fields(
     protocol: Protocol,
     host: &mut String,
     port: &mut Option<u16>,
+    username: &mut Option<String>,
     config: &mut ProtocolConfig,
 ) -> Result<(), String> {
     if protocol == Protocol::Web
@@ -117,14 +131,16 @@ fn normalize_connection_fields(
     } else if matches!(protocol, Protocol::AnyDesk | Protocol::RustDesk)
         && let ProtocolConfig::ExternalApp(ext) = config
     {
-        let remote_id = if ext.remote_id.trim().is_empty() {
-            host.trim().to_string()
+        let raw_id = if ext.remote_id.trim().is_empty() {
+            host.trim()
         } else {
-            ext.remote_id.trim().to_string()
+            ext.remote_id.trim()
         };
+        let remote_id = strip_port_suffix(raw_id).to_string();
         ext.remote_id = remote_id.clone();
         *host = remote_id;
         *port = None;
+        *username = None;
     }
     Ok(())
 }
@@ -138,6 +154,7 @@ pub fn create_connection(
         req.protocol,
         &mut req.host,
         &mut req.port,
+        &mut req.username,
         &mut req.protocol_config,
     )?;
     let mut mgr = state.lock_manager()?;
@@ -180,6 +197,7 @@ pub fn update_connection(
         req.protocol,
         &mut req.host,
         &mut req.port,
+        &mut req.username,
         &mut req.protocol_config,
     )?;
     let mut mgr = state.lock_manager()?;

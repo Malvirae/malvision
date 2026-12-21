@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use chrono::{DateTime, Utc};
 use malvision_core::{
     Connection, ConnectionId, Credential, CredentialId, Folder, FolderId, OverrideTarget,
-    PersonalOverride, Protocol, Snippet, Tag, TagId, VaultId, VaultKind,
+    PersonalOverride, Protocol, Snippet, Tag, TagId, VaultId, VaultKind, compare_display_names,
 };
 
 use crate::error::VaultResult;
@@ -121,7 +121,7 @@ pub fn build_merged_workspace(stores: &[&VaultStore]) -> VaultResult<MergedWorks
     let cred_names: HashMap<CredentialId, String> =
         credentials.iter().map(|c| (c.id, c.name.clone())).collect();
 
-    let folders = raw_folders
+    let mut folders: Vec<MergedFolder> = raw_folders
         .into_iter()
         .map(|(kind, mut folder)| {
             let (is_personal_in_shared, is_orphaned_parent) =
@@ -143,8 +143,14 @@ pub fn build_merged_workspace(stores: &[&VaultStore]) -> VaultResult<MergedWorks
             }
         })
         .collect();
+    folders.sort_by(|a, b| {
+        a.folder
+            .sort_order
+            .cmp(&b.folder.sort_order)
+            .then_with(|| compare_display_names(&a.folder.name, &b.folder.name))
+    });
 
-    let connections = raw_connections
+    let mut connections: Vec<MergedConnection> = raw_connections
         .into_iter()
         .map(|(kind, mut connection)| {
             let (is_personal_in_shared, is_orphaned_parent) =
@@ -179,6 +185,12 @@ pub fn build_merged_workspace(stores: &[&VaultStore]) -> VaultResult<MergedWorks
             }
         })
         .collect();
+    connections.sort_by(|a, b| {
+        b.connection
+            .is_priority
+            .cmp(&a.connection.is_priority)
+            .then_with(|| compare_display_names(&a.connection.name, &b.connection.name))
+    });
 
     let mut recent_connections: Vec<RecentEntry> = recent_map
         .into_iter()

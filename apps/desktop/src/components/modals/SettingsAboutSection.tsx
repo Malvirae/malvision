@@ -81,7 +81,7 @@ export function SettingsAboutSection({
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-sm font-semibold text-[var(--text-primary)]">
-                Malvision {info?.version ?? "2.0.1"}
+                Malvision {info?.version ?? "2.0.2"}
               </span>
               <span
                 className={`font-mono-code text-[10px] px-2 py-0.5 rounded-full font-semibold border ${

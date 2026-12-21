@@ -162,6 +162,7 @@ export function AppModals({
           applyWorkspace(await api.updateConnection(req));
           pushToast("Connexion mise à jour", "success", req.name);
         }}
+        onError={(msg) => pushToast("Erreur d'enregistrement", "error", msg)}
         onMoveToVault={async (id, targetVaultId, folderId) => {
           applyWorkspace(await api.moveConnectionToVault(id, targetVaultId, folderId));
         }}
@@ -192,6 +193,7 @@ export function AppModals({
           applyWorkspace(await api.updateFolder(req));
           pushToast("Dossier mis à jour", "success", req.name);
         }}
+        onError={(msg) => pushToast("Erreur d'enregistrement", "error", msg)}
       />
 
       <CredentialsModal

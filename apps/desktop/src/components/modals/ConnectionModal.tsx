@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { isConnectionFormValid, parseWebTargetUrl } from "../../lib/connectionForm";
-import { createDefaultProtocolConfig, getProtocolMeta } from "../../lib/protocols";
+import {
+  buildConfigOnProtocolSwitch,
+  isConnectionFormValid,
+  resolveConnectionTarget,
+  stripPortSuffix,
+} from "../../lib/connectionForm";
+import { createDefaultProtocolConfig } from "../../lib/protocols";
+import { compareFolders } from "../../utils/sortNames";
 import type {
   Credential,
   MergedConnection,
@@ -34,10 +40,11 @@ interface ConnectionModalProps {
   credentials: Credential[];
   tags: Tag[];
   onClose: () => void;
-    onCreate: (req: CreateConnectionRequest) => Promise<void>;
+  onCreate: (req: CreateConnectionRequest) => Promise<void>;
   onUpdate: (req: UpdateConnectionRequest) => Promise<void>;
   onMoveToVault: (id: string, targetVaultId: string, folderId: string | null) => Promise<void>;
   onQuickCreateTag: (vaultId: string, name: string) => Promise<string | null>;
+  onError?: (message: string) => void;
 }
 
 export function ConnectionModal({
@@ -55,6 +62,7 @@ export function ConnectionModal({
   onUpdate,
   onMoveToVault,
   onQuickCreateTag,
+  onError,
 }: ConnectionModalProps) {
   const writableVaults = vaults.filter((v) => v.status === "unlocked" && !v.is_read_only);
   const sharedVault = writableVaults.find((v) => v.kind === "shared");
@@ -82,40 +90,42 @@ export function ConnectionModal({
   const [notes, setNotes] = useState("");
   const [isPriority, setIsPriority] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) {
       wasOpenRef.current = false;
       lastEditIdRef.current = null;
+      setErrorMsg(null);
       return;
     }
     const editId = editing?.connection.id ?? null;
     if (wasOpenRef.current && lastEditIdRef.current === editId) return;
     wasOpenRef.current = true;
     lastEditIdRef.current = editId;
+    setErrorMsg(null);
 
     if (editing) {
       const c = editing.connection;
+      const isExt = c.protocol === "anydesk" || c.protocol === "rustdesk";
       setTargetVaultId(editing.source_vault_id);
       setFolderId(c.folder_id);
       setName(c.name);
       setProtocol(c.protocol);
       setHost(c.host);
-      setPortText(c.port ? String(c.port) : "");
-      setUsername(c.username ?? "");
+      setPortText(isExt ? "" : c.port ? String(c.port) : "");
+      setUsername(isExt ? "" : c.username ?? "");
       setCredentialId(c.credential_id ?? "");
       setInlineSecret("");
       setClearSecret(false);
       if (c.protocol === "web" && c.protocol_config.type === "web" && !c.protocol_config.url.trim() && c.host) {
         const suffix = c.port && c.port !== 443 ? `:${c.port}` : "";
         setProtocolConfig({ ...c.protocol_config, url: `https://${c.host}${suffix}` });
-      } else if (
-        (c.protocol === "anydesk" || c.protocol === "rustdesk") &&
-        c.protocol_config.type === "external_app" &&
-        !c.protocol_config.remote_id.trim() &&
-        c.host
-      ) {
-        setProtocolConfig({ ...c.protocol_config, remote_id: c.host });
+      } else if (isExt && c.protocol_config.type === "external_app") {
+        setProtocolConfig({
+          ...c.protocol_config,
+          remote_id: stripPortSuffix(c.protocol_config.remote_id.trim() || c.host),
+        });
       } else {
         setProtocolConfig(c.protocol_config);
       }
@@ -149,20 +159,12 @@ export function ConnectionModal({
   }, [open, editing, initialFolderId, initialVaultId, personalVaultId, sharedVault]);
 
   const handleSelectProtocol = (next: Protocol) => {
+    const switched = buildConfigOnProtocolSwitch(next, host, protocolConfig);
     setProtocol(next);
-    const meta = getProtocolMeta(next);
-    setPortText(meta.defaultPort ? String(meta.defaultPort) : "");
-    const nextCfg = createDefaultProtocolConfig(next);
-    if (next === "web" && nextCfg.type === "web" && host.trim()) {
-      nextCfg.url = host.trim().includes("://") ? host.trim() : `https://${host.trim()}`;
-    } else if (
-      (next === "anydesk" || next === "rustdesk") &&
-      nextCfg.type === "external_app" &&
-      host.trim()
-    ) {
-      nextCfg.remote_id = host.trim();
-    }
-    setProtocolConfig(nextCfg);
+    setPortText(switched.portText);
+    setProtocolConfig(switched.protocolConfig);
+    setHost(switched.nextHost);
+    setErrorMsg(null);
   };
 
   const targetVault = vaults.find((v) => v.id === targetVaultId);
@@ -173,27 +175,16 @@ export function ConnectionModal({
 
   const handleSubmit = async () => {
     setBusy(true);
+    setErrorMsg(null);
     try {
-      let resolvedHost = host.trim();
-      let resolvedPort = portText.trim() ? Number(portText.trim()) : null;
-      let resolvedConfig = protocolConfig;
-
-      if (protocol === "web" && protocolConfig.type === "web") {
-        const parsed = parseWebTargetUrl(protocolConfig.url);
-        if (!parsed) return;
-        resolvedHost = parsed.host;
-        resolvedPort = parsed.port;
-        resolvedConfig = { ...protocolConfig, url: parsed.url };
-      } else if (
-        (protocol === "anydesk" || protocol === "rustdesk") &&
-        protocolConfig.type === "external_app"
-      ) {
-        const rid = protocolConfig.remote_id.trim();
-        resolvedHost = rid;
-        resolvedPort = null;
-        resolvedConfig = { ...protocolConfig, remote_id: rid };
+      const target = resolveConnectionTarget(protocol, host, portText, username, protocolConfig);
+      if (!target.ok) {
+        setErrorMsg(target.error);
+        onError?.(target.error);
+        return;
       }
-
+      const { host: resolvedHost, port: resolvedPort, username: resolvedUser, protocolConfig: resolvedConfig } =
+        target.data;
       const wol =
         wolHost.trim() && wolMac.trim()
           ? { host: wolHost.trim(), mac: wolMac.trim(), port: Number(wolPort) || 9 }
@@ -216,7 +207,7 @@ export function ConnectionModal({
           protocol,
           host: resolvedHost,
           port: resolvedPort,
-          username: isExternalApp ? null : username.trim() || null,
+          username: resolvedUser,
           secret_patch,
           protocol_config: resolvedConfig,
           wol,
@@ -235,7 +226,7 @@ export function ConnectionModal({
           protocol,
           host: resolvedHost,
           port: resolvedPort,
-          username: isExternalApp ? null : username.trim() || null,
+          username: resolvedUser,
           inline_secret: inlineSecret || null,
           protocol_config: resolvedConfig,
           wol,
@@ -247,12 +238,17 @@ export function ConnectionModal({
         });
       }
       onClose();
+    } catch (err) {
+      const msg = String(err);
+      setErrorMsg(msg);
+      onError?.(msg);
     } finally {
       setBusy(false);
     }
   };
 
   const availableTags = tags.filter((t) => t.vault_id === targetVaultId);
+  const sortedFolders = folders.slice().sort(compareFolders);
 
   return (
     <Modal
@@ -276,6 +272,11 @@ export function ConnectionModal({
       }
     >
       <div className="flex flex-col gap-4">
+        {errorMsg && (
+          <div className="rounded-lg border border-rose-500/40 bg-rose-500/12 px-3 py-2 text-xs text-rose-300">
+            {errorMsg}
+          </div>
+        )}
         <ConnectionHeaderFields
           writableVaults={writableVaults}
           targetVaultId={targetVaultId}
@@ -300,7 +301,7 @@ export function ConnectionModal({
               className="h-8 px-2.5 rounded-md bg-[var(--bg-input)] border border-[var(--border-strong)] text-xs text-[var(--text-primary)]"
             >
               <option value="">Racine</option>
-              {folders.map((f) => (
+              {sortedFolders.map((f) => (
                 <option key={f.folder.id} value={f.folder.id}>
                   {f.folder.name} ({f.source_vault_kind === "shared" ? "Partagé" : "Perso"})
                 </option>

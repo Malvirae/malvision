@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, Copy, Lock, Play, Power, Star, User, Users } from "lucide-react";
+import { Check, Copy, Lock, Play, Power, Star, User, Users, Zap } from "lucide-react";
 import { useSpotlight } from "../../hooks/useSpotlight";
 import { formatHostPort } from "../../lib/protocols";
 import { formatRelativeTime } from "../../lib/tree";
@@ -70,6 +70,11 @@ export function ConnectionCard({
           <span className="text-[13px] font-semibold text-[var(--text-primary)] truncate">
             {item.connection.name}
           </span>
+          {item.connection.is_priority && (
+            <span title="Connexion prioritaire (remontée en tête)" className="shrink-0">
+              <Zap className="w-3 h-3 text-sky-400 fill-sky-400/25" />
+            </span>
+          )}
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
           <StatusDot probe={probe} showLatency />

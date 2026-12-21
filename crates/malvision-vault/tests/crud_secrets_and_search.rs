@@ -300,3 +300,103 @@ fn folder_cycles_delete_modes_duplication_secret_priority_and_search() {
     // Verify fast KDF helper compiles cleanly if needed
     let _ = KdfParams::fast_for_tests();
 }
+
+#[test]
+fn update_connection_switches_rdp_to_rustdesk_and_anydesk() {
+    use malvision_core::ExternalAppConfig;
+    use malvision_vault::SecretUpdate;
+
+    let dir = tempdir().expect("tempdir");
+    let data_dir = dir.path().join("appdata");
+    let sealer = WindowsDpapiSealer;
+    let mut mgr = VaultManager::initialize(&data_dir, &sealer).expect("init");
+    let pid = mgr.personal_vault_id().expect("personal");
+    let now = Utc::now();
+
+    let conn_id = ConnectionId::new();
+    mgr.create_connection(
+        pid,
+        Connection {
+            id: conn_id,
+            vault_id: pid,
+            folder_id: None,
+            credential_id: None,
+            name: "2023SRV (HyperV)".into(),
+            protocol: Protocol::Rdp,
+            host: "431355810".into(),
+            port: Some(3389),
+            username: Some("admin".into()),
+            protocol_config: ProtocolConfig::Rdp(RdpConfig::default()),
+            wol: None,
+            tags: Vec::new(),
+            icon: None,
+            color: None,
+            notes_markdown: String::new(),
+            is_priority: false,
+            created_at: now,
+            updated_at: now,
+        },
+        None,
+    )
+    .expect("create rdp");
+
+    let mut as_rustdesk = mgr
+        .store(pid)
+        .expect("store")
+        .get_connection(conn_id)
+        .expect("get")
+        .expect("exists");
+    as_rustdesk.protocol = Protocol::RustDesk;
+    as_rustdesk.host = "431355810".into();
+    as_rustdesk.port = None;
+    as_rustdesk.username = None;
+    as_rustdesk.protocol_config = ProtocolConfig::ExternalApp(ExternalAppConfig {
+        remote_id: "431355810".into(),
+        custom_args: None,
+    });
+    mgr.store_mut(pid)
+        .expect("store")
+        .update_connection(as_rustdesk, SecretUpdate::Keep)
+        .expect("update to rustdesk");
+
+    let reloaded_rst = mgr
+        .store(pid)
+        .expect("store")
+        .get_connection(conn_id)
+        .expect("get")
+        .expect("exists");
+    assert_eq!(reloaded_rst.protocol, Protocol::RustDesk);
+    assert_eq!(reloaded_rst.port, None);
+    assert_eq!(reloaded_rst.host, "431355810");
+    assert!(matches!(
+        &reloaded_rst.protocol_config,
+        ProtocolConfig::ExternalApp(cfg) if cfg.remote_id == "431355810"
+    ));
+
+    let mut as_anydesk = reloaded_rst;
+    as_anydesk.protocol = Protocol::AnyDesk;
+    as_anydesk.host = "987 654 321".into();
+    as_anydesk.port = None;
+    as_anydesk.protocol_config = ProtocolConfig::ExternalApp(ExternalAppConfig {
+        remote_id: "987 654 321".into(),
+        custom_args: None,
+    });
+    mgr.store_mut(pid)
+        .expect("store")
+        .update_connection(as_anydesk, SecretUpdate::Keep)
+        .expect("update to anydesk");
+
+    let reloaded_any = mgr
+        .store(pid)
+        .expect("store")
+        .get_connection(conn_id)
+        .expect("get")
+        .expect("exists");
+    assert_eq!(reloaded_any.protocol, Protocol::AnyDesk);
+    assert_eq!(reloaded_any.port, None);
+    assert_eq!(reloaded_any.host, "987 654 321");
+    assert!(matches!(
+        &reloaded_any.protocol_config,
+        ProtocolConfig::ExternalApp(cfg) if cfg.remote_id == "987 654 321"
+    ));
+}

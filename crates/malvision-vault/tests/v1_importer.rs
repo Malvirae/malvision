@@ -301,3 +301,129 @@ fn imports_v1_with_integer_unix_timestamps() {
     let conns = target.list_connections().expect("conns");
     assert_eq!(conns[0].created_at.timestamp(), 1_760_000_000);
 }
+
+#[test]
+fn imports_v1_anydesk_and_rustdesk_without_rdp_or_port_3389() {
+    let dir = tempdir().expect("tempdir");
+    let v1_path = dir.path().join("v1_external_apps.db");
+    let v2_path = dir.path().join("imported_ext.mvault");
+
+    {
+        let db = SqlConnection::open(&v1_path).expect("open v1");
+        db.execute_batch(
+            "CREATE TABLE folders (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                parent_id INTEGER,
+                name TEXT NOT NULL,
+                sort_order INTEGER NOT NULL DEFAULT 0,
+                is_expanded INTEGER NOT NULL DEFAULT 1,
+                is_pinned INTEGER NOT NULL DEFAULT 0,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            );
+            CREATE TABLE credentials (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                username TEXT NOT NULL DEFAULT '',
+                domain TEXT NOT NULL DEFAULT '',
+                encrypted_password BLOB,
+                description TEXT NOT NULL DEFAULT '',
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            );
+            CREATE TABLE connections (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                folder_id INTEGER,
+                credential_id INTEGER,
+                name TEXT NOT NULL,
+                protocol TEXT NOT NULL,
+                host TEXT NOT NULL,
+                port INTEGER NOT NULL DEFAULT 3389,
+                username TEXT NOT NULL DEFAULT '',
+                domain TEXT NOT NULL DEFAULT '',
+                description TEXT NOT NULL DEFAULT '',
+                is_favorite INTEGER NOT NULL DEFAULT 0,
+                is_pinned INTEGER NOT NULL DEFAULT 0,
+                save_password INTEGER NOT NULL DEFAULT 0,
+                encrypted_password BLOB,
+                dynamic_resolution INTEGER NOT NULL DEFAULT 1,
+                redirect_clipboard INTEGER NOT NULL DEFAULT 1,
+                sort_order INTEGER NOT NULL DEFAULT 0,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                last_connected_at INTEGER NULL,
+                is_priority INTEGER NOT NULL DEFAULT 0,
+                wol_host TEXT NOT NULL DEFAULT '',
+                wol_mac TEXT NOT NULL DEFAULT '',
+                wol_port INTEGER NOT NULL DEFAULT 9
+            );",
+        )
+        .expect("schema");
+
+        let ts: i64 = 1_760_000_000;
+        db.execute(
+            "INSERT INTO connections (
+                folder_id, credential_id, name, protocol, host, port, username, domain,
+                description, is_favorite, is_pinned, save_password, encrypted_password,
+                dynamic_resolution, redirect_clipboard, sort_order, created_at, updated_at
+             ) VALUES
+             (NULL, NULL, 'Win RDP', 'rdp', '10.0.0.5', 3389, 'admin', 'CORP', '', 0, 0, 0, NULL, 1, 1, 0, ?1, ?1),
+             (NULL, NULL, 'Linux SSH', 'ssh', '10.0.0.6', 22, 'root', '', '', 0, 0, 0, NULL, 0, 0, 1, ?1, ?1),
+             (NULL, NULL, 'Any Lower', 'anydesk', '111 222 333', 3389, 'ghostuser', '', '', 0, 0, 0, NULL, 0, 0, 2, ?1, ?1),
+             (NULL, NULL, 'Any Mixed', 'AnyDesk', '444555666:3389', 3389, 'ghost2', '', '', 0, 0, 0, NULL, 0, 0, 3, ?1, ?1),
+             (NULL, NULL, 'Rust Lower', 'rustdesk', '431355810', 3389, 'ghost3', '', '', 0, 0, 0, NULL, 0, 0, 4, ?1, ?1),
+             (NULL, NULL, 'Rust Mixed', 'RustDesk', '987654321', 3389, '', '', '', 0, 0, 0, NULL, 0, 0, 5, ?1, ?1)",
+            params![ts],
+        )
+        .expect("insert conns");
+    }
+
+    let mut target = VaultStore::create_unprotected(&v2_path, "Imported", VaultKind::Personal)
+        .expect("create v2");
+    let report = import_v1_database(&v1_path, &mut target, None).expect("import v1");
+    assert_eq!(report.connections_imported, 6);
+
+    let conns = target.list_connections().expect("conns");
+    let by_name = |name: &str| conns.iter().find(|c| c.name == name).expect("found");
+
+    assert_eq!(by_name("Win RDP").protocol, Protocol::Rdp);
+    assert_eq!(by_name("Win RDP").port, Some(3389));
+    assert_eq!(by_name("Linux SSH").protocol, Protocol::Ssh);
+    assert_eq!(by_name("Linux SSH").port, Some(22));
+
+    let any_low = by_name("Any Lower");
+    assert_eq!(any_low.protocol, Protocol::AnyDesk);
+    assert_eq!(any_low.port, None);
+    assert_eq!(any_low.username, None);
+    assert_eq!(any_low.host, "111 222 333");
+    assert!(matches!(
+        &any_low.protocol_config,
+        ProtocolConfig::ExternalApp(cfg) if cfg.remote_id == "111 222 333"
+    ));
+
+    let any_mix = by_name("Any Mixed");
+    assert_eq!(any_mix.protocol, Protocol::AnyDesk);
+    assert_eq!(any_mix.port, None);
+    assert_eq!(any_mix.username, None);
+    assert_eq!(any_mix.host, "444555666");
+    assert!(matches!(
+        &any_mix.protocol_config,
+        ProtocolConfig::ExternalApp(cfg) if cfg.remote_id == "444555666"
+    ));
+
+    let rst_low = by_name("Rust Lower");
+    assert_eq!(rst_low.protocol, Protocol::RustDesk);
+    assert_eq!(rst_low.port, None);
+    assert_eq!(rst_low.username, None);
+    assert_eq!(rst_low.host, "431355810");
+    assert!(matches!(
+        &rst_low.protocol_config,
+        ProtocolConfig::ExternalApp(cfg) if cfg.remote_id == "431355810"
+    ));
+
+    let rst_mix = by_name("Rust Mixed");
+    assert_eq!(rst_mix.protocol, Protocol::RustDesk);
+    assert_eq!(rst_mix.port, None);
+    assert_eq!(rst_mix.username, None);
+    assert_eq!(rst_mix.host, "987654321");
+}

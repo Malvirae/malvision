@@ -4,6 +4,7 @@ import type {
   Protocol,
   VaultKind,
 } from "../types/models";
+import { compareConnections, compareFolders } from "../utils/sortNames";
 
 export type QuickScopeFilter = "all" | "favorites" | "personal" | "shared";
 
@@ -147,20 +148,16 @@ export function buildWorkspaceTree(
     childrenByParent.set(parentId, list);
   }
 
-  const sortFolders = (arr: MergedFolder[]) =>
-    arr.slice().sort((a, b) => {
-      if (a.folder.sort_order !== b.folder.sort_order) {
-        return a.folder.sort_order - b.folder.sort_order;
-      }
-      return a.folder.name.localeCompare(b.folder.name);
-    });
+  const sortFolders = (arr: MergedFolder[]) => arr.slice().sort(compareFolders);
 
   function assemble(parentId: string | null): FolderTreeNode[] {
     const raw = sortFolders(childrenByParent.get(parentId) ?? []);
     const nodes: FolderTreeNode[] = [];
     for (const folder of raw) {
       const childNodes = assemble(folder.folder.id);
-      const directConns = connsByFolder.get(folder.folder.id) ?? [];
+      const directConns = (connsByFolder.get(folder.folder.id) ?? [])
+        .slice()
+        .sort(compareConnections);
       const total =
         directConns.length + childNodes.reduce((acc, n) => acc + n.totalConnections, 0);
       const nameMatches =
@@ -186,7 +183,7 @@ export function buildWorkspaceTree(
 
   return {
     roots: assemble(null),
-    rootConnections: connsByFolder.get(null) ?? [],
+    rootConnections: (connsByFolder.get(null) ?? []).slice().sort(compareConnections),
   };
 }
 

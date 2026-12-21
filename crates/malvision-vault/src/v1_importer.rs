@@ -3,9 +3,8 @@ use std::path::Path;
 
 use chrono::{DateTime, Utc};
 use malvision_core::{
-    Connection, ConnectionId, Credential, CredentialId, CredentialKind, ExternalAppConfig,
-    FileTransferConfig, Folder, FolderId, OverrideTarget, PersonalOverride, Protocol,
-    ProtocolConfig, RdpConfig, SshConfig, WebConfig, WolConfig, validate_host,
+    Connection, ConnectionId, Credential, CredentialId, CredentialKind, Folder, FolderId,
+    OverrideTarget, PersonalOverride, Protocol, validate_host,
 };
 use rusqlite::{Connection as SqlConnection, OpenFlags};
 
@@ -13,9 +12,14 @@ use crate::error::{VaultError, VaultResult};
 use crate::storage::VaultStore;
 
 mod dpapi;
+mod mapper;
 mod reader;
 
 use dpapi::decrypt_v1_secret;
+use mapper::{
+    build_v1_protocol_config, build_v1_wol, fallback_name, map_v1_protocol,
+    normalize_v1_connection_fields,
+};
 use reader::{
     V1ConnRow, V1CredRow, V1FolderRow, read_v1_connections, read_v1_credentials, read_v1_folders,
 };
@@ -203,7 +207,8 @@ fn import_connections_pass(
     let target_vault_id = target.vault_id();
     for row in rows {
         let protocol = map_v1_protocol(&row.protocol)?;
-        let clean_host = row.host.trim().to_string();
+        let (clean_host, normalized_port, normalized_username) =
+            normalize_v1_connection_fields(protocol, row);
         if clean_host.is_empty() {
             return Err(VaultError::ImportError(format!(
                 "v1 connection '{}' has empty host",
@@ -244,8 +249,8 @@ fn import_connections_pass(
             name: fallback_name(&row.name, &clean_host),
             protocol,
             host: clean_host.clone(),
-            port: u16::try_from(row.port).ok().filter(|&p| p > 0),
-            username: (!row.username.is_empty()).then_some(row.username.clone()),
+            port: normalized_port,
+            username: normalized_username,
             protocol_config: build_v1_protocol_config(protocol, row, &clean_host),
             wol: build_v1_wol(row)?,
             tags: Vec::new(),
@@ -300,93 +305,4 @@ fn write_overlay_for_item(
         updated_at,
     })?;
     Ok(())
-}
-
-fn build_v1_protocol_config(
-    protocol: Protocol,
-    row: &V1ConnRow,
-    clean_host: &str,
-) -> ProtocolConfig {
-    let domain_opt = (!row.domain.trim().is_empty()).then(|| row.domain.trim().to_string());
-    match protocol {
-        Protocol::Rdp => ProtocolConfig::Rdp(RdpConfig {
-            domain: domain_opt,
-            dynamic_resolution: row.dynamic_resolution,
-            redirect_clipboard: row.redirect_clipboard,
-            ..RdpConfig::default()
-        }),
-        Protocol::Ssh => ProtocolConfig::Ssh(SshConfig {
-            private_key_path: domain_opt,
-            ..SshConfig::default()
-        }),
-        Protocol::Sftp | Protocol::Ftps | Protocol::Ftp => {
-            ProtocolConfig::FileTransfer(FileTransferConfig {
-                initial_remote_path: domain_opt,
-                ..FileTransferConfig::default()
-            })
-        }
-        Protocol::Web => {
-            let url = if clean_host.starts_with("http://") || clean_host.starts_with("https://") {
-                clean_host.to_string()
-            } else {
-                format!("https://{clean_host}")
-            };
-            ProtocolConfig::Web(WebConfig {
-                url,
-                ..WebConfig::default()
-            })
-        }
-        Protocol::AnyDesk | Protocol::RustDesk => ProtocolConfig::ExternalApp(ExternalAppConfig {
-            remote_id: clean_host.to_string(),
-            custom_args: domain_opt,
-        }),
-    }
-}
-
-fn build_v1_wol(row: &V1ConnRow) -> VaultResult<Option<WolConfig>> {
-    match (&row.wol_host, &row.wol_mac) {
-        (Some(host), Some(mac)) if !host.trim().is_empty() && !mac.trim().is_empty() => {
-            let port = row
-                .wol_port
-                .and_then(|p| u16::try_from(p).ok())
-                .filter(|&p| p > 0)
-                .unwrap_or(malvision_core::DEFAULT_WOL_PORT);
-            let cfg = WolConfig {
-                host: host.trim().to_string(),
-                mac: mac.trim().to_string(),
-                port,
-            };
-            if cfg.validate().is_ok() {
-                Ok(Some(cfg))
-            } else {
-                Ok(None)
-            }
-        }
-        _ => Ok(None),
-    }
-}
-
-fn map_v1_protocol(raw: &str) -> VaultResult<Protocol> {
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "rdp" => Ok(Protocol::Rdp),
-        "ssh" => Ok(Protocol::Ssh),
-        "sftp" => Ok(Protocol::Sftp),
-        "ftps" => Ok(Protocol::Ftps),
-        "ftp" => Ok(Protocol::Ftp),
-        "web" | "http" | "https" => Ok(Protocol::Web),
-        "anydesk" => Ok(Protocol::AnyDesk),
-        "rustdesk" => Ok(Protocol::RustDesk),
-        other => Err(VaultError::ImportError(format!(
-            "unsupported v1 protocol '{other}'"
-        ))),
-    }
-}
-
-fn fallback_name(raw: &str, default: &str) -> String {
-    let t = raw.trim();
-    if t.is_empty() {
-        default.to_string()
-    } else {
-        t.to_string()
-    }
 }

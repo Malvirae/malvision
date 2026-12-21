@@ -8,6 +8,7 @@
 pub mod error;
 pub mod ids;
 pub mod models;
+pub mod sort;
 pub mod validation;
 pub mod wol;
 
@@ -19,6 +20,7 @@ pub use models::{
     ProtocolConfig, RdpConfig, Snippet, SshConfig, Tag, VaultDescriptor, VaultKind,
     VaultProtection, WebConfig,
 };
+pub use sort::compare_display_names;
 pub use validation::{
     format_mac_address, normalize_and_parse_web_url, parse_mac_address, sanitize_remote_id,
     validate_host, validate_non_empty_name, validate_port, validate_web_url,

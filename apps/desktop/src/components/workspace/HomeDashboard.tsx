@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Activity, Folder, Hash, LayoutGrid, List, Plus, X } from "lucide-react";
 import { getProtocolMeta } from "../../lib/protocols";
 import { collectDescendantFolderIds } from "../../lib/tree";
+import { compareConnections, compareDisplayNames } from "../../utils/sortNames";
 import type {
   DashboardLayout,
   HostProbeResult,
@@ -106,7 +107,7 @@ export function HomeDashboard({
     }
     return Array.from(counts.values())
       .map((v) => ({ name: v.display, count: v.count }))
-      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+      .sort((a, b) => b.count - a.count || compareDisplayNames(a.name, b.name));
   }, [connections]);
 
   const baseConnections = useMemo(() => {
@@ -163,13 +164,10 @@ export function HomeDashboard({
     [baseConnections],
   );
 
-  const displayedConnections = useMemo(
-    () =>
-      protoFilter === "all"
-        ? tabItems
-        : tabItems.filter((c) => c.connection.protocol === protoFilter),
-    [protoFilter, tabItems],
-  );
+  const displayedConnections = useMemo(() => {
+    const filtered = protoFilter === "all" ? tabItems : tabItems.filter((c) => c.connection.protocol === protoFilter);
+    return effectiveTab === "recent" ? filtered : filtered.slice().sort(compareConnections);
+  }, [effectiveTab, protoFilter, tabItems]);
 
   const activeFilterCount =
     (activeFolder ? 1 : 0) +

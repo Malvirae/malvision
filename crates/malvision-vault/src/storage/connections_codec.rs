@@ -68,7 +68,8 @@ pub(crate) fn map_connection_row(row: &Row<'_>, vault_id: VaultId) -> VaultResul
     let created_raw: String = row.get(14)?;
     let updated_raw: String = row.get(15)?;
 
-    let port = if port_i64 <= 0 {
+    let protocol = parse_protocol(&proto_str)?;
+    let port = if matches!(protocol, Protocol::AnyDesk | Protocol::RustDesk) || port_i64 <= 0 {
         None
     } else {
         Some(
@@ -91,7 +92,7 @@ pub(crate) fn map_connection_row(row: &Row<'_>, vault_id: VaultId) -> VaultResul
             None => None,
         },
         name: row.get(3)?,
-        protocol: parse_protocol(&proto_str)?,
+        protocol,
         host: row.get(5)?,
         port,
         username: (!user_str.is_empty()).then_some(user_str),

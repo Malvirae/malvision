@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Lock, Users } from "lucide-react";
 import type { MergedFolder, VaultSummary } from "../../types/models";
 import type { CreateFolderRequest, UpdateFolderRequest } from "../../types/requests";
+import { compareFolders } from "../../utils/sortNames";
 import { Button } from "../ui/Button";
 import { Input, TextArea } from "../ui/Input";
 import { Modal } from "../ui/Modal";
@@ -17,6 +18,7 @@ interface FolderModalProps {
   onClose: () => void;
   onCreate: (req: CreateFolderRequest) => Promise<void>;
   onUpdate: (req: UpdateFolderRequest) => Promise<void>;
+  onError?: (message: string) => void;
 }
 
 export function FolderModal({
@@ -30,6 +32,7 @@ export function FolderModal({
   onClose,
   onCreate,
   onUpdate,
+  onError,
 }: FolderModalProps) {
   const sharedVault = vaults.find((v) => v.kind === "shared" && v.status === "unlocked" && !v.is_read_only);
   const hasPersonalVault = vaults.some(
@@ -41,9 +44,14 @@ export function FolderModal({
   const [notes, setNotes] = useState("");
   const [sortOrder, setSortOrder] = useState("0");
   const [busy, setBusy] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setErrorMsg(null);
+      return;
+    }
+    setErrorMsg(null);
     if (editing) {
       setVaultId(editing.source_vault_id);
       setParentId(editing.folder.parent_id);
@@ -61,6 +69,7 @@ export function FolderModal({
 
   const submit = async () => {
     setBusy(true);
+    setErrorMsg(null);
     try {
       const order = Number(sortOrder) || 0;
       if (editing) {
@@ -85,6 +94,10 @@ export function FolderModal({
         });
       }
       onClose();
+    } catch (err) {
+      const msg = String(err);
+      setErrorMsg(msg);
+      onError?.(msg);
     } finally {
       setBusy(false);
     }
@@ -108,6 +121,11 @@ export function FolderModal({
       }
     >
       <div className="flex flex-col gap-3">
+        {errorMsg && (
+          <div className="rounded-lg border border-rose-500/40 bg-rose-500/12 px-3 py-2 text-xs text-rose-300">
+            {errorMsg}
+          </div>
+        )}
         {!editing && sharedVault && hasPersonalVault && (
           <div className="flex items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-input)] p-2">
             <span className="text-xs text-[var(--text-secondary)]">Coffre cible</span>
@@ -152,6 +170,8 @@ export function FolderModal({
             <option value="">Racine</option>
             {folders
               .filter((f) => f.folder.id !== editing?.folder.id)
+              .slice()
+              .sort(compareFolders)
               .map((f) => (
                 <option key={f.folder.id} value={f.folder.id}>
                   {f.folder.name} ({f.source_vault_kind === "shared" ? "Partagé" : "Perso"})

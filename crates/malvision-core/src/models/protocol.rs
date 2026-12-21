@@ -14,7 +14,9 @@ pub enum Protocol {
     Ftps,
     Ftp,
     Web,
+    #[serde(rename = "anydesk", alias = "any_desk")]
     AnyDesk,
+    #[serde(rename = "rustdesk", alias = "rust_desk")]
     RustDesk,
 }
 

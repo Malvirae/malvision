@@ -1,5 +1,5 @@
 import { useState, type DragEvent } from "react";
-import { ChevronRight, Folder, FolderOpen, Lock, Star } from "lucide-react";
+import { ChevronRight, Folder, FolderOpen, Lock, Star, Zap } from "lucide-react";
 import type { FolderTreeNode } from "../../lib/tree";
 import type { HostProbeResult, MergedConnection, MergedFolder } from "../../types/models";
 import { ProtocolBadge } from "../ui/Badge";
@@ -208,6 +208,11 @@ export function ConnectionTreeRow({
       <ProtocolBadge protocol={item.connection.protocol} compact />
       <StatusDot probe={probe} />
       <span className="truncate flex-1">{item.connection.name}</span>
+      {item.connection.is_priority && (
+        <span title="Connexion prioritaire (remontée en tête)" className="shrink-0">
+          <Zap className="w-3 h-3 text-sky-400 fill-sky-400/25" />
+        </span>
+      )}
       {item.is_favorite && (
         <Star className="w-3 h-3 text-amber-400 fill-amber-400 drop-shadow-[0_0_6px_rgba(251,191,36,0.55)] shrink-0" />
       )}

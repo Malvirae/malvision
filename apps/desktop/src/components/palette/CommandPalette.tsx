@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useSpotlight } from "../../hooks/useSpotlight";
 import { formatHostPort } from "../../lib/protocols";
+import { compareConnections, compareFolders } from "../../utils/sortNames";
 import type { MergedConnection, MergedFolder, SessionTab, Snippet } from "../../types/models";
 import { ProtocolBadge } from "../ui/Badge";
 
@@ -98,7 +99,10 @@ export function CommandPalette({
         onExecute: () => onFocusSession(s.session_id),
       }));
 
-    const connItems: PaletteItem[] = connections.map((c) => ({
+    const connItems: PaletteItem[] = connections
+      .slice()
+      .sort(compareConnections)
+      .map((c) => ({
       id: `conn-${c.connection.id}`,
       group: "Connexions",
       title: c.connection.name,
@@ -127,7 +131,10 @@ export function CommandPalette({
       onExecute: () => onSelectTag(t.display),
     }));
 
-    const folderItems: PaletteItem[] = folders.map((f) => ({
+    const folderItems: PaletteItem[] = folders
+      .slice()
+      .sort(compareFolders)
+      .map((f) => ({
       id: `folder-${f.folder.id}`,
       group: "Dossiers",
       title: f.folder.name,
