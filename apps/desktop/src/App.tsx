@@ -282,7 +282,6 @@ export function App() {
               onSaveSharedNotes={actions.handleSaveSharedNotes}
               onCreateSshSnippet={actions.handleCreateSshSnippet}
               onNotify={pushToast}
-              onOpenSettings={() => overlays.setSettingsOpen(true)}
               onEditConnection={overlays.openEditConnection}
               onDuplicateConnection={(id) => void actions.handleDuplicateConnection(id)}
               onMoveToVault={(id, targetId) => void actions.handleMoveConnectionToVault(id, targetId)}

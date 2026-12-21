@@ -2,14 +2,15 @@ use std::ffi::c_void;
 
 use tokio::sync::mpsc::UnboundedSender;
 use windows::Win32::Foundation::{HWND, S_OK};
-use windows::Win32::System::Com::{IConnectionPoint, IConnectionPointContainer};
+use windows::Win32::System::Com::{
+    CLSCTX_INPROC_SERVER, CoCreateInstance, IConnectionPoint, IConnectionPointContainer,
+};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::System::Ole::{IOleInPlaceObject, IOleObject, OLECLOSE_NOSAVE};
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DestroyWindow, SetParent, WINDOW_EX_STYLE, WS_CHILD, WS_CLIPCHILDREN,
     WS_CLIPSIBLINGS, WS_VISIBLE,
 };
-use windows_core::{HRESULT, IUnknown, Interface, w};
+use windows_core::{HRESULT, IUnknown, Interface, PCWSTR, w};
 
 use crate::error::{ProtocolError, ProtocolResult};
 use crate::rdp::bounds::RdpBoundsTracker;
@@ -20,9 +21,8 @@ use crate::rdp::vtable::{
     put_i32, query_interface, vtable_entry,
 };
 use crate::rdp::win32_layer::{
-    RDP_CONTROL_IDENTIFIERS, ensure_atl_initialized, ensure_parent_clipping, hide_rdp_hwnd,
-    install_rdp_subclass, is_valid_hwnd, position_and_show_rdp_hwnd, release_com_and_trim_memory,
-    remove_rdp_subclass,
+    RDP_CONTROL_CLSIDS, ensure_atl_initialized, ensure_parent_clipping, hide_rdp_hwnd,
+    install_rdp_subclass, is_valid_hwnd, position_and_show_rdp_hwnd, remove_rdp_subclass,
 };
 
 pub struct RdpNativeHost {
@@ -53,44 +53,58 @@ impl RdpNativeHost {
             let hinstance = GetModuleHandleW(None)
                 .map_err(|e| ProtocolError::Rdp(format!("GetModuleHandleW : {e}")))?;
 
-            let mut created_hwnd = HWND::default();
             let mut rdp_client_opt: Option<IUnknown> = None;
-
-            for &progid in RDP_CONTROL_IDENTIFIERS {
-                let hwnd_res = CreateWindowExW(
-                    WINDOW_EX_STYLE(0),
-                    w!("AtlAxWin"),
-                    progid,
-                    WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS,
-                    bounds.x,
-                    bounds.y,
-                    bounds.width.max(100),
-                    bounds.height.max(100),
-                    Some(parent_hwnd),
-                    None,
-                    Some(hinstance.into()),
-                    None,
-                );
-
-                if let Ok(hwnd) = hwnd_res
-                    && !hwnd.is_invalid()
-                {
-                    let mut unk: Option<IUnknown> = None;
-                    if (atl.get_control)(hwnd, &mut unk).is_ok()
-                        && let Some(control_unk) = unk
-                        && let Some(client9) = query_interface(&control_unk, &IID_IMS_RDP_CLIENT_9)
-                    {
-                        created_hwnd = hwnd;
-                        rdp_client_opt = Some(client9);
-                        break;
-                    }
-                    let _ = DestroyWindow(hwnd);
+            for clsid in RDP_CONTROL_CLSIDS {
+                let Ok(control_unk) =
+                    CoCreateInstance::<_, IUnknown>(clsid, None, CLSCTX_INPROC_SERVER)
+                else {
+                    continue;
+                };
+                if let Some(client9) = query_interface(&control_unk, &IID_IMS_RDP_CLIENT_9) {
+                    rdp_client_opt = Some(client9);
+                    break;
                 }
             }
 
             let rdp_client = rdp_client_opt.ok_or_else(|| {
                 ProtocolError::Rdp("Contrôle ActiveX MsTscAx / IMsRdpClient9 indisponible".into())
             })?;
+
+            // Créer un conteneur `AtlAxWin` vide (PCWSTR::null()) pour empêcher tout repli MSHTML,
+            // puis y attacher directement l'instance COM vérifiée via `AtlAxAttachControl`.
+            let created_hwnd = CreateWindowExW(
+                WINDOW_EX_STYLE(0),
+                w!("AtlAxWin"),
+                PCWSTR::null(),
+                WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS,
+                bounds.x,
+                bounds.y,
+                bounds.width.max(100),
+                bounds.height.max(100),
+                Some(parent_hwnd),
+                None,
+                Some(hinstance.into()),
+                None,
+            )
+            .map_err(|e| ProtocolError::Rdp(format!("CreateWindowExW(AtlAxWin) : {e}")))?;
+
+            if created_hwnd.is_invalid() {
+                return Err(ProtocolError::Rdp(
+                    "Handle AtlAxWin invalide à la création".into(),
+                ));
+            }
+
+            let mut container_unk: Option<IUnknown> = None;
+            let attach_hr =
+                (atl.attach_control)(rdp_client.as_raw(), created_hwnd, &mut container_unk);
+            if attach_hr.is_err() {
+                let _ = DestroyWindow(created_hwnd);
+                return Err(ProtocolError::Rdp(format!(
+                    "AtlAxAttachControl échoué (HRESULT 0x{:08X})",
+                    attach_hr.0 as u32
+                )));
+            }
+            drop(container_unk);
 
             install_rdp_subclass(created_hwnd);
 
@@ -318,11 +332,11 @@ impl RdpNativeHost {
         }
     }
 
-    /// Teardown COM/OLE déterministe : déconnexion, `InPlaceDeactivate`, `OLECLOSE_NOSAVE`,
-    /// `SetClientSite(None)`, `Release`, destruction du HWND et trim du Working Set Windows.
+    /// Teardown COM/OLE déterministe aligné sur Malvision v1 :
+    /// désactivation du sink, `Unadvise`, `Disconnect()`, release de la référence client
+    /// puis `DestroyWindow(ax_hwnd)` afin que `CAxHostWindow` désactive/ferme l'objet OLE une seule fois.
+    /// Le trim du Working Set n'est effectué que par l'appelant lorsque la dernière session RDP est fermée.
     pub fn disconnect_and_destroy(&mut self) {
-        let had_resources =
-            self.rdp_client.is_some() || !self.ax_hwnd.is_invalid() || self.event_sink.is_some();
         unsafe {
             if let Some(sink_unk) = &self.event_sink {
                 RdpEventSink::deactivate(sink_unk);
@@ -341,14 +355,6 @@ impl RdpNativeHost {
                     let disc_fn: DisconnectFn = std::mem::transmute(vtable_entry(&client, 272));
                     let _ = disc_fn(client.as_raw());
                 }
-                if let Ok(inplace) = client.cast::<IOleInPlaceObject>() {
-                    let _ = inplace.UIDeactivate();
-                    let _ = inplace.InPlaceDeactivate();
-                }
-                if let Ok(ole) = client.cast::<IOleObject>() {
-                    let _ = ole.Close(OLECLOSE_NOSAVE);
-                    let _ = ole.SetClientSite(None);
-                }
                 drop(client);
             }
 
@@ -357,10 +363,6 @@ impl RdpNativeHost {
                 self.ax_hwnd = HWND::default();
                 remove_rdp_subclass(hwnd);
                 let _ = DestroyWindow(hwnd);
-            }
-
-            if had_resources {
-                release_com_and_trim_memory();
             }
         }
     }

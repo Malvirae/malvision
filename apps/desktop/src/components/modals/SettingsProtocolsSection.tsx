@@ -1,10 +1,9 @@
 import { useState } from "react";
-import { FolderOpen, Search, ShieldAlert } from "lucide-react";
+import { FolderOpen, Search } from "lucide-react";
 import { api, pickExecutableFile } from "../../lib/api";
 import type { UiSettings } from "../../types/models";
 import { Button } from "../ui/Button";
 import { SegmentedControl } from "../ui/SegmentedControl";
-import { ToggleSwitch } from "../ui/ToggleSwitch";
 import { SettingsRow } from "./SettingsRow";
 
 interface SettingsProtocolsSectionProps {
@@ -110,35 +109,6 @@ export function SettingsProtocolsSection({
             Parcourir
           </Button>
         </div>
-      </div>
-
-      <div className="py-3 border-b border-[var(--border-subtle)] flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-4">
-          <div className="min-w-0 flex-1">
-            <div className="text-xs font-medium text-[var(--text-primary)]">
-              Injection CLI <code className="font-mono-code">--password</code> (RustDesk)
-            </div>
-            <p className="text-[11px] text-[var(--text-muted)] mt-0.5 leading-snug">
-              Opt-in explicite : par défaut, le mot de passe est copié dans le presse-papiers.
-            </p>
-          </div>
-          <ToggleSwitch
-            checked={draft.allow_rustdesk_cli_password}
-            ariaLabel="Autoriser l'injection CLI --password pour RustDesk"
-            onChange={(allow_rustdesk_cli_password) =>
-              onChange((prev) => ({ ...prev, allow_rustdesk_cli_password }))
-            }
-          />
-        </div>
-        {draft.allow_rustdesk_cli_password && (
-          <div className="flex items-start gap-1.5 px-2.5 py-2 rounded-xl bg-amber-500/12 border border-amber-400/30 text-[11px] text-amber-300 leading-snug">
-            <ShieldAlert className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-            <span>
-              Déconseillé : expose temporairement le secret dans la ligne de commande du processus
-              enfant.
-            </span>
-          </div>
-        )}
       </div>
 
       <SettingsRow

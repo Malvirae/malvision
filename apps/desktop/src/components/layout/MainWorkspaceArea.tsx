@@ -84,7 +84,6 @@ interface MainWorkspaceAreaProps {
   onSavePersonalNotes: (item: MergedConnection, notes: string) => Promise<void>;
   onSaveSharedNotes: (item: MergedConnection, notes: string) => Promise<void>;
   onCreateSshSnippet: (vaultId: string, name: string, command: string) => Promise<void>;
-  onOpenSettings: () => void;
   onNotify: (title: string, tone: "info" | "success" | "error", detail?: string) => void;
   onEditConnection: (item: MergedConnection) => void;
   onDuplicateConnection: (id: string) => void;
@@ -153,7 +152,6 @@ export function MainWorkspaceArea({
   onSavePersonalNotes,
   onSaveSharedNotes,
   onCreateSshSnippet,
-  onOpenSettings,
   onNotify,
   onEditConnection,
   onDuplicateConnection,
@@ -302,7 +300,6 @@ export function MainWorkspaceArea({
             onSavePersonalNotes={onSavePersonalNotes}
             onSaveSharedNotes={onSaveSharedNotes}
             onCreateSshSnippet={onCreateSshSnippet}
-            onOpenSettings={onOpenSettings}
             onNotify={onNotify}
           />
         )}

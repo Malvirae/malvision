@@ -2795,7 +2795,7 @@ checksum = "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f"
 
 [[package]]
 name = "malvision-core"
-version = "2.0.9"
+version = "2.0.10"
 dependencies = [
  "chrono",
  "serde",
@@ -2806,7 +2806,7 @@ dependencies = [
 
 [[package]]
 name = "malvision-crypto"
-version = "2.0.9"
+version = "2.0.10"
 dependencies = [
  "argon2 0.5.3",
  "base64 0.22.1",
@@ -2826,7 +2826,7 @@ dependencies = [
 
 [[package]]
 name = "malvision-desktop"
-version = "2.0.9"
+version = "2.0.10"
 dependencies = [
  "arboard",
  "base64 0.22.1",
@@ -2856,7 +2856,7 @@ dependencies = [
 
 [[package]]
 name = "malvision-installer-bootstrap"
-version = "2.0.9"
+version = "2.0.10"
 dependencies = [
  "flate2",
  "windows 0.61.3",
@@ -2865,7 +2865,7 @@ dependencies = [
 
 [[package]]
 name = "malvision-installer-ui"
-version = "2.0.9"
+version = "2.0.10"
 dependencies = [
  "chrono",
  "flate2",
@@ -2883,7 +2883,7 @@ dependencies = [
 
 [[package]]
 name = "malvision-net"
-version = "2.0.9"
+version = "2.0.10"
 dependencies = [
  "chrono",
  "malvision-core",
@@ -2896,7 +2896,7 @@ dependencies = [
 
 [[package]]
 name = "malvision-protocols"
-version = "2.0.9"
+version = "2.0.10"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -2924,7 +2924,7 @@ dependencies = [
 
 [[package]]
 name = "malvision-vault"
-version = "2.0.9"
+version = "2.0.10"
 dependencies = [
  "base64 0.22.1",
  "chrono",

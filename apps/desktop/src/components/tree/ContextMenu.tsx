@@ -16,6 +16,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useViewportMenuPosition } from "../../hooks/useViewportMenuPosition";
+import { getExternalRemoteId, isExternalAppProtocol } from "../../utils/externalLaunchGuard";
 import type { MergedConnection, MergedFolder, VaultSummary } from "../../types/models";
 
 export type ContextMenuState =
@@ -155,9 +156,17 @@ export function ContextMenu({
           <MenuSep />
           <MenuRow
             icon={<Copy className="w-3.5 h-3.5" />}
-            label="Copier l'hôte"
+            label={
+              isExternalAppProtocol(menu.item.connection.protocol)
+                ? "Copier l'ID distant"
+                : "Copier l'hôte"
+            }
             onClick={() => {
-              onCopyHost(menu.item.connection.host);
+              onCopyHost(
+                isExternalAppProtocol(menu.item.connection.protocol)
+                  ? getExternalRemoteId(menu.item)
+                  : menu.item.connection.host,
+              );
               onClose();
             }}
           />

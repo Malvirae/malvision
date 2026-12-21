@@ -124,6 +124,9 @@ pub(crate) async fn handle_rdp_host_event(
                     if let Some(mut host) = map.remove(&session_id) {
                         resolved = Some(host.describe_disconnect(code));
                         host.disconnect_and_destroy();
+                        if map.is_empty() {
+                            malvision_protocols::rdp::trim_after_all_rdp_closed();
+                        }
                     }
                 });
                 Ok(resolved)

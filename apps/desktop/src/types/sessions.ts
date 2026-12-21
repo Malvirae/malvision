@@ -148,3 +148,7 @@ export interface ExternalLaunchResult {
   password_mode: ExternalPasswordMode;
   clipboard_clear_secs: number | null;
 }
+
+export interface DirectExternalLaunchResult extends ExternalLaunchResult {
+  snapshot: import("./models").WorkspaceSnapshot;
+}

@@ -47,6 +47,12 @@ pub fn open_session(
             .get_connection(connection_id)
             .map_err(|e| e.to_string())?
             .ok_or_else(|| "Connexion introuvable".to_string())?;
+        if matches!(conn.protocol, Protocol::AnyDesk | Protocol::RustDesk) {
+            return Err(
+                "Les connexions AnyDesk et RustDesk se lancent directement sans onglet."
+                    .to_string(),
+            );
+        }
         mgr.record_connection_used(connection_id, Utc::now())
             .map_err(|e| e.to_string())?;
         let snapshot = build_workspace_snapshot(&mgr)?;

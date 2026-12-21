@@ -44,6 +44,10 @@ pub fn run() {
         .unwrap_or(false);
 
     let builder = tauri::Builder::default()
+        // Désactive `RegisterRawInputDevices` de `tao` qui déclenche `WM_INPUT` +
+        // `RDW_INTERNALPAINT` sur le thread UI à chaque paquet souris (500-1000 Hz)
+        // et entre en conflit avec `MsTscAx`.
+        .device_event_filter(tauri::DeviceEventFilter::Always)
         .manage(app_state)
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -51,6 +55,13 @@ pub fn run() {
         }))
         .setup(move |app| {
             setup_tray(app.handle())?;
+
+            #[cfg(windows)]
+            if let Some(win) = app.get_window("main")
+                && let Ok(raw_hwnd) = win.hwnd()
+            {
+                malvision_protocols::rdp::install_parent_cursor_guard_raw(raw_hwnd.0 as isize);
+            }
 
             if start_minimized && let Some(win) = app.get_window("main") {
                 let _ = win.hide();
@@ -242,7 +253,7 @@ pub fn run() {
             commands::web::web_get_snapshot,
             commands::web::web_set_visible_sessions,
             commands::external::detect_external_apps,
-            commands::external::external_launch,
+            commands::external::external_launch_connection,
             commands::net::net_get_probe_statuses,
             commands::net::net_probe_all_now,
             commands::net::net_probe_connection,

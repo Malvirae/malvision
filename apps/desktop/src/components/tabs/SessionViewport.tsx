@@ -8,7 +8,6 @@ import type {
   TunnelStatusInfo,
   VaultSummary,
 } from "../../types/models";
-import { ExternalSessionView } from "../external/ExternalSessionView";
 import { FileExplorerView, type FileExplorerHandle } from "../files/FileExplorerView";
 import { RdpSessionView, type RdpSessionHandle } from "../rdp/RdpSessionView";
 import { SshSnippetsDrawer } from "../ssh/SshSnippetsDrawer";
@@ -37,7 +36,6 @@ interface SessionViewportProps {
   onSavePersonalNotes: (item: MergedConnection, notes: string) => Promise<void>;
   onSaveSharedNotes: (item: MergedConnection, notes: string) => Promise<void>;
   onCreateSshSnippet?: (vaultId: string, name: string, command: string) => Promise<void>;
-  onOpenSettings?: () => void;
   onNotify?: (title: string, tone: "info" | "success" | "error", detail?: string) => void;
 }
 
@@ -61,7 +59,6 @@ export function SessionViewport({
   onSavePersonalNotes,
   onSaveSharedNotes,
   onCreateSshSnippet,
-  onOpenSettings,
   onNotify,
 }: SessionViewportProps) {
   const sshRef = useRef<SshTerminalHandle>(null);
@@ -90,7 +87,6 @@ export function SessionViewport({
     session.protocol === "ftp";
   const isRdp = session.protocol === "rdp";
   const isWeb = session.protocol === "web";
-  const isExternal = session.protocol === "anydesk" || session.protocol === "rustdesk";
 
   useEffect(() => {
     if (!connection) return;
@@ -204,15 +200,6 @@ export function SessionViewport({
               onNotify={onNotify}
             />
           </div>
-        ) : isExternal ? (
-          <ExternalSessionView
-            session={session}
-            connection={connection}
-            clipboardClearSecs={clipboardClearSecs}
-            onCopyPassword={onCopyPassword}
-            onOpenSettings={onOpenSettings}
-            onNotify={onNotify}
-          />
         ) : null}
 
         {drawer === "snippets" && isSsh && (

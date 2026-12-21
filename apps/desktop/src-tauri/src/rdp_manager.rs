@@ -77,6 +77,9 @@ pub fn destroy_rdp_session(app: &AppHandle, session_id: Uuid) {
         with_main_hosts_mut(|map| {
             if let Some(mut host) = map.remove(&session_id) {
                 host.disconnect_and_destroy();
+                if map.is_empty() {
+                    malvision_protocols::rdp::trim_after_all_rdp_closed();
+                }
             }
         });
     });
@@ -89,6 +92,9 @@ pub async fn destroy_rdp_session_async(app: &AppHandle, session_id: Uuid) {
         with_main_hosts_mut(|map| {
             if let Some(mut host) = map.remove(&session_id) {
                 host.disconnect_and_destroy();
+                if map.is_empty() {
+                    malvision_protocols::rdp::trim_after_all_rdp_closed();
+                }
             }
         });
         Ok(())
@@ -105,8 +111,12 @@ pub fn destroy_all_rdp_sessions(app: &AppHandle) {
     #[cfg(windows)]
     let _ = app.run_on_main_thread(move || {
         with_main_hosts_mut(|map| {
+            let had_any = !map.is_empty();
             for (_, mut host) in map.drain() {
                 host.disconnect_and_destroy();
+            }
+            if had_any {
+                malvision_protocols::rdp::trim_after_all_rdp_closed();
             }
         });
     });

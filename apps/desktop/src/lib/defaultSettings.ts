@@ -13,7 +13,7 @@ export const DEFAULT_UI_SETTINGS: UiSettings = {
   confirm_exit_active_sessions: true,
   anydesk_path: null,
   rustdesk_path: null,
-  allow_rustdesk_cli_password: false,
+  allow_rustdesk_cli_password: true,
   rdp_default_keyboard_hook: "remote",
   enable_status_probes: true,
   status_probe_interval_secs: 60,

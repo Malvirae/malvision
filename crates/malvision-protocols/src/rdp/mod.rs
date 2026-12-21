@@ -15,3 +15,4 @@ pub use config::{
 };
 pub use host::RdpNativeHost;
 pub use mstsc_native::{NativeMstscLaunch, build_rdp_file_content, launch_native_mstsc_multimon};
+pub use win32_layer::{install_parent_cursor_guard_raw, trim_after_all_rdp_closed};

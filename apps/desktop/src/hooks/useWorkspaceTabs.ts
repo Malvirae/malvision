@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { api } from "../lib/api";
 import {
@@ -12,6 +12,11 @@ import {
   swapPanesState,
   syncPanesWithMainSessions,
 } from "../lib/paneLayout";
+import {
+  getExternalRemoteId,
+  isExternalAppProtocol,
+  shouldThrottleExternalLaunch,
+} from "../utils/externalLaunchGuard";
 import type { MergedConnection, SessionTab, WorkspaceSnapshot } from "../types/models";
 import type { ToastTone } from "./useToasts";
 
@@ -23,6 +28,7 @@ interface UseWorkspaceTabsArgs {
 }
 
 export function useWorkspaceTabs({ applyWorkspace, pushToast }: UseWorkspaceTabsArgs) {
+  const externalLaunchTimestampsRef = useRef<Map<string, number>>(new Map());
   const [sessions, setSessions] = useState<SessionTab[]>([]);
   const [layoutMode, setLayoutMode] = useState<LayoutMode>("single");
   const [splitRatio, setSplitRatio] = useState(0.5);
@@ -69,6 +75,36 @@ export function useWorkspaceTabs({ applyWorkspace, pushToast }: UseWorkspaceTabs
 
   const openSessionForConnection = useCallback(
     async (item: MergedConnection, explicitTargetPane?: 0 | 1) => {
+      if (isExternalAppProtocol(item.connection.protocol)) {
+        const appLabel = item.connection.protocol === "anydesk" ? "AnyDesk" : "RustDesk";
+        if (
+          shouldThrottleExternalLaunch(
+            externalLaunchTimestampsRef.current,
+            item.connection.id,
+            Date.now(),
+            800,
+          )
+        ) {
+          return;
+        }
+        try {
+          const res = await api.externalLaunchConnection(item.connection.id);
+          applyWorkspace(res.snapshot);
+          const remoteId = res.remote_id || getExternalRemoteId(item);
+          const detail =
+            res.password_mode === "clipboard_recommended" && res.clipboard_clear_secs
+              ? `PID ${res.pid} · Mot de passe copié (${res.clipboard_clear_secs}s)`
+              : res.password_mode === "stdin_pipe"
+                ? `PID ${res.pid} · Mot de passe transmis via stdin`
+                : res.password_mode === "cli_opt_in"
+                  ? `PID ${res.pid} · Mot de passe transmis automatiquement`
+                  : `PID ${res.pid}`;
+          pushToast(`${appLabel} lancé — ${item.connection.name} (${remoteId})`, "success", detail);
+        } catch (err) {
+          pushToast(`Échec lancement ${appLabel}`, "error", String(err));
+        }
+        return;
+      }
       try {
         const res = await api.openSession(item.connection.id);
         applyWorkspace(res.snapshot);

@@ -93,6 +93,19 @@ export function SettingsSecurityTab({ draft, onChange }: SettingsSecurityTabProp
           }
         />
       </SettingsRow>
+
+      <SettingsRow
+        title="Transmettre automatiquement le mot de passe à RustDesk (--password)"
+        description="Activé par défaut : RustDesk Windows impose le passage du mot de passe en argument CLI (--password). Désactivez pour utiliser uniquement le presse-papiers sécurisé."
+      >
+        <ToggleSwitch
+          checked={draft.allow_rustdesk_cli_password}
+          ariaLabel="Transmettre automatiquement le mot de passe à RustDesk"
+          onChange={(allow_rustdesk_cli_password) =>
+            onChange((prev) => ({ ...prev, allow_rustdesk_cli_password }))
+          }
+        />
+      </SettingsRow>
     </div>
   );
 }

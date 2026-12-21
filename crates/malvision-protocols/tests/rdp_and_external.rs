@@ -333,10 +333,25 @@ fn external_command_builders_protect_passwords_and_block_injection() {
 
     let (optin_w, optin_mode) =
         build_rustdesk_command_line(rust_exe, "987654321", Some(&secret), true)
-            .expect("rustdesk optin mode");
+            .expect("rustdesk default auto-password mode");
     let optin_str = String::from_utf16_lossy(&optin_w[..optin_w.len() - 1]);
     assert_eq!(optin_mode, ExternalPasswordMode::CliOptIn);
+    assert!(optin_str.contains("--connect \"987654321\""));
     assert!(optin_str.contains("--password \"RustDeskSecret!\""));
+
+    let (no_pwd_w, no_pwd_mode) = build_rustdesk_command_line(rust_exe, "987654321", None, true)
+        .expect("rustdesk without password");
+    let no_pwd_str = String::from_utf16_lossy(&no_pwd_w[..no_pwd_w.len() - 1]);
+    assert_eq!(no_pwd_mode, ExternalPasswordMode::None);
+    assert!(!no_pwd_str.contains("--password"));
+
+    let empty_secret = SecretString::new(String::new());
+    let (empty_w, empty_mode) =
+        build_rustdesk_command_line(rust_exe, "987654321", Some(&empty_secret), true)
+            .expect("rustdesk with empty password");
+    let empty_str = String::from_utf16_lossy(&empty_w[..empty_w.len() - 1]);
+    assert_eq!(empty_mode, ExternalPasswordMode::None);
+    assert!(!empty_str.contains("--password"));
 
     assert!(build_rustdesk_command_line(rust_exe, "123|evil", None, false).is_err());
 }

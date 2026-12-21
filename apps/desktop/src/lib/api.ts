@@ -4,7 +4,7 @@ import type {
   AppInfoDto,
   BootstrapState,
   DetectedExternalApps,
-  ExternalLaunchResult,
+  DirectExternalLaunchResult,
   FileConnectResult,
   FileEntry,
   FileLogEntry,
@@ -292,8 +292,8 @@ export const api = {
     invoke<void>("web_set_visible_sessions", { windowLabel, visibleSessionIds }),
 
   detectExternalApps: () => invoke<DetectedExternalApps>("detect_external_apps"),
-  externalLaunch: (sessionId: string) =>
-    invoke<ExternalLaunchResult>("external_launch", { sessionId }),
+  externalLaunchConnection: (connectionId: string) =>
+    invoke<DirectExternalLaunchResult>("external_launch_connection", { connectionId }),
 
   appGetInfo: () => invoke<AppInfoDto>("app_get_info"),
   appOpenDataDir: () => invoke<void>("app_open_data_dir"),

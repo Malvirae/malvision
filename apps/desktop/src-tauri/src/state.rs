@@ -61,8 +61,10 @@ pub struct UiSettings {
     pub anydesk_path: Option<String>,
     #[serde(default)]
     pub rustdesk_path: Option<String>,
-    #[serde(default)]
+    #[serde(default = "default_allow_rustdesk_cli_password")]
     pub allow_rustdesk_cli_password: bool,
+    #[serde(default)]
+    pub rustdesk_cli_password_default_migrated: bool,
     #[serde(default = "default_rdp_keyboard_hook")]
     pub rdp_default_keyboard_hook: String,
     #[serde(default = "default_enable_status_probes")]
@@ -94,6 +96,10 @@ const fn default_idle_lock_minutes() -> u32 {
 }
 
 const fn default_confirm_exit_active_sessions() -> bool {
+    true
+}
+
+const fn default_allow_rustdesk_cli_password() -> bool {
     true
 }
 
@@ -132,7 +138,8 @@ impl Default for UiSettings {
             confirm_exit_active_sessions: default_confirm_exit_active_sessions(),
             anydesk_path: None,
             rustdesk_path: None,
-            allow_rustdesk_cli_password: false,
+            allow_rustdesk_cli_password: default_allow_rustdesk_cli_password(),
+            rustdesk_cli_password_default_migrated: true,
             rdp_default_keyboard_hook: default_rdp_keyboard_hook(),
             enable_status_probes: default_enable_status_probes(),
             status_probe_interval_secs: default_status_probe_interval_secs(),
@@ -315,66 +322,17 @@ fn load_ui_settings(data_dir: &Path) -> Result<UiSettings, String> {
         return Ok(UiSettings::default());
     }
     let raw = fs::read(&path).map_err(|e| e.to_string())?;
-    serde_json::from_slice::<UiSettings>(&raw).map_err(|e| e.to_string())
+    let mut settings = serde_json::from_slice::<UiSettings>(&raw).map_err(|e| e.to_string())?;
+    if !settings.rustdesk_cli_password_default_migrated {
+        settings.allow_rustdesk_cli_password = true;
+        settings.rustdesk_cli_password_default_migrated = true;
+        if let Ok(bytes) = serde_json::to_vec_pretty(&settings) {
+            let _ = atomic_write_file(&path, &bytes);
+        }
+    }
+    Ok(settings)
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use tempfile::tempdir;
-
-    #[test]
-    fn theme_mode_and_settings_persist_across_reloads() {
-        let dir = tempdir().expect("tempdir");
-        let path = dir.path().join(UI_SETTINGS_FILE);
-
-        for (mode, layout) in [
-            (UiThemeMode::Dark, DashboardLayout::List),
-            (UiThemeMode::Light, DashboardLayout::Cards),
-        ] {
-            let settings = UiSettings {
-                theme_mode: mode,
-                dashboard_layout: layout,
-                lock_on_windows_lock: false,
-                idle_lock_minutes: 30,
-                confirm_exit_active_sessions: false,
-                enable_status_probes: false,
-                status_probe_interval_secs: 120,
-                status_probe_timeout_ms: 2500,
-                auto_check_updates: false,
-                last_seen_version: Some("2.0.0".to_string()),
-                ..UiSettings::default()
-            };
-            let bytes = serde_json::to_vec_pretty(&settings).expect("serialize");
-            atomic_write_file(&path, &bytes).expect("write");
-
-            let loaded = load_ui_settings(dir.path()).expect("reload").clamped();
-            assert_eq!(loaded.theme_mode, mode);
-            assert_eq!(loaded.dashboard_layout, layout);
-            assert!(!loaded.lock_on_windows_lock);
-            assert_eq!(loaded.idle_lock_minutes, 30);
-            assert!(!loaded.confirm_exit_active_sessions);
-            assert!(!loaded.enable_status_probes);
-            assert_eq!(loaded.status_probe_interval_secs, 120);
-            assert_eq!(loaded.status_probe_timeout_ms, 2500);
-            assert!(!loaded.auto_check_updates);
-            assert_eq!(loaded.last_seen_version.as_deref(), Some("2.0.0"));
-        }
-    }
-
-    #[test]
-    fn legacy_json_migrates_system_theme_and_ignores_density() {
-        let legacy = r#"{"theme_mode":"system","density":"comfortable","sidebar_width":320,"rdp_default_keyboard_hook":"fullscreen_only","update_feed_url":"https://legacy.invalid/feed"}"#;
-        let parsed = serde_json::from_str::<UiSettings>(legacy)
-            .expect("legacy parse")
-            .clamped();
-        assert_eq!(parsed.theme_mode, UiThemeMode::Dark);
-        assert_eq!(parsed.dashboard_layout, DashboardLayout::List);
-        assert_eq!(parsed.sidebar_width, 320);
-        assert!(parsed.lock_on_windows_lock);
-        assert_eq!(parsed.idle_lock_minutes, 15);
-        assert_eq!(parsed.rdp_default_keyboard_hook, "remote");
-        assert!(parsed.last_seen_version.is_none());
-        assert_eq!(UiSettings::default().rdp_default_keyboard_hook, "remote");
-    }
-}
+#[path = "state_tests.rs"]
+mod tests;

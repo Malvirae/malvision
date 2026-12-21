@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { formatHostPort, getProtocolMeta } from "../../lib/protocols";
+import { getExternalRemoteId, isExternalAppProtocol } from "../../utils/externalLaunchGuard";
 import type {
   HostProbeResult,
   MergedConnection,
@@ -108,6 +109,8 @@ export function ConnectionInspector({
     item.connection.protocol,
     item.connection.port,
   );
+  const isExternalApp = isExternalAppProtocol(item.connection.protocol);
+  const copyTarget = isExternalApp ? getExternalRemoteId(item) : item.connection.host;
   const isStarred = item.is_favorite;
 
   const triggerCopied = (kind: "host" | "secret") => {
@@ -159,10 +162,10 @@ export function ConnectionInspector({
             <button
               type="button"
               onClick={() => {
-                onCopyHost(item.connection.host);
+                onCopyHost(copyTarget);
                 triggerCopied("host");
               }}
-              title="Cliquer pour copier l'hôte"
+              title={isExternalApp ? "Cliquer pour copier l'ID distant" : "Cliquer pour copier l'hôte"}
               className="mt-1 inline-flex items-center gap-1.5 font-mono-code text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer max-w-full"
             >
               <span className="truncate">{endpoint}</span>
@@ -247,13 +250,13 @@ export function ConnectionInspector({
                 )
               }
               onClick={() => {
-                onCopyHost(item.connection.host);
+                onCopyHost(copyTarget);
                 triggerCopied("host");
               }}
-              title="Copier l'hôte"
+              title={isExternalApp ? "Copier l'ID distant" : "Copier l'hôte"}
               className="min-w-0"
             >
-              <span className="truncate">Hôte</span>
+              <span className="truncate">{isExternalApp ? "ID distant" : "Hôte"}</span>
             </Button>
             <Button
               size="xs"
