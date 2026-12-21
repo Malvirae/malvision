@@ -196,12 +196,12 @@ export function Titlebar({
             >
               <span className="relative w-3.5 h-3.5 flex items-center justify-center">
                 <Moon
-                  className={`w-3.5 h-3.5 absolute transition-all duration-200 ${
+                  className={`w-3.5 h-3.5 absolute transition-[opacity,transform] duration-200 ${
                     isLight ? "opacity-0 rotate-90 scale-50" : "opacity-100 rotate-0 scale-100"
                   }`}
                 />
                 <Sun
-                  className={`w-3.5 h-3.5 absolute text-amber-500 transition-all duration-200 ${
+                  className={`w-3.5 h-3.5 absolute text-amber-500 transition-[opacity,transform] duration-200 ${
                     isLight ? "opacity-100 rotate-0 scale-100" : "opacity-0 -rotate-90 scale-50"
                   }`}
                 />

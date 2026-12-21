@@ -44,6 +44,7 @@ impl VaultStore {
 
     pub fn lock(&mut self) {
         self.unlocked = None;
+        let _ = self.conn.execute_batch("PRAGMA shrink_memory;");
     }
 
     /// Enables master-password protection on an unlocked legacy unprotected vault (one-way upgrade).

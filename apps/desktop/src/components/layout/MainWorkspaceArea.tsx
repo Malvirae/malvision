@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { LayoutMode, PaneState } from "../../hooks/useWorkspaceTabs";
 import { HOME_TAB_ID } from "../../hooks/useWorkspaceTabs";
 import { api } from "../../lib/api";
+import { makeVisibleSessionsKey } from "../../utils/boundsGuard";
 import type {
   DashboardLayout,
   HostProbeResult,
@@ -170,21 +171,36 @@ export function MainWorkspaceArea({
   const pane0Active = panes[0].activeTabId;
   const pane1Active = layoutMode !== "single" ? panes[1].activeTabId : "";
   const effectiveObscured = isObscured || Boolean(tabMenu);
+  const lastRdpVisKeyRef = useRef<string | null>(null);
+  const lastWebVisKeyRef = useRef<string | null>(null);
 
-  // Réconciliation centralisée : garantit que tout hôte RDP/Web inactif ou recouvert est immédiatement masqué.
+  // Réconciliation centralisée & dédoublonnée : masque tout hôte RDP/Web inactif ou recouvert sans IPC redondant.
   useEffect(() => {
-    if (effectiveObscured) {
-      void Promise.allSettled([
-        api.rdpSetVisibleSessions("main", []),
-        api.webSetVisibleSessions("main", []),
-      ]).then(() => api.focusMainWebview("main").catch(() => {}));
-      return;
-    }
-    const visibleIds = [pane0Active, pane1Active].filter((id) => id && id !== HOME_TAB_ID);
+    const visibleIds = effectiveObscured
+      ? []
+      : [pane0Active, pane1Active].filter((id) => id && id !== HOME_TAB_ID);
     const visibleRdpIds = visibleIds.filter((id) => sessionsMap.get(id)?.protocol === "rdp");
     const visibleWebIds = visibleIds.filter((id) => sessionsMap.get(id)?.protocol === "web");
-    void api.rdpSetVisibleSessions("main", visibleRdpIds).catch(() => {});
-    void api.webSetVisibleSessions("main", visibleWebIds).catch(() => {});
+    const rdpKey = makeVisibleSessionsKey(effectiveObscured, visibleRdpIds);
+    const webKey = makeVisibleSessionsKey(effectiveObscured, visibleWebIds);
+    const rdpChanged = lastRdpVisKeyRef.current !== rdpKey;
+    const webChanged = lastWebVisKeyRef.current !== webKey;
+    if (!rdpChanged && !webChanged) return;
+
+    const tasks: Promise<unknown>[] = [];
+    if (rdpChanged) {
+      lastRdpVisKeyRef.current = rdpKey;
+      tasks.push(api.rdpSetVisibleSessions("main", visibleRdpIds));
+    }
+    if (webChanged) {
+      lastWebVisKeyRef.current = webKey;
+      tasks.push(api.webSetVisibleSessions("main", visibleWebIds));
+    }
+    if (effectiveObscured) {
+      void Promise.allSettled(tasks).then(() => api.focusMainWebview("main").catch(() => {}));
+    } else {
+      void Promise.allSettled(tasks);
+    }
   }, [effectiveObscured, pane0Active, pane1Active, sessionsMap]);
 
   const pickerSessions = useMemo(

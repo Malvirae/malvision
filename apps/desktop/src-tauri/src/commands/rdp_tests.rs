@@ -193,3 +193,33 @@ fn shared_vault_linked_credentials_forward_domain_and_split_prefix_for_rdp() {
         Some("SharedPass!1")
     );
 }
+
+#[test]
+fn rdp_state_registry_cleans_up_removed_and_cleared_sessions() {
+    use crate::rdp_manager::RdpStateRegistry;
+    use crate::sessions::SessionStatus;
+    use uuid::Uuid;
+
+    let mut reg = RdpStateRegistry::default();
+    let s1 = Uuid::now_v7();
+    let s2 = Uuid::now_v7();
+
+    assert!(reg.try_begin_connecting(s1, "main".to_string()).is_ok());
+    assert!(reg.try_begin_connecting(s1, "main".to_string()).is_err());
+    reg.update_status(s1, SessionStatus::Connected, None, None);
+    let gen1 = reg.bump_display_gen(s1);
+    assert!(reg.is_display_gen_current(s1, gen1));
+
+    assert!(reg.try_begin_connecting(s2, "main".to_string()).is_ok());
+    assert_eq!(reg.sessions_in_window("main").len(), 2);
+
+    reg.remove_session(s1);
+    assert!(reg.snapshot(s1).is_none());
+    assert!(!reg.is_display_gen_current(s1, gen1));
+    assert_eq!(reg.sessions_in_window("main"), vec![s2]);
+
+    let drained = reg.clear_all();
+    assert_eq!(drained, vec![s2]);
+    assert!(reg.snapshot(s2).is_none());
+    assert!(reg.sessions_in_window("main").is_empty());
+}

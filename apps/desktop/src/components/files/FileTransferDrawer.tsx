@@ -44,7 +44,7 @@ export function FileTransferDrawer({
           >
             Transferts ({transfers.length})
             {activeCount > 0 && (
-              <span className="ml-1.5 inline-block w-1.5 h-1.5 rounded-full bg-[var(--accent)] animate-pulse" />
+              <span className="ml-1.5 inline-block w-1.5 h-1.5 rounded-full bg-[var(--accent)] shadow-[0_0_6px_var(--accent)]" />
             )}
           </button>
           <button
@@ -131,7 +131,7 @@ export function FileTransferDrawer({
                         </div>
                         <div className="mt-1 h-1 rounded-full bg-[var(--bg-input)] overflow-hidden">
                           <div
-                            className={`h-full transition-all duration-150 ${
+                            className={`h-full transition-[width,background-color] duration-150 ${
                               t.status === "failed"
                                 ? "bg-rose-500"
                                 : t.status === "cancelled"

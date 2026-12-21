@@ -8,7 +8,9 @@ use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder
 use uuid::Uuid;
 
 use crate::dto::{WorkspaceSnapshotDto, build_workspace_snapshot};
-use crate::rdp_manager::{destroy_all_rdp_sessions, destroy_rdp_session, reparent_rdp_session};
+use crate::rdp_manager::{
+    destroy_all_rdp_sessions, destroy_rdp_session, destroy_rdp_session_async, reparent_rdp_session,
+};
 use crate::sessions::{SessionStatus, SessionTabDto};
 use crate::state::{AppState, UiThemeMode};
 use crate::tray::show_main_window;
@@ -76,7 +78,10 @@ pub async fn close_session(
 ) -> Result<Vec<SessionTabDto>, String> {
     state.disconnect_ssh_session(session_id);
     state.disconnect_file_session(session_id);
-    destroy_rdp_session(&app, session_id);
+    if let Ok(mut reg) = state.lock_rdp() {
+        reg.remove_session(session_id);
+    }
+    destroy_rdp_session_async(&app, session_id).await;
     close_web_session(&app, session_id);
 
     let (removed, all_sessions) = {

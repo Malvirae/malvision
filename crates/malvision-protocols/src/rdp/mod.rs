@@ -1,4 +1,5 @@
 pub mod actions;
+pub mod bounds;
 pub mod config;
 pub mod events;
 pub mod host;
@@ -6,6 +7,7 @@ pub mod mstsc_native;
 pub mod vtable;
 pub(crate) mod win32_layer;
 
+pub use bounds::RdpBoundsTracker;
 pub use config::{
     RdpDisconnectInfo, RdpHostBounds, RdpHostEvent, RdpIdentitySource, RdpSessionConfig,
     classify_disconnect_reason, fallback_disconnect_reason, is_normal_disconnect_code,

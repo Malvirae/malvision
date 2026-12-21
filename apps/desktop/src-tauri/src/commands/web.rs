@@ -12,8 +12,8 @@ use crate::commands::cred_resolver::update_session_status;
 use crate::sessions::SessionStatus;
 use crate::state::AppState;
 use crate::web_manager::{
-    WebBoundsDto, WebNavEventDto, WebSessionEntry, WebSessionSnapshotDto, close_web_session,
-    set_visible_web_sessions,
+    IntWebBounds, WebBoundsDto, WebNavEventDto, WebSessionEntry, WebSessionSnapshotDto,
+    close_web_session, set_visible_web_sessions,
 };
 
 fn build_child_webview(
@@ -153,6 +153,7 @@ pub async fn web_open(
             .filter(|s| !s.is_empty())
             .map(ToString::to_string),
         data_dir,
+        last_bounds: Some((IntWebBounds::from_dto(bounds), visible)),
     };
 
     build_child_webview(&app, session_id, &entry, bounds, visible)?;
@@ -196,11 +197,20 @@ pub async fn web_sync_bounds(
     }
 
     if let Some(wv) = app.get_webview(&entry.webview_label) {
+        let Some(rounded) = state
+            .lock_web()?
+            .try_update_bounds(session_id, bounds, visible)
+        else {
+            return Ok(());
+        };
         let rect = Rect {
-            position: Position::Logical(LogicalPosition::new(bounds.x, bounds.y)),
+            position: Position::Logical(LogicalPosition::new(
+                f64::from(rounded.x),
+                f64::from(rounded.y),
+            )),
             size: Size::Logical(LogicalSize::new(
-                bounds.width.max(100.0),
-                bounds.height.max(100.0),
+                f64::from(rounded.width),
+                f64::from(rounded.height),
             )),
         };
         let _ = wv.set_bounds(rect);
@@ -211,6 +221,9 @@ pub async fn web_sync_bounds(
         }
     } else if visible {
         build_child_webview(&app, session_id, &entry, bounds, true)?;
+        let _ = state
+            .lock_web()?
+            .try_update_bounds(session_id, bounds, true);
     }
     Ok(())
 }

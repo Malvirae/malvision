@@ -119,6 +119,8 @@ pub fn configure_pragmas(
     let smb_safe = kind == VaultKind::Shared || is_unc_path(path);
     let busy_ms = if smb_safe { 8000 } else { 5000 };
     conn.busy_timeout(std::time::Duration::from_millis(busy_ms))?;
+    // Borne le cache de pages SQLite à 1 MiB par coffre ouvert (lecture seule incluse).
+    let _ = conn.execute_batch("PRAGMA cache_size = -1024;");
 
     if read_only {
         return Ok(());

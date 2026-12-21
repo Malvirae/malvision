@@ -94,9 +94,16 @@ pub fn derive_kek(
     )
     .map_err(|err| CryptoError::KdfError(err.to_string()))?;
 
-    let argon2 = Argon2::new(Algorithm::Argon2id, Version::V0x13, argon2_params);
     let mut raw_key = [0u8; Key256::LEN];
-    let res = argon2.hash_password_into(password.expose_secret().as_bytes(), salt, &mut raw_key);
+    let res = {
+        let argon2 = Argon2::new(Algorithm::Argon2id, Version::V0x13, argon2_params);
+        argon2.hash_password_into(password.expose_secret().as_bytes(), salt, &mut raw_key)
+    };
+
+    #[cfg(windows)]
+    if params.memory_kib >= 16_384 {
+        trim_working_set_after_kdf();
+    }
 
     if let Err(err) = res {
         raw_key.zeroize();
@@ -106,6 +113,27 @@ pub fn derive_kek(
     let key = Key256::from_bytes(raw_key);
     raw_key.zeroize();
     Ok(key)
+}
+
+#[cfg(windows)]
+fn trim_working_set_after_kdf() {
+    use windows::Win32::System::Memory::{
+        GetProcessHeap, HEAP_FLAGS, HeapCompact, SETPROCESSWORKINGSETSIZEEX_FLAGS,
+        SetProcessWorkingSetSizeEx,
+    };
+    use windows::Win32::System::Threading::GetCurrentProcess;
+
+    unsafe {
+        if let Ok(heap) = GetProcessHeap() {
+            let _ = HeapCompact(heap, HEAP_FLAGS(0));
+        }
+        let _ = SetProcessWorkingSetSizeEx(
+            GetCurrentProcess(),
+            usize::MAX,
+            usize::MAX,
+            SETPROCESSWORKINGSETSIZEEX_FLAGS(0),
+        );
+    }
 }
 
 /// Génère une empreinte Argon2id salée et encodée (pour le verrou Administrateur des coffres partagés).

@@ -22,8 +22,11 @@ use crate::rdp::win32_layer::is_valid_hwnd;
 impl RdpNativeHost {
     pub fn set_use_multimon(&self, enabled: bool) -> ProtocolResult<()> {
         unsafe {
-            let ns5 = query_interface(&self.rdp_client, &IID_IMS_RDP_CLIENT_NON_SCRIPTABLE_5)
-                .ok_or_else(|| {
+            let client = self
+                .client_ref()
+                .ok_or_else(|| ProtocolError::Rdp("Contrôle ActiveX RDP détruit".into()))?;
+            let ns5 =
+                query_interface(client, &IID_IMS_RDP_CLIENT_NON_SCRIPTABLE_5).ok_or_else(|| {
                     ProtocolError::Rdp("IMsRdpClientNonScriptable5 indisponible".into())
                 })?;
             put_bool(&ns5, 424, enabled).map_err(|hr| {
@@ -37,8 +40,11 @@ impl RdpNativeHost {
 
     pub fn use_multimon(&self) -> ProtocolResult<bool> {
         unsafe {
-            let ns5 = query_interface(&self.rdp_client, &IID_IMS_RDP_CLIENT_NON_SCRIPTABLE_5)
-                .ok_or_else(|| {
+            let client = self
+                .client_ref()
+                .ok_or_else(|| ProtocolError::Rdp("Contrôle ActiveX RDP détruit".into()))?;
+            let ns5 =
+                query_interface(client, &IID_IMS_RDP_CLIENT_NON_SCRIPTABLE_5).ok_or_else(|| {
                     ProtocolError::Rdp("IMsRdpClientNonScriptable5 indisponible".into())
                 })?;
             type GetBoolFn = unsafe extern "system" fn(*mut c_void, *mut i16) -> HRESULT;
@@ -58,8 +64,11 @@ impl RdpNativeHost {
 
     pub fn remote_monitor_count(&self) -> ProtocolResult<u32> {
         unsafe {
-            let ns5 = query_interface(&self.rdp_client, &IID_IMS_RDP_CLIENT_NON_SCRIPTABLE_5)
-                .ok_or_else(|| {
+            let client = self
+                .client_ref()
+                .ok_or_else(|| ProtocolError::Rdp("Contrôle ActiveX RDP détruit".into()))?;
+            let ns5 =
+                query_interface(client, &IID_IMS_RDP_CLIENT_NON_SCRIPTABLE_5).ok_or_else(|| {
                     ProtocolError::Rdp("IMsRdpClientNonScriptable5 indisponible".into())
                 })?;
             type GetCountFn = unsafe extern "system" fn(*mut c_void, *mut u32) -> HRESULT;
@@ -87,7 +96,9 @@ impl RdpNativeHost {
                     let _ = SetFocus(Some(child));
                 }
             }
-            if let Ok(ole_obj) = self.rdp_client.cast::<IOleObject>() {
+            if let Some(client) = self.client_ref()
+                && let Ok(ole_obj) = client.cast::<IOleObject>()
+            {
                 let mut rect = Default::default();
                 let _ = GetClientRect(self.ax_hwnd, &mut rect);
                 let _ = ole_obj.DoVerb(
@@ -114,6 +125,9 @@ impl RdpNativeHost {
         }
         let uw = width.clamp(640, 4096);
         let uh = height.clamp(480, 2160);
+        let Some(client) = self.client_ref() else {
+            return;
+        };
         unsafe {
             type UpdateDisplayFn = unsafe extern "system" fn(
                 *mut c_void,
@@ -125,20 +139,22 @@ impl RdpNativeHost {
                 u32,
                 u32,
             ) -> HRESULT;
-            let update_fn: UpdateDisplayFn =
-                std::mem::transmute(vtable_entry(&self.rdp_client, 552));
-            if update_fn(self.rdp_client.as_raw(), uw, uh, uw, uh, 0, 100, 100) == S_OK {
+            let update_fn: UpdateDisplayFn = std::mem::transmute(vtable_entry(client, 552));
+            if update_fn(client.as_raw(), uw, uh, uw, uh, 0, 100, 100) == S_OK {
                 self.last_display_size = Some((uw, uh));
             }
         }
     }
     #[must_use]
     pub fn is_full_screen(&self) -> bool {
+        let Some(client) = self.client_ref() else {
+            return false;
+        };
         unsafe {
             type GetFullScreenFn = unsafe extern "system" fn(*mut c_void, *mut i16) -> HRESULT;
-            let func: GetFullScreenFn = std::mem::transmute(vtable_entry(&self.rdp_client, 344));
+            let func: GetFullScreenFn = std::mem::transmute(vtable_entry(client, 344));
             let mut val: i16 = 0;
-            if func(self.rdp_client.as_raw(), &mut val) == S_OK {
+            if func(client.as_raw(), &mut val) == S_OK {
                 val != 0
             } else {
                 false
@@ -158,9 +174,10 @@ impl RdpNativeHost {
                     "Fenêtre ActiveX RDP invalide ou détruite".into(),
                 ));
             }
-            if let Some(ns3) =
-                query_interface(&self.rdp_client, &IID_IMS_RDP_CLIENT_NON_SCRIPTABLE_3)
-            {
+            let client = self
+                .client_ref()
+                .ok_or_else(|| ProtocolError::Rdp("Contrôle ActiveX RDP détruit".into()))?;
+            if let Some(ns3) = query_interface(client, &IID_IMS_RDP_CLIENT_NON_SCRIPTABLE_3) {
                 put_hwnd(&ns3, 120, self.parent_hwnd);
                 let _ = put_bstr(&ns3, 280, "Malvision 2.0 — Bureau à distance");
             }
@@ -168,7 +185,7 @@ impl RdpNativeHost {
                 let _ = ShowWindow(self.ax_hwnd, SW_SHOW);
                 self.focus();
             }
-            put_bool(&self.rdp_client, 336, full_screen).map_err(|hr| {
+            put_bool(client, 336, full_screen).map_err(|hr| {
                 ProtocolError::Rdp(format!(
                     "put_FullScreen({full_screen}) HRESULT 0x{:08X}",
                     hr.0 as u32
@@ -208,8 +225,11 @@ impl RdpNativeHost {
             return Err(ProtocolError::Rdp("Session RDP non connectée".into()));
         }
         unsafe {
-            let ns3 = query_interface(&self.rdp_client, &IID_IMS_RDP_CLIENT_NON_SCRIPTABLE_3)
-                .ok_or_else(|| {
+            let client = self
+                .client_ref()
+                .ok_or_else(|| ProtocolError::Rdp("Contrôle ActiveX RDP détruit".into()))?;
+            let ns3 =
+                query_interface(client, &IID_IMS_RDP_CLIENT_NON_SCRIPTABLE_3).ok_or_else(|| {
                     ProtocolError::Rdp("IMsRdpClientNonScriptable3 indisponible".into())
                 })?;
             self.focus();
@@ -240,17 +260,20 @@ impl RdpNativeHost {
         if let Some(info) = classify_disconnect_reason(disconnect_reason) {
             return info.message;
         }
+        let Some(client) = self.client_ref() else {
+            return fallback_disconnect_reason(disconnect_reason, 0);
+        };
         unsafe {
             type GetExtFn = unsafe extern "system" fn(*mut c_void, *mut u32) -> HRESULT;
-            let get_ext: GetExtFn = std::mem::transmute(vtable_entry(&self.rdp_client, 328));
+            let get_ext: GetExtFn = std::mem::transmute(vtable_entry(client, 328));
             let mut ext_reason: u32 = 0;
-            let _ = get_ext(self.rdp_client.as_raw(), &mut ext_reason);
+            let _ = get_ext(client.as_raw(), &mut ext_reason);
 
             type GetDescFn = unsafe extern "system" fn(*mut c_void, u32, u32, *mut BSTR) -> HRESULT;
-            let get_desc: GetDescFn = std::mem::transmute(vtable_entry(&self.rdp_client, 432));
+            let get_desc: GetDescFn = std::mem::transmute(vtable_entry(client, 432));
             let mut bstr_desc = BSTR::new();
             let hr = get_desc(
-                self.rdp_client.as_raw(),
+                client.as_raw(),
                 disconnect_reason as u32,
                 ext_reason,
                 &mut bstr_desc,

@@ -3,7 +3,10 @@ use tauri::{AppHandle, Emitter, Manager};
 use uuid::Uuid;
 
 use crate::commands::cred_resolver::update_session_status;
-use crate::rdp_manager::{RdpStatusEventDto, run_on_main_async, with_main_host_mut};
+use crate::rdp_manager::{
+    RdpStatusEventDto, destroy_rdp_session_async, run_on_main_async, with_main_host_mut,
+    with_main_hosts_mut,
+};
 use crate::sessions::SessionStatus;
 use crate::state::AppState;
 
@@ -105,10 +108,14 @@ pub(crate) async fn handle_rdp_host_event(
         }
         RdpHostEvent::Disconnected { code, reason } => {
             let exact_reason = run_on_main_async(app, move || {
-                Ok(
-                    with_main_host_mut(session_id, |h| h.describe_disconnect(code))
-                        .unwrap_or(reason),
-                )
+                let mut resolved = reason;
+                with_main_hosts_mut(|map| {
+                    if let Some(mut host) = map.remove(&session_id) {
+                        resolved = host.describe_disconnect(code);
+                        host.disconnect_and_destroy();
+                    }
+                });
+                Ok(resolved)
             })
             .await
             .unwrap_or_else(|_| "Session RDP terminée".to_string());
@@ -139,6 +146,7 @@ pub(crate) async fn handle_rdp_host_event(
             );
         }
         RdpHostEvent::Error(msg) => {
+            destroy_rdp_session_async(app, session_id).await;
             if let Ok(mut reg) = state.lock_rdp() {
                 reg.update_status(session_id, SessionStatus::Error, Some(msg.clone()), None);
             }

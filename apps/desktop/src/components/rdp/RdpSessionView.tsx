@@ -7,9 +7,13 @@ import {
   useState,
 } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { EyeOff, Maximize2, Monitor, RefreshCw, X } from "lucide-react";
 import { api } from "../../lib/api";
+import {
+  measureRoundedBounds,
+  shouldSyncBounds,
+  type SyncedBoundsState,
+} from "../../utils/boundsGuard";
 import type {
   NativeMstscLaunchResult,
   RdpBounds,
@@ -46,14 +50,7 @@ export const RdpSessionView = forwardRef<RdpSessionHandle, RdpSessionViewProps>(
     const inFlightConnectRef = useRef(false);
     const rafRef = useRef<number | null>(null);
     const lastBoundsRef = useRef<RdpBounds>({ x: 0, y: 0, width: 100, height: 100 });
-    const lastSyncedRef = useRef<{
-      x: number;
-      y: number;
-      width: number;
-      height: number;
-      visible: boolean;
-      windowLabel: string;
-    } | null>(null);
+    const lastSyncedRef = useRef<SyncedBoundsState | null>(null);
 
     const [mode, setMode] = useState<"embedded" | "native_mstsc">(
       defaultMultiMonitor ? "native_mstsc" : "embedded",
@@ -70,15 +67,12 @@ export const RdpSessionView = forwardRef<RdpSessionHandle, RdpSessionViewProps>(
     const measurePhysicalBounds = useCallback((): RdpBounds | null => {
       const el = surfaceRef.current;
       if (!el) return null;
-      const rect = el.getBoundingClientRect();
-      if (rect.width < 50 || rect.height < 50) return null;
-      const dpr = window.devicePixelRatio || 1;
-      const measured: RdpBounds = {
-        x: Math.round(rect.left * dpr),
-        y: Math.round(rect.top * dpr),
-        width: Math.max(100, Math.round(rect.width * dpr)),
-        height: Math.max(100, Math.round(rect.height * dpr)),
-      };
+      const measured = measureRoundedBounds(
+        el.getBoundingClientRect(),
+        window.devicePixelRatio || 1,
+        100,
+      );
+      if (!measured) return null;
       lastBoundsRef.current = measured;
       return measured;
     }, []);
@@ -90,20 +84,7 @@ export const RdpSessionView = forwardRef<RdpSessionHandle, RdpSessionViewProps>(
           rafRef.current = null;
           const b = measurePhysicalBounds();
           if (!b) return;
-          const prev = lastSyncedRef.current;
-          if (
-            prev &&
-            prev.windowLabel === windowLabel &&
-            prev.visible === visible &&
-            (!visible ||
-              (prev.x === b.x &&
-                prev.y === b.y &&
-                prev.width === b.width &&
-                prev.height === b.height))
-          ) {
-            return;
-          }
-          lastSyncedRef.current = {
+          const next: SyncedBoundsState = {
             x: b.x,
             y: b.y,
             width: b.width,
@@ -111,6 +92,10 @@ export const RdpSessionView = forwardRef<RdpSessionHandle, RdpSessionViewProps>(
             visible,
             windowLabel,
           };
+          if (!shouldSyncBounds(lastSyncedRef.current, next)) {
+            return;
+          }
+          lastSyncedRef.current = next;
           void api.rdpSyncBounds(sessionId, windowLabel, b, visible).catch(() => {});
         });
       },
@@ -239,8 +224,11 @@ export const RdpSessionView = forwardRef<RdpSessionHandle, RdpSessionViewProps>(
         mounted = false;
         void uStatus.then((fn) => fn());
         if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+        const wasVisible = lastSyncedRef.current?.visible ?? false;
         lastSyncedRef.current = null;
-        void api.rdpSyncBounds(sessionId, windowLabel, lastBoundsRef.current, false).catch(() => {});
+        if (wasVisible) {
+          void api.rdpSyncBounds(sessionId, windowLabel, lastBoundsRef.current, false).catch(() => {});
+        }
       };
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [sessionId]);
@@ -263,12 +251,9 @@ export const RdpSessionView = forwardRef<RdpSessionHandle, RdpSessionViewProps>(
       const ro = new ResizeObserver(trigger);
       ro.observe(el);
       window.addEventListener("resize", trigger);
-      const win = getCurrentWindow();
-      const unlistenMove = win.onMoved(trigger);
       return () => {
         ro.disconnect();
         window.removeEventListener("resize", trigger);
-        void unlistenMove.then((fn) => fn());
       };
     }, [connectRdp, isObscured, isFullscreen, measurePhysicalBounds, mode, status, syncBounds]);
 

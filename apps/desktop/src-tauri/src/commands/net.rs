@@ -46,17 +46,20 @@ pub async fn net_probe_connection(
 ) -> Result<HostProbeResult, String> {
     let (target, timeout_ms) = {
         let mgr = state.lock_manager()?;
-        let merged = mgr.merged_workspace().map_err(|e| e.to_string())?;
-        let mc = merged
-            .connections
-            .into_iter()
-            .find(|c| c.connection.id == connection_id)
+        let vault_id = mgr
+            .find_connection_vault(connection_id)
+            .map_err(|e| e.to_string())?;
+        let conn = mgr
+            .store(vault_id)
+            .map_err(|e| e.to_string())?
+            .get_connection(connection_id)
+            .map_err(|e| e.to_string())?
             .ok_or_else(|| format!("Connexion introuvable : {connection_id}"))?;
         let timeout_ms = state
             .lock_settings()
             .map(|s| s.status_probe_timeout_ms)
             .unwrap_or(1800);
-        (extract_probe_target(&mc.connection), timeout_ms)
+        (extract_probe_target(&conn), timeout_ms)
     };
 
     let result = match target {
@@ -205,22 +208,21 @@ pub async fn net_wol_wake_and_wait(
 ) -> Result<(), String> {
     let (wol_config, probe_host, probe_port, conn_name) = {
         let mgr = state.lock_manager()?;
-        let merged = mgr.merged_workspace().map_err(|e| e.to_string())?;
-        let mc = merged
-            .connections
-            .into_iter()
-            .find(|c| c.connection.id == connection_id)
+        let vault_id = mgr
+            .find_connection_vault(connection_id)
+            .map_err(|e| e.to_string())?;
+        let conn = mgr
+            .store(vault_id)
+            .map_err(|e| e.to_string())?
+            .get_connection(connection_id)
+            .map_err(|e| e.to_string())?
             .ok_or_else(|| format!("Connexion introuvable : {connection_id}"))?;
-        let wol = mc.connection.wol.clone().ok_or_else(|| {
+        let wol = conn.wol.clone().ok_or_else(|| {
             "Aucun paramètre Wake-on-LAN configuré sur cette connexion".to_string()
         })?;
-        let (host, port) = extract_probe_target(&mc.connection).unwrap_or_else(|| {
-            (
-                mc.connection.host.clone(),
-                mc.connection.effective_port().unwrap_or(22),
-            )
-        });
-        (wol, host, port, mc.connection.name)
+        let (host, port) = extract_probe_target(&conn)
+            .unwrap_or_else(|| (conn.host.clone(), conn.effective_port().unwrap_or(22)));
+        (wol, host, port, conn.name)
     };
 
     let token = CancelToken::new();

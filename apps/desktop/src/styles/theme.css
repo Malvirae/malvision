@@ -14,13 +14,13 @@
   --aurora-3: rgba(124, 58, 237, 0.28);
   --aurora-4: rgba(37, 99, 235, 0.22);
 
-  --lg-island-bg: rgba(16, 20, 34, 0.52);
-  --lg-card-bg: rgba(22, 27, 44, 0.48);
-  --lg-card-hover-bg: rgba(32, 39, 62, 0.64);
-  --lg-pill-bg: rgba(20, 25, 42, 0.58);
-  --lg-modal-bg: rgba(15, 19, 32, 0.74);
-  --lg-menu-bg: rgba(16, 20, 34, 0.80);
-  --lg-tab-active-bg: rgba(38, 46, 74, 0.76);
+  --lg-island-bg: linear-gradient(180deg, rgba(16, 21, 36, 0.86) 0%, rgba(11, 15, 27, 0.90) 100%);
+  --lg-card-bg: rgba(21, 27, 45, 0.72);
+  --lg-card-hover-bg: rgba(32, 40, 66, 0.84);
+  --lg-pill-bg: rgba(19, 25, 42, 0.82);
+  --lg-modal-bg: rgba(14, 18, 32, 0.86);
+  --lg-menu-bg: rgba(15, 20, 35, 0.90);
+  --lg-tab-active-bg: rgba(36, 45, 74, 0.88);
 
   --lg-border-gradient: linear-gradient(
     135deg,
@@ -96,13 +96,13 @@
   --aurora-3: rgba(167, 139, 250, 0.38);
   --aurora-4: rgba(244, 114, 182, 0.22);
 
-  --lg-island-bg: rgba(255, 255, 255, 0.56);
-  --lg-card-bg: rgba(255, 255, 255, 0.62);
-  --lg-card-hover-bg: rgba(255, 255, 255, 0.86);
-  --lg-pill-bg: rgba(255, 255, 255, 0.66);
-  --lg-modal-bg: rgba(255, 255, 255, 0.80);
-  --lg-menu-bg: rgba(255, 255, 255, 0.84);
-  --lg-tab-active-bg: rgba(255, 255, 255, 0.90);
+  --lg-island-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, rgba(246, 249, 255, 0.86) 100%);
+  --lg-card-bg: rgba(255, 255, 255, 0.78);
+  --lg-card-hover-bg: rgba(255, 255, 255, 0.94);
+  --lg-pill-bg: rgba(255, 255, 255, 0.84);
+  --lg-modal-bg: rgba(255, 255, 255, 0.88);
+  --lg-menu-bg: rgba(255, 255, 255, 0.92);
+  --lg-tab-active-bg: rgba(255, 255, 255, 0.96);
 
   --lg-border-gradient: linear-gradient(
     135deg,
@@ -177,14 +177,21 @@ body,
   font-family: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
   user-select: none;
+  cursor: default;
 }
 
 .font-mono-code {
   font-family: "Cascadia Code", "JetBrains Mono", "Consolas", ui-monospace, monospace;
 }
 
-.allow-select {
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]),
+textarea,
+[contenteditable="true"],
+.allow-select,
+.xterm,
+.xterm-screen {
   user-select: text;
+  cursor: text;
 }
 
 .motion-fast {

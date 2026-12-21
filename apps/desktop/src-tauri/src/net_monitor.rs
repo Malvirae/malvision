@@ -31,6 +31,21 @@ impl NetMonitorState {
         }
     }
 
+    /// Inserts probe results and returns only entries whose `(state, latency_ms, detail)` changed.
+    pub fn upsert_results_changed(&mut self, results: &[HostProbeResult]) -> Vec<HostProbeResult> {
+        let mut changed = Vec::new();
+        for r in results {
+            let is_changed = self.statuses.get(&r.connection_id).is_none_or(|prev| {
+                prev.state != r.state || prev.latency_ms != r.latency_ms || prev.detail != r.detail
+            });
+            self.statuses.insert(r.connection_id, r.clone());
+            if is_changed {
+                changed.push(r.clone());
+            }
+        }
+        changed
+    }
+
     pub fn register_diag(&mut self, diag_id: String, token: CancelToken) {
         if let Some(prev) = self.diag_tokens.insert(diag_id, token) {
             prev.cancel();
@@ -170,11 +185,15 @@ pub async fn run_probe_all(app: &AppHandle) -> Result<Vec<HostProbeResult>, Stri
         });
     }
 
-    if let Ok(mut net) = state.lock_net() {
-        net.upsert_results(&results);
-    }
+    let changed = if let Ok(mut net) = state.lock_net() {
+        net.upsert_results_changed(&results)
+    } else {
+        Vec::new()
+    };
 
-    let _ = app.emit("net:probe-results", &results);
+    if !changed.is_empty() {
+        let _ = app.emit("net:probe-results", &changed);
+    }
     Ok(results)
 }
 
@@ -204,4 +223,49 @@ pub fn spawn_net_monitor_loop(app: AppHandle) {
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn probe(id: ConnectionId, state: ProbeState, latency_ms: Option<u32>) -> HostProbeResult {
+        HostProbeResult {
+            connection_id: id,
+            state,
+            latency_ms,
+            checked_at: Utc::now(),
+            detail: None,
+        }
+    }
+
+    #[test]
+    fn upsert_results_changed_filters_unchanged_probes() {
+        let mut monitor = NetMonitorState::default();
+        let id_a = ConnectionId::new();
+        let id_b = ConnectionId::new();
+
+        let first = vec![
+            probe(id_a, ProbeState::Online, Some(12)),
+            probe(id_b, ProbeState::Offline, None),
+        ];
+        assert_eq!(monitor.upsert_results_changed(&first).len(), 2);
+
+        // Only checked_at changed -> 0 emitted diffs
+        let identical = vec![
+            probe(id_a, ProbeState::Online, Some(12)),
+            probe(id_b, ProbeState::Offline, None),
+        ];
+        assert!(monitor.upsert_results_changed(&identical).is_empty());
+
+        // Latency change on A only -> 1 emitted diff
+        let latency_changed = vec![
+            probe(id_a, ProbeState::Online, Some(18)),
+            probe(id_b, ProbeState::Offline, None),
+        ];
+        let diff = monitor.upsert_results_changed(&latency_changed);
+        assert_eq!(diff.len(), 1);
+        assert_eq!(diff[0].connection_id, id_a);
+        assert_eq!(diff[0].latency_ms, Some(18));
+    }
 }

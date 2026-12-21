@@ -231,6 +231,14 @@ pub(crate) unsafe fn apply_rdp_configuration(
             let _ = put_bool(&adv, 904, true);
             let _ = put_i32(&adv, 136, 0);
             let _ = put_bool(&adv, 920, false);
+            // Borner les caches bitmap MsTscAx (offsets vérifiés dans mstscax.dll TypeLib)
+            // pour éviter ~30+ Mo d'empreinte résidente par session RDP.
+            let _ = put_i32(&adv, 72, 0);
+            let _ = put_i32(&adv, 800, 0);
+            let _ = put_i32(&adv, 520, 4);
+            let _ = put_i32(&adv, 1032, 6);
+            let _ = put_i32(&adv, 1048, 8);
+            let _ = put_i32(&adv, 1288, 8);
 
             if let Some(pw) = config.password.as_ref()
                 && !pw.expose_secret().is_empty()

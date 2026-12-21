@@ -139,7 +139,7 @@ export function App() {
 
   if (loading || !bootstrap) {
     return (
-      <div className="obsidian-shell h-screen w-screen flex items-center justify-center text-xs text-[var(--text-secondary)]">
+      <div className="obsidian-shell h-screen w-screen flex items-center justify-center text-xs text-[var(--text-secondary)] select-none cursor-default">
         <AmbientBackdrop />
         <span className="relative z-10">Chargement de Malvision 2.0…</span>
       </div>
@@ -147,7 +147,7 @@ export function App() {
   }
 
   return (
-    <div className="obsidian-shell h-screen w-screen flex flex-col p-2.5 gap-2.5 text-[var(--text-primary)] overflow-hidden">
+    <div className="obsidian-shell h-screen w-screen flex flex-col p-2.5 gap-2.5 text-[var(--text-primary)] overflow-hidden select-none cursor-default">
       <AmbientBackdrop />
       <Titlebar
         appVersion={updater.appVersion}

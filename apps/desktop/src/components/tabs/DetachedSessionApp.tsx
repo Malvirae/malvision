@@ -103,7 +103,7 @@ export function DetachedSessionApp({ sessionId }: DetachedSessionAppProps) {
   }, [isAppLocked, session?.protocol, session?.session_id, windowLabel]);
 
   return (
-    <div className="obsidian-shell h-screen w-screen flex flex-col p-2.5 gap-2.5 text-[var(--text-primary)] overflow-hidden">
+    <div className="obsidian-shell h-screen w-screen flex flex-col p-2.5 gap-2.5 text-[var(--text-primary)] overflow-hidden select-none cursor-default">
       <AmbientBackdrop />
       <header
         data-tauri-drag-region

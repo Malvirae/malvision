@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import { Check, Copy, Lock, Play, Power, Star, User, Users, Zap } from "lucide-react";
 import { useSpotlight } from "../../hooks/useSpotlight";
 import { formatHostPort } from "../../lib/protocols";
@@ -22,7 +22,7 @@ interface ConnectionCardProps {
   onContextMenu: (x: number, y: number) => void;
 }
 
-export function ConnectionCard({
+export const ConnectionCard = memo(function ConnectionCard({
   item,
   probe,
   index = 0,
@@ -194,4 +194,4 @@ export function ConnectionCard({
       </div>
     </div>
   );
-}
+});

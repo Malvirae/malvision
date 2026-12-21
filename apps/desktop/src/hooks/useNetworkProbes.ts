@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { netApi } from "../lib/netApi";
+import {
+  PROBE_BATCH_INTERVAL_MS,
+  createProbeBatcher,
+  mergeProbeStatuses,
+} from "../utils/probeBatcher";
 import type {
   HostProbeResult,
   MergedConnection,
@@ -47,28 +52,28 @@ export function useNetworkProbes({
 
   useEffect(() => {
     let active = true;
+    const batcher = createProbeBatcher<HostProbeResult>((batch) => {
+      if (!active) return;
+      setStatuses((prev) => mergeProbeStatuses(prev, batch));
+    }, PROBE_BATCH_INTERVAL_MS);
+
     void netApi
       .getProbeStatuses()
       .then((list) => {
         if (!active) return;
-        const next = new Map<string, HostProbeResult>();
-        for (const r of list) next.set(r.connection_id, r);
-        setStatuses(next);
+        setStatuses((prev) => mergeProbeStatuses(prev, list));
       })
       .catch(() => {});
 
     const unlisten = listen<HostProbeResult[]>("net:probe-results", (ev) => {
       if (!active) return;
-      setStatuses((prev) => {
-        const next = new Map(prev);
-        for (const r of ev.payload) next.set(r.connection_id, r);
-        return next;
-      });
+      batcher.push(ev.payload);
     });
 
     const mapRef = wolUnlistenersRef.current;
     return () => {
       active = false;
+      batcher.dispose();
       void unlisten.then((fn) => fn());
       for (const fns of mapRef.values()) {
         for (const fn of fns) fn();
@@ -81,11 +86,7 @@ export function useNetworkProbes({
     setIsScanning(true);
     try {
       const res = await netApi.probeAllNow();
-      setStatuses((prev) => {
-        const next = new Map(prev);
-        for (const r of res) next.set(r.connection_id, r);
-        return next;
-      });
+      setStatuses((prev) => mergeProbeStatuses(prev, res));
     } catch (err) {
       pushToastRef.current("Erreur scan réseau", "error", String(err));
     } finally {
@@ -108,11 +109,7 @@ export function useNetworkProbes({
     });
     try {
       const res = await netApi.probeConnection(connectionId);
-      setStatuses((prev) => {
-        const next = new Map(prev);
-        next.set(connectionId, res);
-        return next;
-      });
+      setStatuses((prev) => mergeProbeStatuses(prev, [res]));
     } catch (err) {
       pushToastRef.current("Sonde impossible", "error", String(err));
     }

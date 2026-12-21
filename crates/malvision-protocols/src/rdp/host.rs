@@ -1,17 +1,18 @@
 use std::ffi::c_void;
-use std::sync::OnceLock;
 
 use tokio::sync::mpsc::UnboundedSender;
 use windows::Win32::Foundation::{HWND, S_OK};
 use windows::Win32::System::Com::{IConnectionPoint, IConnectionPointContainer};
-use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress, LoadLibraryW};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::Ole::{IOleInPlaceObject, IOleObject, OLECLOSE_NOSAVE};
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DestroyWindow, SetParent, WINDOW_EX_STYLE, WS_CHILD, WS_CLIPCHILDREN,
     WS_CLIPSIBLINGS, WS_VISIBLE,
 };
-use windows_core::{HRESULT, IUnknown, Interface, PCWSTR, s, w};
+use windows_core::{HRESULT, IUnknown, Interface, w};
 
 use crate::error::{ProtocolError, ProtocolResult};
+use crate::rdp::bounds::RdpBoundsTracker;
 use crate::rdp::config::{RdpHostBounds, RdpHostEvent, RdpSessionConfig};
 use crate::rdp::events::{DIID_IMS_TSC_AX_EVENTS, RdpEventSink};
 use crate::rdp::vtable::{
@@ -19,55 +20,15 @@ use crate::rdp::vtable::{
     put_i32, query_interface, vtable_entry,
 };
 use crate::rdp::win32_layer::{
-    ensure_parent_clipping, hide_rdp_hwnd, is_valid_hwnd, position_and_show_rdp_hwnd,
+    RDP_CONTROL_IDENTIFIERS, ensure_atl_initialized, ensure_parent_clipping, hide_rdp_hwnd,
+    install_rdp_subclass, is_valid_hwnd, position_and_show_rdp_hwnd, release_com_and_trim_memory,
+    remove_rdp_subclass,
 };
-
-type AtlAxWinInitFn = unsafe extern "system" fn() -> i32;
-type AtlAxGetControlFn = unsafe extern "system" fn(HWND, *mut Option<IUnknown>) -> HRESULT;
-
-const RDP_CONTROL_IDENTIFIERS: &[PCWSTR] = &[
-    w!("{3F859AA3-C2D4-4FAA-B0E4-FD0C9C4E5E3A}"),
-    w!("{1DF7C823-B2D4-4B54-975A-F2AC5D7CF8B8}"),
-    w!("{A0C63C30-F08D-4AB4-907C-34905D770C7D}"),
-    w!("{8B918B82-7985-4C24-89DF-C33AD2BBFBCD}"),
-    w!("{A3BC03A0-041D-42E3-AD22-882B7865C9C5}"),
-    w!("MsTscAx.MsTscAx.13"),
-    w!("MsTscAx.MsTscAx.12"),
-    w!("MsTscAx.MsTscAx.11"),
-    w!("MsTscAx.MsTscAx.10"),
-    w!("MsTscAx.MsTscAx.9"),
-];
-
-#[derive(Clone, Copy)]
-struct AtlProcs {
-    get_control: AtlAxGetControlFn,
-}
-
-static ATL_INIT: OnceLock<Result<AtlProcs, String>> = OnceLock::new();
-
-fn ensure_atl_initialized() -> ProtocolResult<AtlProcs> {
-    let res = ATL_INIT.get_or_init(|| unsafe {
-        let atl_mod = LoadLibraryW(w!("atl.dll"))
-            .map_err(|e| format!("Impossible de charger atl.dll : {e}"))?;
-        let init_proc = GetProcAddress(atl_mod, s!("AtlAxWinInit"))
-            .ok_or_else(|| "AtlAxWinInit introuvable dans atl.dll".to_string())?;
-        let get_ctrl_proc = GetProcAddress(atl_mod, s!("AtlAxGetControl"))
-            .ok_or_else(|| "AtlAxGetControl introuvable dans atl.dll".to_string())?;
-
-        let atl_ax_win_init: AtlAxWinInitFn = std::mem::transmute(init_proc);
-        let get_control: AtlAxGetControlFn = std::mem::transmute(get_ctrl_proc);
-        if atl_ax_win_init() == 0 {
-            return Err("Échec de AtlAxWinInit()".to_string());
-        }
-        Ok(AtlProcs { get_control })
-    });
-    res.clone().map_err(ProtocolError::Rdp)
-}
 
 pub struct RdpNativeHost {
     pub(crate) parent_hwnd: HWND,
     pub(crate) ax_hwnd: HWND,
-    pub(crate) rdp_client: IUnknown,
+    pub(crate) rdp_client: Option<IUnknown>,
     connection_point: Option<IConnectionPoint>,
     advise_cookie: u32,
     event_sink: Option<IUnknown>,
@@ -75,8 +36,7 @@ pub struct RdpNativeHost {
     pub(crate) custom_resolution: Option<(u32, u32)>,
     pub(crate) multi_monitor: bool,
     pub(crate) last_display_size: Option<(u32, u32)>,
-    last_bounds: RdpHostBounds,
-    last_visible: bool,
+    bounds_tracker: RdpBoundsTracker,
 }
 
 impl RdpNativeHost {
@@ -132,6 +92,8 @@ impl RdpNativeHost {
                 ProtocolError::Rdp("Contrôle ActiveX MsTscAx / IMsRdpClient9 indisponible".into())
             })?;
 
+            install_rdp_subclass(created_hwnd);
+
             let cpc = rdp_client
                 .cast::<IConnectionPointContainer>()
                 .map_err(|e| ProtocolError::Rdp(format!("IConnectionPointContainer : {e}")))?;
@@ -148,7 +110,7 @@ impl RdpNativeHost {
             Ok(Self {
                 parent_hwnd,
                 ax_hwnd: created_hwnd,
-                rdp_client,
+                rdp_client: Some(rdp_client),
                 connection_point: Some(cp),
                 advise_cookie,
                 event_sink: Some(sink_unk),
@@ -156,20 +118,27 @@ impl RdpNativeHost {
                 custom_resolution: None,
                 multi_monitor: false,
                 last_display_size: None,
-                last_bounds: bounds,
-                last_visible: true,
+                bounds_tracker: RdpBoundsTracker::new(bounds, true),
             })
         }
     }
 
+    #[inline]
+    pub(crate) fn client_ref(&self) -> Option<&IUnknown> {
+        self.rdp_client.as_ref()
+    }
+
     pub fn apply_configuration(&mut self, config: &RdpSessionConfig) -> ProtocolResult<()> {
+        let client = self
+            .rdp_client
+            .as_ref()
+            .ok_or_else(|| ProtocolError::Rdp("Contrôle ActiveX RDP détruit".into()))?;
         self.dynamic_resolution = config.dynamic_resolution;
         self.custom_resolution = config.custom_resolution;
         self.multi_monitor = config.multi_monitor;
         self.last_display_size = None;
         unsafe {
-            apply_rdp_configuration(&self.rdp_client, self.parent_hwnd, config)
-                .map_err(ProtocolError::Rdp)
+            apply_rdp_configuration(client, self.parent_hwnd, config).map_err(ProtocolError::Rdp)
         }
     }
 
@@ -178,37 +147,49 @@ impl RdpNativeHost {
             return Err(ProtocolError::Rdp("Session RDP déjà active".into()));
         }
         self.apply_configuration(config)?;
+        let client = self
+            .rdp_client
+            .as_ref()
+            .ok_or_else(|| ProtocolError::Rdp("Contrôle ActiveX RDP détruit".into()))?;
 
         unsafe {
             type ConnectFn = unsafe extern "system" fn(*mut c_void) -> HRESULT;
-            let connect_fn: ConnectFn = std::mem::transmute(vtable_entry(&self.rdp_client, 264));
-            let hr = connect_fn(self.rdp_client.as_raw());
+            let connect_fn: ConnectFn = std::mem::transmute(vtable_entry(client, 264));
+            let hr = connect_fn(client.as_raw());
             if hr != S_OK {
                 return Err(ProtocolError::Rdp(format!(
                     "IMsRdpClient::Connect() échoué (HRESULT 0x{:08X})",
                     hr.0 as u32
                 )));
             }
-            if !config.multi_monitor {
-                position_and_show_rdp_hwnd(self.parent_hwnd, self.ax_hwnd, self.last_bounds, true);
+            if !config.multi_monitor
+                && let Some(bounds) = self.bounds_tracker.last_bounds()
+            {
+                position_and_show_rdp_hwnd(self.parent_hwnd, self.ax_hwnd, bounds, true);
             }
             self.focus();
             Ok(())
         }
     }
 
-    #[must_use]
-    pub fn connection_state(&self) -> i16 {
+    unsafe fn raw_connection_state(client: &IUnknown) -> i16 {
         unsafe {
             type GetConnectedFn = unsafe extern "system" fn(*mut c_void, *mut i16) -> HRESULT;
-            let func: GetConnectedFn = std::mem::transmute(vtable_entry(&self.rdp_client, 136));
+            let func: GetConnectedFn = std::mem::transmute(vtable_entry(client, 136));
             let mut state: i16 = 0;
-            if func(self.rdp_client.as_raw(), &mut state) == S_OK {
+            if func(client.as_raw(), &mut state) == S_OK {
                 state
             } else {
                 0
             }
         }
+    }
+
+    #[must_use]
+    pub fn connection_state(&self) -> i16 {
+        self.rdp_client
+            .as_ref()
+            .map_or(0, |c| unsafe { Self::raw_connection_state(c) })
     }
 
     #[must_use]
@@ -228,10 +209,9 @@ impl RdpNativeHost {
 
     /// Masque immédiatement le contrôle Win32 sans interrompre la session RDP.
     pub fn hide(&mut self) -> bool {
-        if !self.last_visible {
+        if !self.bounds_tracker.try_hide() {
             return false;
         }
-        self.last_visible = false;
         unsafe {
             hide_rdp_hwnd(self.parent_hwnd, self.ax_hwnd);
         }
@@ -243,27 +223,25 @@ impl RdpNativeHost {
         if self.multi_monitor && self.is_active() {
             return None;
         }
-        if self.last_visible == visible && (!visible || self.last_bounds == bounds) {
-            return None;
-        }
-        self.last_bounds = bounds;
-        self.last_visible = visible;
+        let normalized = self.bounds_tracker.try_update(bounds, visible)?;
         unsafe {
             if !is_valid_hwnd(self.ax_hwnd) {
                 return None;
             }
-            let w = bounds.width.max(50);
-            let h = bounds.height.max(50);
             if visible {
-                position_and_show_rdp_hwnd(self.parent_hwnd, self.ax_hwnd, bounds, false);
+                position_and_show_rdp_hwnd(self.parent_hwnd, self.ax_hwnd, normalized, false);
             } else {
                 hide_rdp_hwnd(self.parent_hwnd, self.ax_hwnd);
             }
 
             let state = self.connection_state();
-            if state == 0 && self.custom_resolution.is_none() && !self.multi_monitor {
-                let _ = put_i32(&self.rdp_client, 144, w.clamp(640, 4096));
-                let _ = put_i32(&self.rdp_client, 160, h.clamp(480, 2160));
+            if state == 0
+                && self.custom_resolution.is_none()
+                && !self.multi_monitor
+                && let Some(client) = self.client_ref()
+            {
+                let _ = put_i32(client, 144, normalized.width.clamp(640, 4096));
+                let _ = put_i32(client, 160, normalized.height.clamp(480, 2160));
                 return None;
             }
             if visible
@@ -271,10 +249,13 @@ impl RdpNativeHost {
                 && !self.multi_monitor
                 && self.dynamic_resolution
                 && self.custom_resolution.is_none()
-                && w >= 640
-                && h >= 480
+                && normalized.width >= 640
+                && normalized.height >= 480
             {
-                let target = ((w as u32).clamp(640, 4096), (h as u32).clamp(480, 2160));
+                let target = (
+                    (normalized.width as u32).clamp(640, 4096),
+                    (normalized.height as u32).clamp(480, 2160),
+                );
                 if self.last_display_size != Some(target) {
                     return Some(target);
                 }
@@ -300,16 +281,15 @@ impl RdpNativeHost {
             if self.parent_hwnd != new_parent {
                 let _ = SetParent(self.ax_hwnd, Some(new_parent));
                 self.parent_hwnd = new_parent;
-                if let Some(ns3) =
-                    query_interface(&self.rdp_client, &IID_IMS_RDP_CLIENT_NON_SCRIPTABLE_3)
+                if let Some(client) = self.client_ref()
+                    && let Some(ns3) = query_interface(client, &IID_IMS_RDP_CLIENT_NON_SCRIPTABLE_3)
                 {
                     put_hwnd(&ns3, 120, new_parent);
                 }
             }
-            self.last_bounds = bounds;
-            self.last_visible = visible;
+            let normalized = self.bounds_tracker.force_set(bounds, visible);
             if visible {
-                position_and_show_rdp_hwnd(self.parent_hwnd, self.ax_hwnd, bounds, true);
+                position_and_show_rdp_hwnd(self.parent_hwnd, self.ax_hwnd, normalized, true);
                 self.focus();
             } else {
                 hide_rdp_hwnd(self.parent_hwnd, self.ax_hwnd);
@@ -327,8 +307,10 @@ impl RdpNativeHost {
             if !is_valid_hwnd(self.ax_hwnd) {
                 return;
             }
-            if self.last_visible {
-                position_and_show_rdp_hwnd(self.parent_hwnd, self.ax_hwnd, self.last_bounds, true);
+            if self.bounds_tracker.is_visible()
+                && let Some(bounds) = self.bounds_tracker.last_bounds()
+            {
+                position_and_show_rdp_hwnd(self.parent_hwnd, self.ax_hwnd, bounds, true);
                 self.focus();
             } else {
                 hide_rdp_hwnd(self.parent_hwnd, self.ax_hwnd);
@@ -336,7 +318,11 @@ impl RdpNativeHost {
         }
     }
 
+    /// Teardown COM/OLE déterministe : déconnexion, `InPlaceDeactivate`, `OLECLOSE_NOSAVE`,
+    /// `SetClientSite(None)`, `Release`, destruction du HWND et trim du Working Set Windows.
     pub fn disconnect_and_destroy(&mut self) {
+        let had_resources =
+            self.rdp_client.is_some() || !self.ax_hwnd.is_invalid() || self.event_sink.is_some();
         unsafe {
             if let Some(sink_unk) = &self.event_sink {
                 RdpEventSink::deactivate(sink_unk);
@@ -348,16 +334,33 @@ impl RdpNativeHost {
                 self.advise_cookie = 0;
             }
             self.event_sink = None;
-            if self.is_active() {
-                type DisconnectFn = unsafe extern "system" fn(*mut c_void) -> HRESULT;
-                let disc_fn: DisconnectFn =
-                    std::mem::transmute(vtable_entry(&self.rdp_client, 272));
-                let _ = disc_fn(self.rdp_client.as_raw());
+
+            if let Some(client) = self.rdp_client.take() {
+                if Self::raw_connection_state(&client) != 0 {
+                    type DisconnectFn = unsafe extern "system" fn(*mut c_void) -> HRESULT;
+                    let disc_fn: DisconnectFn = std::mem::transmute(vtable_entry(&client, 272));
+                    let _ = disc_fn(client.as_raw());
+                }
+                if let Ok(inplace) = client.cast::<IOleInPlaceObject>() {
+                    let _ = inplace.UIDeactivate();
+                    let _ = inplace.InPlaceDeactivate();
+                }
+                if let Ok(ole) = client.cast::<IOleObject>() {
+                    let _ = ole.Close(OLECLOSE_NOSAVE);
+                    let _ = ole.SetClientSite(None);
+                }
+                drop(client);
             }
+
             if !self.ax_hwnd.is_invalid() {
                 let hwnd = self.ax_hwnd;
                 self.ax_hwnd = HWND::default();
+                remove_rdp_subclass(hwnd);
                 let _ = DestroyWindow(hwnd);
+            }
+
+            if had_resources {
+                release_com_and_trim_memory();
             }
         }
     }

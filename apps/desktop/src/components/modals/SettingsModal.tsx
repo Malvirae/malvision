@@ -95,7 +95,7 @@ export function SettingsModal({
 
   return (
     <div
-      className="glass-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-md p-4"
+      className="glass-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) handleCancel();
       }}

@@ -172,7 +172,7 @@ export function useAppUpdater({
     whatsNewOpen,
     openWhatsNew,
     closeWhatsNew,
-    appVersion: appInfo?.version ?? "2.0.6",
+    appVersion: appInfo?.version ?? "2.0.7",
     currentReleaseNotes: appInfo?.release_notes ?? "",
     releasesUrl: appInfo?.releases_url ?? "https://github.com/Malvirae/malvision/releases",
     checking,

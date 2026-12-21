@@ -275,7 +275,7 @@ export function CommandPalette({
 
   return (
     <div
-      className="glass-backdrop-in fixed inset-0 z-[90] flex items-start justify-center pt-[13vh] bg-black/45 backdrop-blur-md px-4"
+      className="glass-backdrop-in fixed inset-0 z-[90] flex items-start justify-center pt-[13vh] bg-black/50 px-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}

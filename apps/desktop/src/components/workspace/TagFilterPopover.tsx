@@ -100,7 +100,7 @@ export function TagFilterPopover({
           <div
             ref={menuRef}
             style={{ position: "fixed", top: pos.top, left: pos.left }}
-            className="lg-menu glass-modal-in z-[9999] w-56 max-h-64 overflow-y-auto rounded-2xl p-1.5 flex flex-col gap-0.5 backdrop-blur-2xl"
+            className="lg-menu glass-modal-in z-[9999] w-56 max-h-64 overflow-y-auto rounded-2xl p-1.5 flex flex-col gap-0.5"
           >
             {selectedTag && (
               <button

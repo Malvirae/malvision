@@ -14,9 +14,9 @@ use crate::commands::cred_resolver::{
 };
 use crate::commands::rdp_events::{emit_rdp_status, handle_rdp_host_event};
 use crate::rdp_manager::{
-    RdpSessionSnapshotDto, RdpStateRegistry, RdpStatusEventDto, destroy_rdp_session,
+    RdpSessionSnapshotDto, RdpStateRegistry, RdpStatusEventDto, destroy_rdp_session_async,
     insert_host_on_main, resolve_parent_hwnd_raw, run_on_main_async, set_visible_rdp_sessions,
-    sync_host_bounds_on_main, with_main_host_mut, with_main_hosts_mut,
+    sync_host_bounds_on_main, with_main_host_mut,
 };
 use crate::sessions::SessionStatus;
 use crate::state::AppState;
@@ -316,17 +316,15 @@ pub async fn rdp_send_action(
 }
 
 #[tauri::command]
-pub async fn rdp_disconnect(session_id: Uuid, app: AppHandle) -> Result<(), String> {
-    destroy_rdp_session(&app, session_id);
-    let _ = run_on_main_async(&app, move || {
-        with_main_hosts_mut(|map| {
-            if let Some(mut host) = map.remove(&session_id) {
-                host.disconnect_and_destroy();
-            }
-        });
-        Ok(())
-    })
-    .await;
+pub async fn rdp_disconnect(
+    session_id: Uuid,
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    if let Ok(mut reg) = state.lock_rdp() {
+        reg.remove_session(session_id);
+    }
+    destroy_rdp_session_async(&app, session_id).await;
     Ok(())
 }
 

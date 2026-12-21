@@ -1,6 +1,6 @@
 # Malvision 2.0
 
-![Version](https://img.shields.io/badge/version-v2.0.6-6366F1?style=flat-square)
+![Version](https://img.shields.io/badge/version-v2.0.7-6366F1?style=flat-square)
 ![Stack](https://img.shields.io/badge/Rust%20%2B%20Tauri%20v2-React%20%2F%20Tailwind-0EA5E9?style=flat-square)
 ![Platform](https://img.shields.io/badge/Windows%2011-x64-10B981?style=flat-square)
 ![Security](https://img.shields.io/badge/Zero--Trust-XChaCha20--Poly1305%20%2B%20Argon2id-F59E0B?style=flat-square)
@@ -11,7 +11,7 @@
 
 ## Points forts
 
-- **Interface *Obsidian Glass / Liquid Glass*** : fond Aurora animé, îlots translucides spéculaires, vue **Tableau Cockpit** et vue **Cartes**, inspecteur contextuel, filtre récursif des dossiers, `#tags` cliquables partout, palette de commandes `Ctrl+K` et réglages 2 colonnes.
+- **Interface *Obsidian Glass / Liquid Glass*** : fond Aurora statique haute performance (0 % CPU GPU au repos), îlots translucides spéculaires, vue **Tableau Cockpit** et vue **Cartes**, inspecteur contextuel, filtre récursif des dossiers, `#tags` cliquables partout, palette de commandes `Ctrl+K` et réglages 2 colonnes.
 - **8 protocoles natifs intégrés** :
   - **RDP** : client ActiveX `MsTscAx` natif Windows (résolution dynamique, SmartSizing, RD Gateway, redirections presse-papiers/disques/audio/imprimantes indépendantes) + mode multi-écrans natif `mstsc.exe /multimon`.
   - **SSH** : moteur 100 % pur Rust (`russh`), terminal WebGL `xterm.js`, TOFU `known_hosts.json`, JumpHost (`-J`), tunnels `-L` / `-R` / `-D`, tiroir de snippets et recherche `Ctrl+Shift+F`.
@@ -38,9 +38,9 @@ Téléchargez la version souhaitée depuis la page [**GitHub Releases**](https:/
 
 | Artefact | Usage recommandé | Emplacement des données |
 |---|---|---|
-| **`Malvision-2.0.6-Setup.exe`** | **Installation standard (recommandée)** — installeur/désinstalleur autonome *Liquid Glass* (0 DLL externe, UAC propre, raccourcis natifs) | `%LOCALAPPDATA%\MalvisionV2\` |
-| `Malvision-2.0.6-win-x64-portable.zip` | **Édition portable / clé USB** (conserve `WebView2Loader.dll` et `portable.flag` à côté de `Malvision.exe`) | `<dossier_exe>\data\` |
-| `Malvision-2.0.6-win-x64-standalone.zip` | Archive sans installeur (`Malvision.exe` + `WebView2Loader.dll`) | `%LOCALAPPDATA%\MalvisionV2\` |
+| **`Malvision-2.0.7-Setup.exe`** | **Installation standard (recommandée)** — installeur/désinstalleur autonome *Liquid Glass* (0 DLL externe, UAC propre, raccourcis natifs) | `%LOCALAPPDATA%\MalvisionV2\` |
+| `Malvision-2.0.7-win-x64-portable.zip` | **Édition portable / clé USB** (conserve `WebView2Loader.dll` et `portable.flag` à côté de `Malvision.exe`) | `<dossier_exe>\data\` |
+| `Malvision-2.0.7-win-x64-standalone.zip` | Archive sans installeur (`Malvision.exe` + `WebView2Loader.dll`) | `%LOCALAPPDATA%\MalvisionV2\` |
 | `SHA256SUMS.txt` | Empreintes de contrôle d'intégrité SHA-256 | — |
 
 ### Mises à jour automatiques (OTA)
@@ -96,7 +96,7 @@ Téléchargez la version souhaitée depuis la page [**GitHub Releases**](https:/
 powershell -ExecutionPolicy Bypass -File .\scripts\build-release.ps1
 ```
 
-Le script exécute `tsc`, `vite build` (desktop + installer-ui), `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, le build release, l'audit PE/UAC de `Malvision-2.0.6-Setup.exe`, la génération de `SHA256SUMS.txt` et un smoke test isolé de l'édition portable.
+Le script exécute `tsc`, `vite build` (desktop + installer-ui), `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, le build release, l'audit PE/UAC de `Malvision-2.0.7-Setup.exe`, la génération de `SHA256SUMS.txt` et un smoke test isolé de l'édition portable.
 
 ### Checklist de release
 

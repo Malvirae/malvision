@@ -10,6 +10,11 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { api } from "../../lib/api";
+import {
+  measureRoundedBounds,
+  shouldSyncBounds,
+  type SyncedBoundsState,
+} from "../../utils/boundsGuard";
 import type { WebBounds, WebNavEvent } from "../../types/models";
 import { PillBadge } from "../ui/Badge";
 
@@ -39,14 +44,7 @@ export function WebSessionView({
   const pendingOpenRef = useRef(false);
   const rafRef = useRef<number | null>(null);
   const lastBoundsRef = useRef<WebBounds>({ x: 0, y: 0, width: 100, height: 100 });
-  const lastSyncedRef = useRef<{
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-    visible: boolean;
-    windowLabel: string;
-  } | null>(null);
+  const lastSyncedRef = useRef<SyncedBoundsState | null>(null);
 
   const [urlInput, setUrlInput] = useState(initialUrl);
   const [opened, setOpened] = useState(false);
@@ -55,14 +53,8 @@ export function WebSessionView({
   const measureLogicalBounds = useCallback((): WebBounds | null => {
     const el = surfaceRef.current;
     if (!el) return null;
-    const rect = el.getBoundingClientRect();
-    if (rect.width < 50 || rect.height < 50) return null;
-    const measured: WebBounds = {
-      x: Math.round(rect.left),
-      y: Math.round(rect.top),
-      width: Math.max(100, Math.round(rect.width)),
-      height: Math.max(100, Math.round(rect.height)),
-    };
+    const measured = measureRoundedBounds(el.getBoundingClientRect(), 1, 100);
+    if (!measured) return null;
     lastBoundsRef.current = measured;
     return measured;
   }, []);
@@ -74,20 +66,7 @@ export function WebSessionView({
         rafRef.current = null;
         const b = measureLogicalBounds();
         if (!b) return;
-        const prev = lastSyncedRef.current;
-        if (
-          prev &&
-          prev.windowLabel === windowLabel &&
-          prev.visible === visible &&
-          (!visible ||
-            (prev.x === b.x &&
-              prev.y === b.y &&
-              prev.width === b.width &&
-              prev.height === b.height))
-        ) {
-          return;
-        }
-        lastSyncedRef.current = {
+        const next: SyncedBoundsState = {
           x: b.x,
           y: b.y,
           width: b.width,
@@ -95,6 +74,10 @@ export function WebSessionView({
           visible,
           windowLabel,
         };
+        if (!shouldSyncBounds(lastSyncedRef.current, next)) {
+          return;
+        }
+        lastSyncedRef.current = next;
         void api.webSyncBounds(sessionId, windowLabel, b, visible).catch(() => {});
       });
     },
@@ -144,8 +127,11 @@ export function WebSessionView({
       mounted = false;
       void uNav.then((fn) => fn());
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      const wasVisible = lastSyncedRef.current?.visible ?? false;
       lastSyncedRef.current = null;
-      void api.webSyncBounds(sessionId, windowLabel, lastBoundsRef.current, false).catch(() => {});
+      if (wasVisible) {
+        void api.webSyncBounds(sessionId, windowLabel, lastBoundsRef.current, false).catch(() => {});
+      }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId]);

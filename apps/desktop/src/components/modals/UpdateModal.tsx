@@ -60,7 +60,7 @@ export function UpdateModal({
 
   return (
     <div
-      className="glass-backdrop-in fixed inset-0 z-[65] flex items-center justify-center bg-black/50 backdrop-blur-md p-4"
+      className="glass-backdrop-in fixed inset-0 z-[65] flex items-center justify-center bg-black/50 p-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !installing) onLater();
       }}
@@ -134,7 +134,7 @@ export function UpdateModal({
               </div>
               <div className="h-2.5 rounded-full bg-white/10 border border-white/10 overflow-hidden p-0.5">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#4F46E5] via-[#6366F1] to-[#22D3EE] transition-all duration-200"
+                  className="h-full rounded-full bg-gradient-to-r from-[#4F46E5] via-[#6366F1] to-[#22D3EE] transition-[width] duration-200"
                   style={{ width: `${Math.max(4, pct)}%` }}
                 />
               </div>

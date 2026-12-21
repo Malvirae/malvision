@@ -1,4 +1,4 @@
-import { useState, type DragEvent } from "react";
+import { memo, useState, type DragEvent } from "react";
 import { ChevronRight, Folder, FolderOpen, Lock, Star, Zap } from "lucide-react";
 import type { FolderTreeNode } from "../../lib/tree";
 import type { HostProbeResult, MergedConnection, MergedFolder } from "../../types/models";
@@ -26,7 +26,7 @@ interface TreeNodeProps {
   onMoveItem: (payload: DragPayload, targetFolderId: string | null) => void;
 }
 
-export function TreeNode({
+export const TreeNode = memo(function TreeNode({
   node,
   depth,
   expandedIds,
@@ -164,9 +164,9 @@ export function TreeNode({
       )}
     </div>
   );
-}
+});
 
-export function ConnectionTreeRow({
+export const ConnectionTreeRow = memo(function ConnectionTreeRow({
   item,
   probe,
   depth,
@@ -235,4 +235,4 @@ export function ConnectionTreeRow({
       )}
     </div>
   );
-}
+});

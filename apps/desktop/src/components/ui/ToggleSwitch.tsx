@@ -21,7 +21,7 @@ export function ToggleSwitch({
       onClick={() => {
         if (!disabled) onChange(!checked);
       }}
-      className={`motion-fast relative inline-flex h-[22px] w-10 shrink-0 items-center rounded-full border p-0.5 transition-all duration-200 ${
+      className={`motion-fast relative inline-flex h-[22px] w-10 shrink-0 items-center rounded-full border p-0.5 transition-[background-color,border-color,box-shadow] duration-200 ${
         disabled ? "opacity-45 cursor-not-allowed" : "cursor-pointer"
       } ${
         checked

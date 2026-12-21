@@ -76,7 +76,7 @@ export function SshTunnelsPopover({ tunnels }: SshTunnelsPopoverProps) {
         createPortal(
           <div
             ref={panelRef}
-            className="lg-menu glass-modal-in z-[9999] w-80 rounded-2xl p-3 flex flex-col gap-2 text-xs backdrop-blur-2xl"
+            className="lg-menu glass-modal-in z-[9999] w-80 rounded-2xl p-3 flex flex-col gap-2 text-xs"
             style={{ position: "fixed", top: pos.top, left: pos.left }}
           >
             <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
