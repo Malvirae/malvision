@@ -7,7 +7,9 @@ use windows::Win32::System::Com::{DISPATCH_FLAGS, DISPPARAMS, EXCEPINFO, IDispat
 use windows::Win32::System::Variant::{VARIANT, VT_BYREF, VT_I2, VT_I4, VT_UI4};
 use windows_core::{GUID, HRESULT, IUnknown, Interface, PCWSTR};
 
-use crate::rdp::config::{RdpHostEvent, fallback_disconnect_reason};
+use crate::rdp::config::{
+    LogonErrorClassification, RdpHostEvent, classify_logon_error, fallback_disconnect_reason,
+};
 
 pub const DIID_IMS_TSC_AX_EVENTS: GUID = GUID::from_u128(0x336d5562_efa8_482e_8cb3_c5c0fc7a7db6);
 
@@ -220,7 +222,7 @@ unsafe extern "system" fn sink_invoke(
             }
             10 => {
                 let code = first_int_arg();
-                let _ = obj.event_tx.send(RdpHostEvent::Error(format!(
+                let _ = obj.event_tx.send(RdpHostEvent::FatalError(format!(
                     "Erreur fatale RDP (code={code})"
                 )));
             }
@@ -241,9 +243,16 @@ unsafe extern "system" fn sink_invoke(
             }
             22 => {
                 let code = first_int_arg();
-                let _ = obj.event_tx.send(RdpHostEvent::Error(format!(
-                    "Erreur d'ouverture de session RDP ({code})"
-                )));
+                match classify_logon_error(code) {
+                    LogonErrorClassification::Informational => {
+                        tracing::debug!(code, "RDP OnLogonError informational code ignored");
+                    }
+                    LogonErrorClassification::Warning(message) => {
+                        let _ = obj
+                            .event_tx
+                            .send(RdpHostEvent::LogonNotice { code, message });
+                    }
+                }
             }
             _ => {}
         }

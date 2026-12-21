@@ -107,18 +107,33 @@ pub(crate) async fn handle_rdp_host_event(
             );
         }
         RdpHostEvent::Disconnected { code, reason } => {
-            let exact_reason = run_on_main_async(app, move || {
-                let mut resolved = reason;
+            let exact_reason_opt = run_on_main_async(app, move || {
+                let mut resolved = Some(reason);
                 with_main_hosts_mut(|map| {
+                    if let Some(host) = map.get(&session_id)
+                        && host.connection_state() == 2
+                    {
+                        tracing::debug!(
+                            session_id = %session_id,
+                            code,
+                            "RDP OnDisconnected ignored while auto-reconnect is active (state=2)"
+                        );
+                        resolved = None;
+                        return;
+                    }
                     if let Some(mut host) = map.remove(&session_id) {
-                        resolved = host.describe_disconnect(code);
+                        resolved = Some(host.describe_disconnect(code));
                         host.disconnect_and_destroy();
                     }
                 });
                 Ok(resolved)
             })
             .await
-            .unwrap_or_else(|_| "Session RDP terminée".to_string());
+            .unwrap_or_else(|_| Some("Session RDP terminée".to_string()));
+
+            let Some(exact_reason) = exact_reason_opt else {
+                return;
+            };
 
             let next_status = if malvision_protocols::rdp::is_normal_disconnect_code(code) {
                 SessionStatus::Disconnected
@@ -145,7 +160,15 @@ pub(crate) async fn handle_rdp_host_event(
                 },
             );
         }
-        RdpHostEvent::Error(msg) => {
+        RdpHostEvent::LogonNotice { code, message } => {
+            tracing::info!(
+                session_id = %session_id,
+                code,
+                %message,
+                "RDP logon notice (non-fatal)"
+            );
+        }
+        RdpHostEvent::FatalError(msg) => {
             destroy_rdp_session_async(app, session_id).await;
             if let Ok(mut reg) = state.lock_rdp() {
                 reg.update_status(session_id, SessionStatus::Error, Some(msg.clone()), None);

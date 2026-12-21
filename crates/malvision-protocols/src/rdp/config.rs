@@ -59,10 +59,43 @@ impl fmt::Debug for RdpSessionConfig {
 pub enum RdpHostEvent {
     Connecting,
     Connected,
-    Disconnected { code: i32, reason: String },
+    Disconnected {
+        code: i32,
+        reason: String,
+    },
     AutoReconnecting,
     FullscreenChanged(bool),
-    Error(String),
+    /// Notification/avertissement non fatal émis par `OnLogonError(code > 0)`.
+    LogonNotice {
+        code: i32,
+        message: String,
+    },
+    /// Erreur fatale émise uniquement par `OnFatalError` (DISPID 10).
+    FatalError(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LogonErrorClassification {
+    /// Codes informatifs Microsoft (`<= 0`, dont `-2` `LOGON_MSG_SESSION_CONTINUE`, `-3`..`-7`, `0`).
+    Informational,
+    /// Notification/avertissement non fatal d'ouverture de session (`> 0`).
+    Warning(String),
+}
+
+#[must_use]
+pub fn classify_logon_error(code: i32) -> LogonErrorClassification {
+    if code <= 0 {
+        return LogonErrorClassification::Informational;
+    }
+    let msg = match code {
+        1 => "Mot de passe expiré ou changement requis lors de l'ouverture de session Windows."
+            .to_string(),
+        2 => "Échec ou avertissement d'ouverture de session Windows (code=2).".to_string(),
+        3 => "Notification d'ouverture de session Windows (code=3).".to_string(),
+        4 => "Mise à jour de statut d'ouverture de session Windows (code=4).".to_string(),
+        _ => format!("Notification d'ouverture de session Windows (code={code})."),
+    };
+    LogonErrorClassification::Warning(msg)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -280,5 +313,30 @@ mod tests {
         );
         assert_eq!((dom.as_str(), usr.as_str()), ("OVERRIDE", "admin"));
         assert_eq!(src, RdpIdentitySource::PersonalOverride);
+    }
+
+    #[test]
+    fn classify_logon_error_ignores_informational_codes() {
+        for code in [-2, -3, -4, -5, -6, -7, -1, -100, 0] {
+            assert_eq!(
+                classify_logon_error(code),
+                LogonErrorClassification::Informational,
+                "code={code} doit être ignoré comme informatif"
+            );
+        }
+    }
+
+    #[test]
+    fn classify_logon_error_formats_positive_codes_as_non_fatal_warnings() {
+        for code in [1, 2, 3, 4, 42] {
+            match classify_logon_error(code) {
+                LogonErrorClassification::Warning(msg) => {
+                    assert!(!msg.trim().is_empty(), "code={code} message vide");
+                }
+                LogonErrorClassification::Informational => {
+                    panic!("code={code} aurait dû être classé en Warning");
+                }
+            }
+        }
     }
 }

@@ -219,9 +219,13 @@ pub(crate) unsafe fn apply_rdp_configuration(
         {
             put_i32(&adv, 280, i32::from(config.port))
                 .map_err(|hr| format!("Erreur configuration port RDP ({hr:?})"))?;
-            // Toujours activer SmartSizing en mode embarqué (pour éviter le rognage en split haut/bas < 480px)
-            // et le désactiver en mode multi-écrans natif.
-            let _ = put_bool(&adv, 832, !config.multi_monitor);
+            // Activer SmartSizing uniquement si le redimensionnement dynamique ou une résolution personnalisée est demandé.
+            let _ = put_bool(
+                &adv,
+                832,
+                !config.multi_monitor
+                    && (config.dynamic_resolution || config.custom_resolution.is_some()),
+            );
             let _ = put_bool(&adv, 1192, config.redirect_clipboard);
             let _ = put_bool(&adv, 968, config.redirect_drives);
             let _ = put_bool(&adv, 984, config.redirect_printers);
@@ -231,14 +235,6 @@ pub(crate) unsafe fn apply_rdp_configuration(
             let _ = put_bool(&adv, 904, true);
             let _ = put_i32(&adv, 136, 0);
             let _ = put_bool(&adv, 920, false);
-            // Borner les caches bitmap MsTscAx (offsets vérifiés dans mstscax.dll TypeLib)
-            // pour éviter ~30+ Mo d'empreinte résidente par session RDP.
-            let _ = put_i32(&adv, 72, 0);
-            let _ = put_i32(&adv, 800, 0);
-            let _ = put_i32(&adv, 520, 4);
-            let _ = put_i32(&adv, 1032, 6);
-            let _ = put_i32(&adv, 1048, 8);
-            let _ = put_i32(&adv, 1288, 8);
 
             if let Some(pw) = config.password.as_ref()
                 && !pw.expose_secret().is_empty()
