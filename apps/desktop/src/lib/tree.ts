@@ -4,9 +4,9 @@ import type {
   Protocol,
   VaultKind,
 } from "../types/models";
-import { compareConnections, compareFolders } from "../utils/sortNames";
+import { compareConnections, compareFolders } from "../utils/sortNames.ts";
 
-export type QuickScopeFilter = "all" | "favorites" | "personal" | "shared";
+export type QuickScopeFilter = "all" | "favorites" | `vault:${string}`;
 
 export interface TreeFilter {
   query: string;
@@ -21,13 +21,33 @@ export interface FolderTreeNode {
   totalConnections: number;
 }
 
+function matchesScope(
+  sourceVaultId: string,
+  sourceVaultKind: VaultKind,
+  isFavorite: boolean,
+  scope: QuickScopeFilter,
+): boolean {
+  if (scope === "all") return true;
+  if (scope === "favorites") return isFavorite;
+  if (scope.startsWith("vault:")) return sourceVaultId === scope.slice(6);
+  void sourceVaultKind;
+  return true;
+}
+
 export function connectionMatchesFilter(
   item: MergedConnection,
   filter: TreeFilter,
 ): boolean {
-  if (filter.scope === "favorites" && !item.is_favorite) return false;
-  if (filter.scope === "personal" && item.source_vault_kind !== "personal") return false;
-  if (filter.scope === "shared" && item.source_vault_kind !== "shared") return false;
+  if (
+    !matchesScope(
+      item.source_vault_id,
+      item.source_vault_kind,
+      item.is_favorite,
+      filter.scope,
+    )
+  ) {
+    return false;
+  }
   if (filter.protocol !== "all" && item.connection.protocol !== filter.protocol) return false;
 
   const q = filter.query.trim().toLowerCase();
@@ -94,9 +114,16 @@ export function folderMatchesFilter(
   filter: TreeFilter,
   treeRoots: FolderTreeNode[],
 ): boolean {
-  if (filter.scope === "favorites" && !folder.is_favorite) return false;
-  if (filter.scope === "personal" && folder.source_vault_kind !== "personal") return false;
-  if (filter.scope === "shared" && folder.source_vault_kind !== "shared") return false;
+  if (
+    !matchesScope(
+      folder.source_vault_id,
+      folder.source_vault_kind,
+      folder.is_favorite,
+      filter.scope,
+    )
+  ) {
+    return false;
+  }
 
   const hasSubFilter = filter.protocol !== "all" || filter.query.trim().length > 0;
   if (!hasSubFilter) return true;
@@ -120,6 +147,7 @@ export function buildWorkspaceTree(
   filter: TreeFilter,
 ): {
   roots: FolderTreeNode[];
+  rootPriorityConnections: MergedConnection[];
   rootConnections: MergedConnection[];
 } {
   const hasFilter =
@@ -163,11 +191,12 @@ export function buildWorkspaceTree(
       const nameMatches =
         filter.query.trim().length > 0 &&
         folder.folder.name.toLowerCase().includes(filter.query.trim().toLowerCase());
-      const scopeMatches =
-        filter.scope === "all" ||
-        (filter.scope === "favorites" && folder.is_favorite) ||
-        (filter.scope === "personal" && folder.source_vault_kind === "personal") ||
-        (filter.scope === "shared" && folder.source_vault_kind === "shared");
+      const scopeMatches = matchesScope(
+        folder.source_vault_id,
+        folder.source_vault_kind,
+        folder.is_favorite,
+        filter.scope,
+      );
 
       if (!hasFilter || total > 0 || (nameMatches && scopeMatches)) {
         nodes.push({
@@ -181,9 +210,20 @@ export function buildWorkspaceTree(
     return nodes;
   }
 
+  const allRootConns = connsByFolder.get(null) ?? [];
+  const rootPriorityConnections = allRootConns
+    .filter((c) => c.connection.is_priority)
+    .slice()
+    .sort(compareConnections);
+  const rootConnections = allRootConns
+    .filter((c) => !c.connection.is_priority)
+    .slice()
+    .sort(compareConnections);
+
   return {
     roots: assemble(null),
-    rootConnections: (connsByFolder.get(null) ?? []).slice().sort(compareConnections),
+    rootPriorityConnections,
+    rootConnections,
   };
 }
 

@@ -77,7 +77,6 @@ interface MainWorkspaceAreaProps {
   onSendWol: (item: MergedConnection) => void;
   onProbeOne: (connId: string) => void;
   onOpenNetworkDiag: (item: MergedConnection) => void;
-  onWakeAndWait: (item: MergedConnection) => void;
   onCancelWake: (connId: string) => void;
   onNewConnection: () => void;
   onContextMenuConnection: (item: MergedConnection, x: number, y: number) => void;
@@ -147,7 +146,6 @@ export function MainWorkspaceArea({
   onSendWol,
   onProbeOne,
   onOpenNetworkDiag,
-  onWakeAndWait,
   onCancelWake,
   onNewConnection,
   onContextMenuConnection,
@@ -331,7 +329,6 @@ export function MainWorkspaceArea({
           onSendWol={onSendWol}
           onProbeOne={onProbeOne}
           onOpenNetworkDiag={onOpenNetworkDiag}
-          onWakeAndWait={onWakeAndWait}
           onCancelWake={onCancelWake}
           onCopyHost={onCopyHost}
           onCopyPassword={onCopyPassword}

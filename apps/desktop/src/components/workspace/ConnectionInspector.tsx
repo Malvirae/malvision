@@ -8,7 +8,6 @@ import {
   KeyRound,
   Lock,
   Play,
-  Power,
   Star,
   Trash2,
   User,
@@ -42,7 +41,6 @@ interface ConnectionInspectorProps {
   onSendWol: (item: MergedConnection) => void;
   onProbeOne: (connId: string) => void;
   onOpenNetworkDiag: (item: MergedConnection) => void;
-  onWakeAndWait: (item: MergedConnection) => void;
   onCancelWake: (connId: string) => void;
   onCopyHost: (host: string) => void;
   onCopyPassword: (connId: string) => void;
@@ -70,7 +68,6 @@ export function ConnectionInspector({
   onSendWol,
   onProbeOne,
   onOpenNetworkDiag,
-  onWakeAndWait,
   onCancelWake,
   onCopyHost,
   onCopyPassword,
@@ -111,7 +108,7 @@ export function ConnectionInspector({
     item.connection.protocol,
     item.connection.port,
   );
-  const isStarred = item.is_favorite || item.is_pinned;
+  const isStarred = item.is_favorite;
 
   const triggerCopied = (kind: "host" | "secret") => {
     setCopiedKey(kind);
@@ -238,7 +235,7 @@ export function ConnectionInspector({
           >
             Connecter
           </Button>
-          <div className={`grid gap-1.5 ${item.connection.wol ? "grid-cols-4" : "grid-cols-3"}`}>
+          <div className="grid grid-cols-3 gap-1.5">
             <Button
               size="xs"
               variant="secondary"
@@ -287,18 +284,6 @@ export function ConnectionInspector({
             >
               <span className="truncate">Diag</span>
             </Button>
-            {item.connection.wol && (
-              <Button
-                size="xs"
-                variant="secondary"
-                icon={<Power className="w-3 h-3 text-sky-400 shrink-0" />}
-                onClick={() => onSendWol(item)}
-                title={`Envoyer Wake-on-LAN (${item.connection.wol.mac})`}
-                className="min-w-0"
-              >
-                <span className="truncate">WoL</span>
-              </Button>
-            )}
           </div>
         </div>
 
@@ -307,7 +292,7 @@ export function ConnectionInspector({
           probe={probe}
           wolWatch={wolWatch}
           onProbeOne={onProbeOne}
-          onWakeAndWait={onWakeAndWait}
+          onSendWol={onSendWol}
           onCancelWake={onCancelWake}
         />
 

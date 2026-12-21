@@ -118,11 +118,6 @@ pub struct ClipboardCopyResultDto {
     pub clear_after_secs: u64,
 }
 
-#[derive(Debug, Clone, Serialize)]
-pub struct WolResultDto {
-    pub targets: Vec<String>,
-}
-
 pub fn build_vault_summaries(manager: &VaultManager) -> Vec<VaultSummaryDto> {
     let personal_id = manager.personal_vault_id();
     manager

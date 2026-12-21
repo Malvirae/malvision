@@ -49,7 +49,7 @@ export function useWorkspaceActions({
     async (
       kind: "connection" | "folder",
       id: string,
-      field: "is_favorite" | "is_pinned",
+      field: "is_favorite",
       current: boolean,
     ) => {
       const existingConn =
@@ -66,9 +66,8 @@ export function useWorkspaceActions({
         const ws = await api.upsertPersonalOverride({
           target_kind: kind,
           target_id: id,
-          is_favorite:
-            kind === "connection" || field === "is_favorite" ? nextVal : item.is_favorite,
-          is_pinned: kind === "connection" || field === "is_pinned" ? nextVal : item.is_pinned,
+          is_favorite: field === "is_favorite" ? nextVal : item.is_favorite,
+          is_pinned: false,
           override_credential_id: existingConn?.override_credential_id ?? null,
           personal_notes_markdown: item.personal_notes_markdown,
           custom_color: item.custom_color,
@@ -79,19 +78,6 @@ export function useWorkspaceActions({
       }
     },
     [applyWorkspace, pushToast, workspace.connections, workspace.folders],
-  );
-
-  const handleSendWol = useCallback(
-    async (item: MergedConnection) => {
-      if (!item.connection.wol) return;
-      try {
-        const res = await api.sendWakeOnLan(item.connection.wol);
-        pushToast("Magic Packet Wake-on-LAN envoyé", "success", res.targets.join(", "));
-      } catch (err) {
-        pushToast("Échec Wake-on-LAN", "error", String(err));
-      }
-    },
-    [pushToast],
   );
 
   const handleCopyHost = useCallback(
@@ -196,7 +182,7 @@ export function useWorkspaceActions({
         target_kind: "connection",
         target_id: item.connection.id,
         is_favorite: item.is_favorite,
-        is_pinned: item.is_pinned,
+        is_pinned: false,
         override_credential_id: item.override_credential_id,
         personal_notes_markdown: notes,
         custom_color: item.custom_color,
@@ -288,7 +274,6 @@ export function useWorkspaceActions({
   return {
     handleLaunchConnection,
     handleToggleOverrideFlag,
-    handleSendWol,
     handleCopyHost,
     handleCopyPassword,
     handleMoveItem,

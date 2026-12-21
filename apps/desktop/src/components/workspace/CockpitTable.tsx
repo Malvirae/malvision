@@ -59,7 +59,7 @@ export function CockpitTable({
 
       {connections.map((item, idx) => {
         const selected = selectedConnectionId === item.connection.id;
-        const isStarred = item.is_favorite || item.is_pinned;
+        const isStarred = item.is_favorite;
         const endpoint = formatHostPort(
           item.connection.host,
           item.connection.protocol,

@@ -6,6 +6,7 @@ import malvisionLogo from "../../assets/malvision-logo.png";
 import { useTheme } from "../../hooks/useTheme";
 import { useToasts } from "../../hooks/useToasts";
 import { api } from "../../lib/api";
+import { netApi } from "../../lib/netApi";
 import { DEFAULT_UI_SETTINGS } from "../../lib/defaultSettings";
 import type { SessionTab, UiSettings, WorkspaceSnapshot } from "../../types/models";
 import { Button } from "../ui/Button";
@@ -214,10 +215,16 @@ export function DetachedSessionApp({ sessionId }: DetachedSessionAppProps) {
           }
           onSendWol={(item) => {
             if (!item.connection.wol) return;
-            void api
-              .sendWakeOnLan(item.connection.wol)
-              .then((r) => pushToast("Wake-on-LAN envoyé", "success", r.targets.join(", ")))
-              .catch((e) => pushToast("Échec WoL", "error", String(e)));
+            void netApi
+              .wolWakeAndWait(item.connection.id)
+              .then(() =>
+                pushToast(
+                  "Wake-on-LAN",
+                  "info",
+                  `Paquet Wake-on-LAN envoyé à ${item.connection.name} — attente du réveil en cours…`,
+                ),
+              )
+              .catch((e) => pushToast("Échec Wake-on-LAN", "error", String(e)));
           }}
           onReconnect={(id) =>
             void api.reconnectSession(id).catch((e) => pushToast("Erreur", "error", String(e)))
@@ -230,8 +237,8 @@ export function DetachedSessionApp({ sessionId }: DetachedSessionAppProps) {
             const ws = await api.upsertPersonalOverride({
               target_kind: "connection",
               target_id: item.connection.id,
-              is_favorite: item.is_favorite || item.is_pinned,
-              is_pinned: item.is_favorite || item.is_pinned,
+              is_favorite: item.is_favorite,
+              is_pinned: false,
               override_credential_id: item.override_credential_id,
               personal_notes_markdown: notes,
               custom_color: item.custom_color,

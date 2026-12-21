@@ -188,7 +188,6 @@ pub fn run() {
             commands::secrets_and_tools::update_snippet,
             commands::secrets_and_tools::delete_snippet,
             commands::secrets_and_tools::copy_secret_to_clipboard,
-            commands::secrets_and_tools::send_wake_on_lan,
             commands::settings::get_ui_settings,
             commands::settings::update_ui_settings,
             commands::sessions::open_session,

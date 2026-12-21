@@ -275,10 +275,9 @@ export function App() {
               onToggleFavorite={(id, cur) => void actions.handleToggleOverrideFlag("connection", id, "is_favorite", cur)}
               onCopyHost={actions.handleCopyHost}
               onCopyPassword={(id) => void actions.handleCopyPassword(id)}
-              onSendWol={(item) => void actions.handleSendWol(item)}
+              onSendWol={(item) => void net.wakeAndWait(item)}
               onProbeOne={(id) => void net.probeOne(id)}
               onOpenNetworkDiag={overlays.openNetworkDiag}
-              onWakeAndWait={(item) => void net.wakeAndWait(item)}
               onCancelWake={(id) => void net.cancelWake(id)}
               onNewConnection={() => overlays.openNewConnection()}
               onContextMenuConnection={(item, x, y) => overlays.setContextMenu({ kind: "connection", item, x, y })}
@@ -312,10 +311,8 @@ export function App() {
             writableVaults={writableVaults}
             onClose={() => overlays.setContextMenu(null)}
             onConnect={(item) => void tabs.openSessionForConnection(item)}
-            onTogglePin={(kind, id, cur) => void actions.handleToggleOverrideFlag(kind, id, "is_pinned", cur)}
             onToggleFavorite={(kind, id, cur) => void actions.handleToggleOverrideFlag(kind, id, "is_favorite", cur)}
-            onSendWol={(item) => void actions.handleSendWol(item)}
-            onWakeAndWait={(item) => void net.wakeAndWait(item)}
+            onSendWol={(item) => void net.wakeAndWait(item)}
             onProbeConnection={(id) => void net.probeOne(id)}
             onOpenNetworkDiag={overlays.openNetworkDiag}
             onCopyHost={actions.handleCopyHost}

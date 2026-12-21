@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Copy, Edit3, KeyRound, Plus, Trash2, User, Users } from "lucide-react";
 import type { Credential, CredentialKind, VaultSummary } from "../../types/models";
 import type { CreateCredentialRequest, UpdateCredentialRequest } from "../../types/requests";
@@ -32,6 +32,7 @@ export function CredentialsModal({
   onCopySecret,
 }: CredentialsModalProps) {
   const [editing, setEditing] = useState<Credential | null>(null);
+  const [vaultFilter, setVaultFilter] = useState<string>("all");
   const [vaultId, setVaultId] = useState(personalVaultId);
   const [name, setName] = useState("");
   const [kind, setKind] = useState<CredentialKind>("password");
@@ -42,6 +43,14 @@ export function CredentialsModal({
   const [busy, setBusy] = useState(false);
 
   const writableVaults = vaults.filter((v) => v.status === "unlocked" && !v.is_read_only);
+  const unlockedVaults = vaults.filter((v) => v.status === "unlocked");
+  const visibleCredentials = useMemo(
+    () =>
+      vaultFilter === "all"
+        ? credentials
+        : credentials.filter((c) => c.vault_id === vaultFilter),
+    [credentials, vaultFilter],
+  );
 
   const resetForm = () => {
     setEditing(null);
@@ -103,68 +112,114 @@ export function CredentialsModal({
       subtitle="Chiffrés XChaCha20-Poly1305 avec liaison AAD par coffre"
       maxWidthClass="max-w-3xl"
     >
-      <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-        <div className="md:col-span-3 flex flex-col gap-2 max-h-96 overflow-y-auto pr-1">
-          {credentials.length === 0 ? (
-            <div className="text-xs text-[var(--text-muted)] py-8 text-center">
-              Aucun identifiant enregistré.
-            </div>
-          ) : (
-            credentials.map((cred) => {
-              const v = vaults.find((x) => x.id === cred.vault_id);
+      <div className="flex flex-col gap-3">
+        {unlockedVaults.length > 0 && (
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setVaultFilter("all")}
+              className={`motion-fast px-2.5 py-1 rounded-full text-[11px] font-medium border cursor-pointer ${
+                vaultFilter === "all"
+                  ? "bg-[var(--accent-soft)] border-[var(--accent-ring)] text-[var(--accent-hover)]"
+                  : "border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--lg-card-hover-bg)]"
+              }`}
+            >
+              Tous ({credentials.length})
+            </button>
+            {unlockedVaults.map((v) => {
+              const count = credentials.filter((c) => c.vault_id === v.id).length;
+              const active = vaultFilter === v.id;
               return (
-                <div
-                  key={cred.id}
-                  className="rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-2.5 flex items-center justify-between gap-2"
+                <button
+                  key={v.id}
+                  type="button"
+                  onClick={() => setVaultFilter(active ? "all" : v.id)}
+                  className={`motion-fast px-2.5 py-1 rounded-full text-[11px] font-medium border inline-flex items-center gap-1 cursor-pointer ${
+                    active
+                      ? "bg-[var(--accent-soft)] border-[var(--accent-ring)] text-[var(--accent-hover)]"
+                      : "border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--lg-card-hover-bg)]"
+                  }`}
                 >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <KeyRound className="w-3.5 h-3.5 text-[var(--accent-hover)] shrink-0" />
-                      <span className="text-xs font-semibold text-[var(--text-primary)] truncate">
-                        {cred.name}
-                      </span>
-                      <PillBadge tone={v?.kind === "shared" ? "neutral" : "indigo"}>
-                        <span className="inline-flex items-center gap-1 max-w-28" title={v?.name}>
-                          {v?.kind === "shared" ? (
-                            <Users className="w-2.5 h-2.5 shrink-0 opacity-80" />
-                          ) : (
-                            <User className="w-2.5 h-2.5 shrink-0 opacity-80" />
-                          )}
-                          <span className="truncate">{v?.name ?? "Coffre"}</span>
+                  {v.kind === "shared" ? (
+                    <Users className="w-3 h-3 opacity-80 shrink-0" />
+                  ) : (
+                    <User className="w-3 h-3 opacity-80 shrink-0" />
+                  )}
+                  <span className="truncate max-w-36">{v.name}</span>
+                  <span className="font-mono-code text-[10px] opacity-75">{count}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+          <div className="md:col-span-3 flex flex-col gap-2 max-h-96 overflow-y-auto pr-1">
+            {visibleCredentials.length === 0 ? (
+              <div className="text-xs text-[var(--text-muted)] py-8 text-center">
+                Aucun identifiant enregistré.
+              </div>
+            ) : (
+              visibleCredentials.map((cred) => {
+                const v = vaults.find((x) => x.id === cred.vault_id);
+                return (
+                  <div
+                    key={cred.id}
+                    className="rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-2.5 flex items-start justify-between gap-3"
+                  >
+                    <div className="min-w-0 flex-1 flex flex-col gap-1">
+                      <div className="flex items-start gap-1.5 min-w-0">
+                        <KeyRound className="w-3.5 h-3.5 text-[var(--accent-hover)] shrink-0 mt-0.5" />
+                        <span
+                          title={cred.name}
+                          className="text-xs font-semibold text-[var(--text-primary)] break-words line-clamp-2 leading-snug"
+                        >
+                          {cred.name}
                         </span>
-                      </PillBadge>
+                      </div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-mono-code text-[11px] text-[var(--text-secondary)] truncate max-w-full">
+                          {cred.domain ? `${cred.domain}\\` : ""}
+                          {cred.username || "—"}
+                        </span>
+                        <PillBadge tone={v?.kind === "shared" ? "neutral" : "indigo"}>
+                          <span className="inline-flex items-center gap-1 max-w-36" title={v?.name}>
+                            {v?.kind === "shared" ? (
+                              <Users className="w-2.5 h-2.5 shrink-0 opacity-80" />
+                            ) : (
+                              <User className="w-2.5 h-2.5 shrink-0 opacity-80" />
+                            )}
+                            <span className="truncate">{v?.name ?? "Coffre"}</span>
+                          </span>
+                        </PillBadge>
+                      </div>
                     </div>
-                    <div className="font-mono-code text-[11px] text-[var(--text-secondary)] mt-0.5 truncate">
-                      {cred.domain ? `${cred.domain}\\` : ""}
-                      {cred.username || "—"}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    {cred.has_secret && (
+                    <div className="flex items-center gap-1 shrink-0">
+                      {cred.has_secret && (
+                        <Button
+                          size="xs"
+                          icon={<Copy className="w-3 h-3" />}
+                          onClick={() => onCopySecret(cred.id)}
+                          title="Copier le secret"
+                        />
+                      )}
                       <Button
                         size="xs"
-                        icon={<Copy className="w-3 h-3" />}
-                        onClick={() => onCopySecret(cred.id)}
-                        title="Copier le secret"
+                        icon={<Edit3 className="w-3 h-3" />}
+                        onClick={() => loadEdit(cred)}
                       />
-                    )}
-                    <Button
-                      size="xs"
-                      icon={<Edit3 className="w-3 h-3" />}
-                      onClick={() => loadEdit(cred)}
-                    />
-                    <Button
-                      size="xs"
-                      variant="danger"
-                      icon={<Trash2 className="w-3 h-3" />}
-                      onClick={() => void onDelete(cred.id)}
-                    />
+                      <Button
+                        size="xs"
+                        variant="danger"
+                        icon={<Trash2 className="w-3 h-3" />}
+                        onClick={() => void onDelete(cred.id)}
+                      />
+                    </div>
                   </div>
-                </div>
-              );
-            })
-          )}
-        </div>
+                );
+              })
+            )}
+          </div>
 
         <div className="md:col-span-2 rounded-lg bg-[var(--bg-input)] border border-[var(--border-subtle)] p-3 flex flex-col gap-2.5">
           <div className="flex items-center justify-between">
@@ -229,6 +284,7 @@ export function CredentialsModal({
           >
             {editing ? "Mettre à jour" : "Ajouter"}
           </Button>
+        </div>
         </div>
       </div>
     </Modal>

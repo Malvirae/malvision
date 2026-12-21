@@ -3,16 +3,12 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use chrono::Utc;
-use malvision_core::{
-    Credential, CredentialId, Snippet, SnippetId, Tag, TagId, WolConfig, send_magic_packet,
-};
+use malvision_core::{Credential, CredentialId, Snippet, SnippetId, Tag, TagId};
 use malvision_crypto::SecretString;
 use malvision_vault::SecretUpdate;
 use tauri::State;
 
-use crate::dto::{
-    ClipboardCopyResultDto, WolResultDto, WorkspaceSnapshotDto, build_workspace_snapshot,
-};
+use crate::dto::{ClipboardCopyResultDto, WorkspaceSnapshotDto, build_workspace_snapshot};
 use crate::dto_requests::{
     ClipboardTargetRequest, CreateCredentialRequest, CreateSnippetRequest, UpdateCredentialRequest,
     UpdateSnippetRequest, UpsertTagRequest,
@@ -249,15 +245,4 @@ pub(crate) async fn copy_secret_with_clear(
         .await;
     });
     Ok(())
-}
-
-#[tauri::command]
-pub async fn send_wake_on_lan(config: WolConfig) -> Result<WolResultDto, String> {
-    let sent = tokio::task::spawn_blocking(move || send_magic_packet(&config))
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| e.to_string())?;
-    Ok(WolResultDto {
-        targets: sent.into_iter().map(|addr| addr.to_string()).collect(),
-    })
 }

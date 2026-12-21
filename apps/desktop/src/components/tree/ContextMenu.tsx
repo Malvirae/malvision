@@ -8,8 +8,6 @@ import {
   Edit3,
   FolderPlus,
   KeyRound,
-  Pin,
-  PinOff,
   Play,
   Plus,
   Power,
@@ -31,10 +29,8 @@ interface ContextMenuProps {
   writableVaults: VaultSummary[];
   onClose: () => void;
   onConnect: (item: MergedConnection) => void;
-  onTogglePin: (kind: "connection" | "folder", id: string, current: boolean) => void;
   onToggleFavorite: (kind: "connection" | "folder", id: string, current: boolean) => void;
   onSendWol: (item: MergedConnection) => void;
-  onWakeAndWait: (item: MergedConnection) => void;
   onProbeConnection: (connId: string) => void;
   onOpenNetworkDiag: (item: MergedConnection) => void;
   onCopyHost: (host: string) => void;
@@ -56,10 +52,8 @@ export function ContextMenu({
   writableVaults,
   onClose,
   onConnect,
-  onTogglePin,
   onToggleFavorite,
   onSendWol,
-  onWakeAndWait,
   onProbeConnection,
   onOpenNetworkDiag,
   onCopyHost,
@@ -114,7 +108,7 @@ export function ContextMenu({
             }}
           />
           {(() => {
-            const isStarred = menu.item.is_favorite || menu.item.is_pinned;
+            const isStarred = menu.item.is_favorite;
             return (
               <MenuRow
                 icon={
@@ -124,7 +118,7 @@ export function ContextMenu({
                     }`}
                   />
                 }
-                label={isStarred ? "Retirer des favoris / épinglés" : "Favori & Épingler"}
+                label={isStarred ? "Retirer des favoris" : "Ajouter aux favoris"}
                 onClick={() => {
                   onToggleFavorite("connection", menu.item.connection.id, isStarred);
                   onClose();
@@ -133,24 +127,14 @@ export function ContextMenu({
             );
           })()}
           {menu.item.connection.wol && (
-            <>
-              <MenuRow
-                icon={<Power className="w-3.5 h-3.5 text-sky-400" />}
-                label="Wake-on-LAN"
-                onClick={() => {
-                  onSendWol(menu.item);
-                  onClose();
-                }}
-              />
-              <MenuRow
-                icon={<Power className="w-3.5 h-3.5 text-emerald-400" />}
-                label="Réveiller & attendre (WoL)"
-                onClick={() => {
-                  onWakeAndWait(menu.item);
-                  onClose();
-                }}
-              />
-            </>
+            <MenuRow
+              icon={<Power className="w-3.5 h-3.5 text-sky-400" />}
+              label="Wake-on-LAN"
+              onClick={() => {
+                onSendWol(menu.item);
+                onClose();
+              }}
+            />
           )}
           <MenuRow
             icon={<RefreshCw className="w-3.5 h-3.5 text-emerald-400" />}
@@ -253,20 +237,6 @@ export function ContextMenu({
             }}
           />
           <MenuSep />
-          <MenuRow
-            icon={
-              menu.item.is_pinned ? (
-                <PinOff className="w-3.5 h-3.5" />
-              ) : (
-                <Pin className="w-3.5 h-3.5" />
-              )
-            }
-            label={menu.item.is_pinned ? "Désépingler le dossier" : "Épingler le dossier"}
-            onClick={() => {
-              onTogglePin("folder", menu.item.folder.id, menu.item.is_pinned);
-              onClose();
-            }}
-          />
           <MenuRow
             icon={
               <Star

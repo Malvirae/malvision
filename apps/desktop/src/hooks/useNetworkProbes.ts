@@ -157,7 +157,7 @@ export function useNetworkProbes({
             return next;
           });
           if (tick.detail && !tick.detail.includes("annulé")) {
-            pushToastRef.current("Wake-on-LAN", "warning", `${item.connection.name} : ${tick.detail}`);
+            pushToastRef.current("Wake-on-LAN", "info", `${item.connection.name} : ${tick.detail}`);
           }
           return;
         }
@@ -199,9 +199,9 @@ export function useNetworkProbes({
       try {
         await netApi.wolWakeAndWait(connId);
         pushToastRef.current(
-          "Wake-on-LAN envoyé",
+          "Wake-on-LAN",
           "info",
-          `Surveillance du réveil de ${item.connection.name}…`,
+          `Paquet Wake-on-LAN envoyé à ${item.connection.name} — attente du réveil en cours…`,
         );
       } catch (err) {
         cleanupWolListeners(connId);

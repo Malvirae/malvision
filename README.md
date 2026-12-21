@@ -1,6 +1,6 @@
 # Malvision 2.0
 
-![Version](https://img.shields.io/badge/version-v2.0.4-6366F1?style=flat-square)
+![Version](https://img.shields.io/badge/version-v2.0.5-6366F1?style=flat-square)
 ![Stack](https://img.shields.io/badge/Rust%20%2B%20Tauri%20v2-React%20%2F%20Tailwind-0EA5E9?style=flat-square)
 ![Platform](https://img.shields.io/badge/Windows%2011-x64-10B981?style=flat-square)
 ![Security](https://img.shields.io/badge/Zero--Trust-XChaCha20--Poly1305%20%2B%20Argon2id-F59E0B?style=flat-square)
@@ -19,13 +19,13 @@
   - **Web** : onglets multi-WebView2 natifs Tauri v2 avec profils isolés par connexion.
   - **AnyDesk & RustDesk** : détection automatique et lancement sécurisé sans exposition du mot de passe en ligne de commande.
 - **Onglets, Split-View & Fenêtres détachables** : multi-sessions simultanées, partage horizontal/vertical redimensionnable (avec gestion Win32 airspace pour RDP et WebView2) et détachement d'onglets vers des fenêtres dédiées.
-- **Surveillance UP/DOWN & Diagnostic réseau natif Windows** (`malvision-net`) : sondes TCP asynchrones en arrière-plan, Wake-on-LAN avec suivi de réveil automatique, Ping & Traceroute ICMP natifs (`IcmpSendEcho`), résolution DNS et scan de ports.
+- **Surveillance UP/DOWN & Diagnostic réseau natif Windows** (`malvision-net`) : sondes TCP asynchrones en arrière-plan, **Wake-on-LAN unifié** avec suivi automatique du réveil non bloquant, Ping & Traceroute ICMP natifs (`IcmpSendEcho`), résolution DNS et scan de ports.
 
 ---
 
 ## Sécurité Zero-Trust & Multi-Coffres
 
-- **Multi-coffres `.mvault`** : séparation propre entre **Coffres Partagés** (équipe, synchro automatique toutes les 5 s, mode lecture seule) et **Coffre Personnel** local, avec surcouche personnelle non invasive (favoris, notes privées, surcharge d'identifiant, dossiers perso) via **UUIDv7**.
+- **Multi-coffres `.mvault`** : séparation propre entre **Coffres Partagés** (équipe, synchro automatique toutes les 5 s, mode lecture seule) et **Coffre Personnel** local, avec surcouche personnelle non invasive (**Favoris ⭐**, **Prioritaires ⚡**, notes privées, surcharge d'identifiant, dossiers perso) via **UUIDv7**.
 - **Chiffrement moderne** : `XChaCha20-Poly1305` AEAD avec AAD lié au coffre et à l'entité, dérivation **Argon2id**, secrets mémoire zeroizés (`SecretString`), mot de passe maître obligatoire (8+ caractères), suppression de mot de passe interdite.
 - **Scellement local & Verrou Admin** : option *« Se souvenir sur ce PC »* protégée par **Windows DPAPI** (jamais utilisée pour contourner l'écran de verrouillage global) et **Verrou Administrateur** Argon2id optionnel sur les coffres partagés.
 - **Exploitation durcie** : verrouillage automatique sur `Win+L` (`WTSRegisterSessionNotification`), verrouillage sur inactivité (`GetLastInputInfo`), purge automatique du presse-papiers et diagnostic technique JSON anonymisé (zéro IP, hôte, identifiant ni secret).
@@ -38,9 +38,9 @@ Téléchargez la version souhaitée depuis la page [**GitHub Releases**](https:/
 
 | Artefact | Usage recommandé | Emplacement des données |
 |---|---|---|
-| **`Malvision-2.0.4-Setup.exe`** | **Installation standard (recommandée)** — installeur/désinstalleur autonome *Liquid Glass* (0 DLL externe, UAC propre, raccourcis natifs) | `%LOCALAPPDATA%\MalvisionV2\` |
-| `Malvision-2.0.4-win-x64-portable.zip` | **Édition portable / clé USB** (conserve `WebView2Loader.dll` et `portable.flag` à côté de `Malvision.exe`) | `<dossier_exe>\data\` |
-| `Malvision-2.0.4-win-x64-standalone.zip` | Archive sans installeur (`Malvision.exe` + `WebView2Loader.dll`) | `%LOCALAPPDATA%\MalvisionV2\` |
+| **`Malvision-2.0.5-Setup.exe`** | **Installation standard (recommandée)** — installeur/désinstalleur autonome *Liquid Glass* (0 DLL externe, UAC propre, raccourcis natifs) | `%LOCALAPPDATA%\MalvisionV2\` |
+| `Malvision-2.0.5-win-x64-portable.zip` | **Édition portable / clé USB** (conserve `WebView2Loader.dll` et `portable.flag` à côté de `Malvision.exe`) | `<dossier_exe>\data\` |
+| `Malvision-2.0.5-win-x64-standalone.zip` | Archive sans installeur (`Malvision.exe` + `WebView2Loader.dll`) | `%LOCALAPPDATA%\MalvisionV2\` |
 | `SHA256SUMS.txt` | Empreintes de contrôle d'intégrité SHA-256 | — |
 
 ### Mises à jour automatiques (OTA)
@@ -96,7 +96,7 @@ Téléchargez la version souhaitée depuis la page [**GitHub Releases**](https:/
 powershell -ExecutionPolicy Bypass -File .\scripts\build-release.ps1
 ```
 
-Le script exécute `tsc`, `vite build` (desktop + installer-ui), `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, le build release, l'audit PE/UAC de `Malvision-2.0.4-Setup.exe`, la génération de `SHA256SUMS.txt` et un smoke test isolé de l'édition portable.
+Le script exécute `tsc`, `vite build` (desktop + installer-ui), `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, le build release, l'audit PE/UAC de `Malvision-2.0.5-Setup.exe`, la génération de `SHA256SUMS.txt` et un smoke test isolé de l'édition portable.
 
 ### Checklist de release
 

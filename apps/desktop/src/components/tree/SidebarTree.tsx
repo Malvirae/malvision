@@ -5,6 +5,7 @@ import { ConnectionTreeRow, TreeNode, type DragPayload } from "./TreeNode";
 
 interface SidebarTreeProps {
   roots: FolderTreeNode[];
+  rootPriorityConnections: MergedConnection[];
   rootConnections: MergedConnection[];
   expandedIds: Set<string>;
   probeStatuses: Map<string, HostProbeResult>;
@@ -21,6 +22,7 @@ interface SidebarTreeProps {
 
 export function SidebarTree({
   roots,
+  rootPriorityConnections,
   rootConnections,
   expandedIds,
   probeStatuses,
@@ -49,7 +51,7 @@ export function SidebarTree({
     }
   };
 
-  if (roots.length === 0 && rootConnections.length === 0) {
+  if (roots.length === 0 && rootPriorityConnections.length === 0 && rootConnections.length === 0) {
     return (
       <div className="px-3 py-6 text-center text-xs text-[var(--text-muted)]">
         Aucun élément correspondant.
@@ -59,6 +61,19 @@ export function SidebarTree({
 
   return (
     <div className="flex flex-col gap-0.5">
+      {rootPriorityConnections.map((conn) => (
+        <ConnectionTreeRow
+          key={conn.connection.id}
+          item={conn}
+          probe={probeStatuses.get(conn.connection.id)}
+          depth={0}
+          selected={selectedConnectionId === conn.connection.id}
+          onSelect={() => onSelectConnection(conn.connection.id)}
+          onLaunch={() => onLaunchConnection(conn)}
+          onContextMenu={(x, y) => onContextMenuConnection(conn, x, y)}
+        />
+      ))}
+
       {roots.map((node) => (
         <TreeNode
           key={node.folder.folder.id}

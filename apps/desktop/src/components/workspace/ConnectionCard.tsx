@@ -39,7 +39,7 @@ export function ConnectionCard({
   const spotlight = useSpotlight();
   const [copiedHost, setCopiedHost] = useState(false);
   const [starPopKey, setStarPopKey] = useState(0);
-  const isStarred = item.is_favorite || item.is_pinned;
+  const isStarred = item.is_favorite;
   const endpoint = formatHostPort(
     item.connection.host,
     item.connection.protocol,

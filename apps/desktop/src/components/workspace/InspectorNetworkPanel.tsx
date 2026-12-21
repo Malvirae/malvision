@@ -8,7 +8,7 @@ interface InspectorNetworkPanelProps {
   probe?: HostProbeResult;
   wolWatch?: WolWatchState;
   onProbeOne: (connId: string) => void;
-  onWakeAndWait: (item: MergedConnection) => void;
+  onSendWol: (item: MergedConnection) => void;
   onCancelWake: (connId: string) => void;
 }
 
@@ -17,7 +17,7 @@ export function InspectorNetworkPanel({
   probe,
   wolWatch,
   onProbeOne,
-  onWakeAndWait,
+  onSendWol,
   onCancelWake,
 }: InspectorNetworkPanelProps) {
   const isP2p =
@@ -70,10 +70,10 @@ export function InspectorNetworkPanel({
             variant="secondary"
             size="sm"
             icon={<Power className="w-3.5 h-3.5 text-sky-400 shrink-0" />}
-            onClick={() => onWakeAndWait(item)}
+            onClick={() => onSendWol(item)}
             className="w-full"
           >
-            Réveiller &amp; attendre ({item.connection.wol.mac})
+            Wake-on-LAN ({item.connection.wol.mac})
           </Button>
         ))}
     </div>

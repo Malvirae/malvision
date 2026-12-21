@@ -49,7 +49,6 @@ import type {
   UpdateSnippetRequest,
   UpsertTagRequest,
 } from "../types/requests";
-import type { WolConfig } from "../types/models";
 
 export const api = {
   getBootstrapState: () => invoke<BootstrapState>("get_bootstrap_state"),
@@ -133,8 +132,6 @@ export const api = {
 
   copySecretToClipboard: (req: ClipboardTargetRequest) =>
     invoke<{ clear_after_secs: number }>("copy_secret_to_clipboard", { req }),
-  sendWakeOnLan: (config: WolConfig) =>
-    invoke<{ targets: string[] }>("send_wake_on_lan", { config }),
 
   getUiSettings: () => invoke<UiSettings>("get_ui_settings"),
   updateUiSettings: (settings: UiSettings) =>

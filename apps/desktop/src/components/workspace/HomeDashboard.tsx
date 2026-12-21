@@ -122,7 +122,7 @@ export function HomeDashboard({
   }, [connections, descendantFolderIds, selectedTag]);
 
   const favoriteItems = useMemo(
-    () => baseConnections.filter((c) => c.is_favorite || c.is_pinned),
+    () => baseConnections.filter((c) => c.is_favorite),
     [baseConnections],
   );
 
@@ -378,7 +378,7 @@ export function HomeDashboard({
               onSelect={() => onSelectConnection(item.connection.id)}
               onLaunch={() => onLaunchConnection(item)}
               onToggleFavorite={() =>
-                onToggleFavorite(item.connection.id, item.is_favorite || item.is_pinned)
+                onToggleFavorite(item.connection.id, item.is_favorite)
               }
               onClickTag={onToggleTag}
               onCopyHost={onCopyHost}
