@@ -224,7 +224,9 @@ pub async fn detach_session_to_window(
         .decorations(false)
         .resizable(true)
         .center()
+        .transparent(false)
         .background_color(bg_color)
+        .additional_browser_args(crate::web_manager::WEBVIEW2_LEAN_BROWSER_ARGS)
         .initialization_script(&init_script)
         .build()
         .map_err(|e| format!("Impossible d'ouvrir la fenêtre détachée : {e}"))?;

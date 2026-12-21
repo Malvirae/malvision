@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Star } from "lucide-react";
 import type { QuickScopeFilter } from "../../lib/tree";
 import type { VaultSummary } from "../../types/models";
@@ -11,51 +11,26 @@ interface SidebarScopeBarProps {
 
 export function SidebarScopeBar({ scope, vaults, onChange }: SidebarScopeBarProps) {
   const railRef = useRef<HTMLDivElement>(null);
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(false);
 
-  const unlockedVaults = vaults.filter((v) => v.status === "unlocked");
-  const visibleVaults = unlockedVaults.length > 0 ? unlockedVaults : vaults;
-
-  const updateScrollFade = useCallback(() => {
-    const el = railRef.current;
-    if (!el) return;
-    setCanScrollLeft(el.scrollLeft > 1);
-    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
-  }, []);
+  const visibleVaults = useMemo(() => {
+    const unlockedVaults = vaults.filter((v) => v.status === "unlocked");
+    return unlockedVaults.length > 0 ? unlockedVaults : vaults;
+  }, [vaults]);
 
   useEffect(() => {
     const el = railRef.current;
     if (!el) return;
-    updateScrollFade();
-
-    const onScroll = () => updateScrollFade();
     const onWheel = (ev: WheelEvent) => {
       if (Math.abs(ev.deltaY) > 0 && el.scrollWidth > el.clientWidth) {
         ev.preventDefault();
         el.scrollLeft += ev.deltaY;
       }
     };
-    const ro = new ResizeObserver(updateScrollFade);
-    ro.observe(el);
-    el.addEventListener("scroll", onScroll, { passive: true });
     el.addEventListener("wheel", onWheel, { passive: false });
-
     return () => {
-      ro.disconnect();
-      el.removeEventListener("scroll", onScroll);
       el.removeEventListener("wheel", onWheel);
     };
-  }, [updateScrollFade, visibleVaults]);
-
-  const maskImage =
-    canScrollLeft && canScrollRight
-      ? "linear-gradient(to right, transparent, black 14px, black calc(100% - 14px), transparent)"
-      : canScrollRight
-        ? "linear-gradient(to right, black calc(100% - 16px), transparent)"
-        : canScrollLeft
-          ? "linear-gradient(to right, transparent, black 16px)"
-          : undefined;
+  }, []);
 
   const activePillCls =
     "bg-[var(--accent-soft)] border-[var(--accent-ring)] text-[var(--accent-hover)] shadow-[inset_0_1px_0_var(--glass-highlight)]";
@@ -92,7 +67,6 @@ export function SidebarScopeBar({ scope, vaults, onChange }: SidebarScopeBarProp
 
       <div
         ref={railRef}
-        style={{ maskImage, WebkitMaskImage: maskImage }}
         className="flex-1 min-w-0 flex flex-nowrap items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {visibleVaults.map((v) => {

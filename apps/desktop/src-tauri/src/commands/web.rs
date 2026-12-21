@@ -35,9 +35,15 @@ fn build_child_webview(
 
     let mut builder = WebviewBuilder::new(&entry.webview_label, WebviewUrl::External(parsed_url))
         .data_directory(entry.data_dir.clone());
-    if entry.ignore_cert_errors {
-        builder = builder.additional_browser_args("--ignore-certificate-errors");
-    }
+    let browser_args = if entry.ignore_cert_errors {
+        format!(
+            "{} --ignore-certificate-errors",
+            crate::web_manager::WEBVIEW2_LEAN_BROWSER_ARGS
+        )
+    } else {
+        crate::web_manager::WEBVIEW2_LEAN_BROWSER_ARGS.to_string()
+    };
+    builder = builder.additional_browser_args(&browser_args);
     if let Some(ref ua) = entry.user_agent {
         builder = builder.user_agent(ua);
     }

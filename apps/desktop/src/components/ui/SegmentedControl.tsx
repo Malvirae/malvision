@@ -35,11 +35,13 @@ export function SegmentedControl<T extends string>({
     const container = containerRef.current;
     const activeBtn = btnRefs.current.get(value);
     if (!container || !activeBtn) return;
-    setPill({
-      left: activeBtn.offsetLeft,
-      width: activeBtn.offsetWidth,
-      ready: true,
-    });
+    const nextLeft = activeBtn.offsetLeft;
+    const nextWidth = activeBtn.offsetWidth;
+    setPill((prev) =>
+      prev.ready && prev.left === nextLeft && prev.width === nextWidth
+        ? prev
+        : { left: nextLeft, width: nextWidth, ready: true },
+    );
   }, [value]);
 
   useLayoutEffect(() => {

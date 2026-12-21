@@ -207,6 +207,11 @@ fn rdp_state_registry_cleans_up_removed_and_cleared_sessions() {
     assert!(reg.try_begin_connecting(s1, "main".to_string()).is_ok());
     assert!(reg.try_begin_connecting(s1, "main".to_string()).is_err());
     reg.update_status(s1, SessionStatus::Connected, None, None);
+    assert!(!reg.has_any_fullscreen());
+    reg.set_fullscreen(s1, true);
+    assert!(reg.has_any_fullscreen());
+    reg.set_fullscreen(s1, false);
+    assert!(!reg.has_any_fullscreen());
     let gen1 = reg.bump_display_gen(s1);
     assert!(reg.is_display_gen_current(s1, gen1));
 

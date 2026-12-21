@@ -11,7 +11,6 @@ import { DEFAULT_UI_SETTINGS } from "../../lib/defaultSettings";
 import type { SessionTab, UiSettings, WorkspaceSnapshot } from "../../types/models";
 import { Button } from "../ui/Button";
 import { ToastContainer } from "../ui/ToastContainer";
-import { AmbientBackdrop } from "../layout/AmbientBackdrop";
 import { SessionViewport } from "./SessionViewport";
 
 interface DetachedSessionAppProps {
@@ -104,7 +103,6 @@ export function DetachedSessionApp({ sessionId }: DetachedSessionAppProps) {
 
   return (
     <div className="obsidian-shell h-screen w-screen flex flex-col p-2.5 gap-2.5 text-[var(--text-primary)] overflow-hidden select-none cursor-default">
-      <AmbientBackdrop />
       <header
         data-tauri-drag-region
         className="relative z-10 h-10 shrink-0 flex items-center justify-between px-1 select-none"

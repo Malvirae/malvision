@@ -5,6 +5,11 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 use uuid::Uuid;
 
+/// Lean WebView2 flags keeping hardware GPU acceleration enabled while disabling
+/// unused Edge background services (OOUI, PDF OOUI, SmartScreen) and bounding disk cache.
+pub const WEBVIEW2_LEAN_BROWSER_ARGS: &str =
+    "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disk-cache-size=33554432";
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct WebBoundsDto {
     pub x: f64,

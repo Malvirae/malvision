@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 interface ShortcutHandlers {
   enabled?: boolean;
@@ -16,68 +16,72 @@ interface ShortcutHandlers {
 }
 
 export function useKeyboardShortcuts(handlers: ShortcutHandlers) {
+  const handlersRef = useRef(handlers);
+  handlersRef.current = handlers;
+
   useEffect(() => {
     if (handlers.enabled === false) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      const h = handlersRef.current;
       const ctrl = e.ctrlKey || e.metaKey;
       const key = e.key.toLowerCase();
 
       if (ctrl && e.shiftKey && key === "l") {
         e.preventDefault();
-        handlers.onLockApp();
+        h.onLockApp();
         return;
       }
       if (ctrl && key === "k") {
         e.preventDefault();
-        handlers.onOpenPalette();
+        h.onOpenPalette();
         return;
       }
       if (ctrl && key === "f") {
         e.preventDefault();
-        handlers.onFocusSearch();
+        h.onFocusSearch();
         return;
       }
       if (ctrl && key === "n") {
         e.preventDefault();
-        handlers.onNewConnection();
+        h.onNewConnection();
         return;
       }
       if (ctrl && key === "b") {
         e.preventDefault();
-        handlers.onToggleSidebar();
+        h.onToggleSidebar();
         return;
       }
       if (ctrl && (e.key === "\\" || e.code === "Backslash")) {
         e.preventDefault();
-        handlers.onToggleSplit();
+        h.onToggleSplit();
         return;
       }
       if (ctrl && key === "w") {
         e.preventDefault();
-        handlers.onCloseActiveTab();
+        h.onCloseActiveTab();
         return;
       }
       if (ctrl && e.key === "Tab") {
         e.preventDefault();
-        handlers.onCycleTab(e.shiftKey ? -1 : 1);
+        h.onCycleTab(e.shiftKey ? -1 : 1);
         return;
       }
       if (ctrl && /^[1-9]$/.test(e.key)) {
         e.preventDefault();
-        handlers.onSelectTabNumber(Number(e.key));
+        h.onSelectTabNumber(Number(e.key));
         return;
       }
       if (ctrl && e.key === ",") {
         e.preventDefault();
-        handlers.onOpenSettings();
+        h.onOpenSettings();
         return;
       }
       if (e.key === "Escape") {
-        handlers.onEscape();
+        h.onEscape();
       }
     };
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handlers]);
+  }, [handlers.enabled]);
 }

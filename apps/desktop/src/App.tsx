@@ -12,7 +12,6 @@ import { useWorkspace } from "./hooks/useWorkspace";
 import { useWorkspaceActions } from "./hooks/useWorkspaceActions";
 import { HOME_TAB_ID, useWorkspaceTabs } from "./hooks/useWorkspaceTabs";
 import type { DashboardLayout, UiThemeMode } from "./types/models";
-import { AmbientBackdrop } from "./components/layout/AmbientBackdrop";
 import { Titlebar } from "./components/layout/Titlebar";
 import { Sidebar } from "./components/layout/Sidebar";
 import { MainWorkspaceArea } from "./components/layout/MainWorkspaceArea";
@@ -140,7 +139,6 @@ export function App() {
   if (loading || !bootstrap) {
     return (
       <div className="obsidian-shell h-screen w-screen flex items-center justify-center text-xs text-[var(--text-secondary)] select-none cursor-default">
-        <AmbientBackdrop />
         <span className="relative z-10">Chargement de Malvision 2.0…</span>
       </div>
     );
@@ -148,7 +146,6 @@ export function App() {
 
   return (
     <div className="obsidian-shell h-screen w-screen flex flex-col p-2.5 gap-2.5 text-[var(--text-primary)] overflow-hidden select-none cursor-default">
-      <AmbientBackdrop />
       <Titlebar
         appVersion={updater.appVersion}
         vaults={workspace.vaults}

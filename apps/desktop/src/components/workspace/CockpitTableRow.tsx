@@ -92,7 +92,7 @@ export const CockpitTableRow = memo(function CockpitTableRow({
               starPopped ? "star-pop" : ""
             } ${
               isStarred
-                ? "text-amber-400 fill-amber-400 drop-shadow-[0_0_8px_rgba(251,191,36,0.65)]"
+                ? "text-amber-400 fill-amber-400"
                 : "text-[var(--text-muted)] opacity-35 group-hover:opacity-100"
             }`}
           />

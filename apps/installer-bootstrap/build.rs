@@ -98,7 +98,7 @@ fn compile_windows_resources(out_dir: &Path) {
 
     let manifest_xml = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity version="2.0.7.0" processorArchitecture="amd64" name="Malvirae.Malvision.Setup" type="win32"/>
+  <assemblyIdentity version="2.0.8.0" processorArchitecture="amd64" name="Malvirae.Malvision.Setup" type="win32"/>
   <description>Malvision 2.0 Setup</description>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security>
@@ -133,8 +133,8 @@ fn compile_windows_resources(out_dir: &Path) {
 1 24 "{manifest_escaped}"
 
 1 VERSIONINFO
-FILEVERSION 2,0,7,0
-PRODUCTVERSION 2,0,7,0
+FILEVERSION 2,0,8,0
+PRODUCTVERSION 2,0,8,0
 FILEFLAGSMASK 0x3fL
 FILEFLAGS 0x0L
 FILEOS 0x40004L
@@ -147,12 +147,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "Malvirae"
             VALUE "FileDescription", "Programme d'installation de Malvision 2.0"
-            VALUE "FileVersion", "2.0.7.0"
+            VALUE "FileVersion", "2.0.8.0"
             VALUE "InternalName", "Malvision-Setup"
             VALUE "LegalCopyright", "Copyright (c) 2026 Malvirae"
-            VALUE "OriginalFilename", "Malvision-2.0.7-Setup.exe"
+            VALUE "OriginalFilename", "Malvision-2.0.8-Setup.exe"
             VALUE "ProductName", "Malvision"
-            VALUE "ProductVersion", "2.0.7"
+            VALUE "ProductVersion", "2.0.8"
         END
     END
     BLOCK "VarFileInfo"

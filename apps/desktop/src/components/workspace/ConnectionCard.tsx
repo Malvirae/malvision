@@ -92,7 +92,7 @@ export const ConnectionCard = memo(function ConnectionCard({
             <Star
               className={`w-3.5 h-3.5 star-pop ${
                 isStarred
-                  ? "text-amber-400 fill-amber-400 drop-shadow-[0_0_8px_rgba(251,191,36,0.65)]"
+                  ? "text-amber-400 fill-amber-400"
                   : "text-[var(--text-muted)]"
               }`}
             />

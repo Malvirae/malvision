@@ -148,7 +148,7 @@ impl UiSettings {
         self.sidebar_width = self.sidebar_width.clamp(240, 460);
         self.clipboard_clear_secs = self.clipboard_clear_secs.clamp(5, 300);
         self.idle_lock_minutes = self.idle_lock_minutes.min(240);
-        self.status_probe_interval_secs = self.status_probe_interval_secs.clamp(15, 600);
+        self.status_probe_interval_secs = self.status_probe_interval_secs.clamp(30, 600);
         self.status_probe_timeout_ms = self.status_probe_timeout_ms.clamp(500, 10_000);
         if self.rdp_default_keyboard_hook != "local" {
             self.rdp_default_keyboard_hook = default_rdp_keyboard_hook();

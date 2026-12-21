@@ -113,6 +113,12 @@ impl RdpStateRegistry {
             .collect()
     }
 
+    pub fn has_any_fullscreen(&self) -> bool {
+        self.entries
+            .values()
+            .any(|e| e.fullscreen && e.status == SessionStatus::Connected)
+    }
+
     pub fn bump_display_gen(&mut self, session_id: Uuid) -> u64 {
         let next = self
             .display_gen

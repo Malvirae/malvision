@@ -12,14 +12,19 @@ import "@xterm/xterm/css/xterm.css";
 import { FitAddon } from "@xterm/addon-fit";
 import { SearchAddon } from "@xterm/addon-search";
 import { WebLinksAddon } from "@xterm/addon-web-links";
-import { WebglAddon } from "@xterm/addon-webgl";
 import { api } from "../../lib/api";
+import {
+  hasTerminalSizeChanged,
+  shouldBlinkTerminalCursor,
+  type TerminalSize,
+} from "../../utils/terminalGuard";
 import type {
   HostKeyPromptInfo,
   SessionStatus,
   SshStatusEvent,
   TunnelStatusInfo,
 } from "../../types/models";
+import { attachSshCursorLifecycle, attachSshKeyHandler } from "./sshKeyHandler";
 import { SshHostKeyOverlay } from "./SshHostKeyOverlay";
 import { SshDisconnectOverlay, SshSearchBar } from "./SshTerminalOverlays";
 import {
@@ -29,7 +34,6 @@ import {
   getSearchDecorations,
   getXtermTheme,
   loadSavedFontSize,
-  saveFontSize,
 } from "./sshThemes";
 
 export interface SshTerminalHandle {
@@ -58,6 +62,10 @@ export const SshTerminalView = forwardRef<SshTerminalHandle, SshTerminalViewProp
     onTunnelsChangeRef.current = onTunnelsChange;
     const autoConnectAttemptedForRef = useRef<string | null>(null);
     const inFlightConnectRef = useRef(false);
+    const isObscuredRef = useRef(isObscured);
+    isObscuredRef.current = isObscured;
+    const isFocusedRef = useRef(false);
+    const lastSizeRef = useRef<TerminalSize | null>(null);
 
     const [hostKeyPrompt, setHostKeyPrompt] = useState<HostKeyPromptInfo | null>(null);
     const [status, setStatus] = useState<SessionStatus>("connecting");
@@ -166,7 +174,7 @@ export const SshTerminalView = forwardRef<SshTerminalHandle, SshTerminalViewProp
         fontFamily: SSH_FONT_FAMILY,
         fontSize: loadSavedFontSize(),
         lineHeight: 1.15,
-        cursorBlink: true,
+        cursorBlink: false,
         cursorStyle: "bar",
         scrollback: 10_000,
         allowProposedApi: true,
@@ -174,20 +182,21 @@ export const SshTerminalView = forwardRef<SshTerminalHandle, SshTerminalViewProp
       });
       const fitAddon = new FitAddon();
       const searchAddon = new SearchAddon();
+      const webLinksAddon = new WebLinksAddon();
       term.loadAddon(fitAddon);
       term.loadAddon(searchAddon);
-      term.loadAddon(new WebLinksAddon());
+      term.loadAddon(webLinksAddon);
 
+      // Renderer DOM natif xterm.js v6 : évite un contexte WebGL2 permanent et le cache shader disque.
       term.open(container);
-      try {
-        const webgl = new WebglAddon();
-        webgl.onContextLoss(() => webgl.dispose());
-        term.loadAddon(webgl);
-      } catch {
-        // Canvas/DOM renderer remains active if WebGL is unavailable.
-      }
+      const detachCursorLifecycle = attachSshCursorLifecycle({
+        term,
+        isFocusedRef,
+        isObscuredRef,
+      });
 
       fitAddon.fit();
+      lastSizeRef.current = { cols: term.cols, rows: term.rows };
       term.focus();
       termRef.current = term;
       fitRef.current = fitAddon;
@@ -198,53 +207,15 @@ export const SshTerminalView = forwardRef<SshTerminalHandle, SshTerminalViewProp
         setSearchResult({ index: resultIndex, count: resultCount });
       });
 
-      term.attachCustomKeyEventHandler((ev) => {
-        if (ev.type !== "keydown") return true;
-        const ctrl = ev.ctrlKey || ev.metaKey;
-        const key = ev.key.toLowerCase();
-
-        if (ctrl && !ev.shiftKey) {
-          if (["k", "b", "w", ",", "tab"].includes(key) || ev.key === "\\" || /^[1-9]$/.test(ev.key)) {
-            return false;
-          }
-          if (ev.key === "=" || ev.key === "+") {
-            const next = saveFontSize((term.options.fontSize ?? 13) + 1);
-            term.options.fontSize = next;
-            fitAddon.fit();
-            void api.sshResize(sessionId, term.cols, term.rows).catch(() => {});
-            return false;
-          }
-          if (ev.key === "-") {
-            const next = saveFontSize((term.options.fontSize ?? 13) - 1);
-            term.options.fontSize = next;
-            fitAddon.fit();
-            void api.sshResize(sessionId, term.cols, term.rows).catch(() => {});
-            return false;
-          }
-          if (ev.key === "0") {
-            const next = saveFontSize(13);
-            term.options.fontSize = next;
-            fitAddon.fit();
-            void api.sshResize(sessionId, term.cols, term.rows).catch(() => {});
-            return false;
-          }
-        }
-
-        if (ctrl && ev.shiftKey && key === "c") {
-          const sel = term.getSelection();
-          if (sel) void navigator.clipboard.writeText(sel);
-          return false;
-        }
-        if (ctrl && ev.shiftKey && key === "v") {
-          void navigator.clipboard.readText().then(sendRawText).catch(() => {});
-          return false;
-        }
-        if (ctrl && ev.shiftKey && key === "f") {
+      attachSshKeyHandler({
+        term,
+        fitAddon,
+        sessionId,
+        sendRawText,
+        onOpenSearch: () => {
           setSearchOpen(true);
           window.setTimeout(() => searchInputRef.current?.focus(), 20);
-          return false;
-        }
-        return true;
+        },
       });
 
       let resizeTimer: number | undefined;
@@ -253,11 +224,14 @@ export const SshTerminalView = forwardRef<SshTerminalHandle, SshTerminalViewProp
         resizeTimer = window.setTimeout(() => {
           try {
             fitAddon.fit();
-            void api.sshResize(sessionId, term.cols, term.rows).catch(() => {});
+            if (hasTerminalSizeChanged(lastSizeRef.current, term.cols, term.rows)) {
+              lastSizeRef.current = { cols: term.cols, rows: term.rows };
+              void api.sshResize(sessionId, term.cols, term.rows).catch(() => {});
+            }
           } catch {
             // Ignore resize during unmount.
           }
-        }, 30);
+        }, 40);
       });
       ro.observe(container);
 
@@ -305,18 +279,35 @@ export const SshTerminalView = forwardRef<SshTerminalHandle, SshTerminalViewProp
         window.clearTimeout(resizeTimer);
         ro.disconnect();
         themeObserver.disconnect();
+        detachCursorLifecycle();
         dataDisp.dispose();
         searchDisp.dispose();
         for (const fn of unlistenRefs) fn();
+        fitAddon.dispose();
+        searchAddon.dispose();
+        webLinksAddon.dispose();
         term.dispose();
         termRef.current = null;
         fitRef.current = null;
         searchRef.current = null;
+        lastSizeRef.current = null;
       };
     }, [connectSession, sendRawText, sessionId]);
 
     useEffect(() => {
-      if (isObscured) termRef.current?.blur();
+      const term = termRef.current;
+      if (!term) return;
+      if (isObscured) {
+        isFocusedRef.current = false;
+        term.options.cursorBlink = false;
+        term.blur();
+      } else {
+        term.options.cursorBlink = shouldBlinkTerminalCursor(
+          isFocusedRef.current,
+          false,
+          document.hidden,
+        );
+      }
     }, [isObscured]);
 
     const handleContextMenu = (e: React.MouseEvent) => {

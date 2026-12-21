@@ -214,7 +214,7 @@ export const ConnectionTreeRow = memo(function ConnectionTreeRow({
         </span>
       )}
       {item.is_favorite && (
-        <Star className="w-3 h-3 text-amber-400 fill-amber-400 drop-shadow-[0_0_6px_rgba(251,191,36,0.55)] shrink-0" />
+        <Star className="w-3 h-3 text-amber-400 fill-amber-400 shrink-0" />
       )}
       {item.is_personal_in_shared && (
         <span

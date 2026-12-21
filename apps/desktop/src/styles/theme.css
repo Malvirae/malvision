@@ -48,6 +48,10 @@
 
   --glass-highlight: rgba(255, 255, 255, 0.20);
   --glass-highlight-strong: rgba(255, 255, 255, 0.30);
+  --lg-border-edge: rgba(255, 255, 255, 0.10);
+  --lg-border-top: rgba(255, 255, 255, 0.22);
+  --lg-card-border-edge: rgba(255, 255, 255, 0.08);
+  --lg-card-border-top: rgba(255, 255, 255, 0.14);
   --border-subtle: rgba(255, 255, 255, 0.09);
   --border-strong: rgba(255, 255, 255, 0.18);
 
@@ -63,18 +67,14 @@
   --spotlight-color: rgba(129, 140, 248, 0.17);
 
   --shadow-island:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.22),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.28),
-    0 20px 50px -12px rgba(0, 0, 0, 0.65),
-    0 4px 16px -4px rgba(0, 0, 0, 0.40);
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 10px 24px -8px rgba(0, 0, 0, 0.55);
   --shadow-card:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.16),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.22),
-    0 12px 30px -10px rgba(0, 0, 0, 0.50);
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 4px 12px -4px rgba(0, 0, 0, 0.36);
   --shadow-popover:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.24),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.30),
-    0 28px 70px -12px rgba(0, 0, 0, 0.78);
+    inset 0 1px 0 rgba(255, 255, 255, 0.20),
+    0 16px 32px -8px rgba(0, 0, 0, 0.68);
 
   --row-h: 30px;
   --card-pad: 14px;
@@ -129,6 +129,10 @@
 
   --glass-highlight: rgba(255, 255, 255, 0.94);
   --glass-highlight-strong: rgba(255, 255, 255, 1);
+  --lg-border-edge: rgba(30, 41, 82, 0.11);
+  --lg-border-top: rgba(255, 255, 255, 0.92);
+  --lg-card-border-edge: rgba(30, 41, 82, 0.09);
+  --lg-card-border-top: rgba(255, 255, 255, 0.85);
   --border-subtle: rgba(30, 41, 82, 0.09);
   --border-strong: rgba(30, 41, 82, 0.16);
 
@@ -144,16 +148,14 @@
   --spotlight-color: rgba(79, 70, 229, 0.11);
 
   --shadow-island:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.94),
-    inset 0 -1px 0 rgba(30, 41, 82, 0.05),
-    0 20px 44px -14px rgba(30, 41, 82, 0.14),
-    0 4px 14px -4px rgba(30, 41, 82, 0.07);
+    inset 0 1px 0 rgba(255, 255, 255, 0.90),
+    0 10px 24px -8px rgba(30, 41, 82, 0.12);
   --shadow-card:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.95),
-    0 10px 26px -10px rgba(30, 41, 82, 0.11);
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 4px 12px -4px rgba(30, 41, 82, 0.08);
   --shadow-popover:
-    inset 0 1px 0.5px rgba(255, 255, 255, 1),
-    0 26px 60px -12px rgba(30, 41, 82, 0.22);
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    0 16px 32px -8px rgba(30, 41, 82, 0.18);
 
   --row-h: 30px;
   --card-pad: 14px;
@@ -172,12 +174,20 @@ body,
   margin: 0;
   padding: 0;
   overflow: hidden;
-  background: var(--bg-app);
   color: var(--text-primary);
   font-family: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
   user-select: none;
   cursor: default;
+}
+
+body {
+  background-color: var(--bg-app);
+  background-image:
+    radial-gradient(56vw 52vw at 12% 8%, var(--aurora-1) 0%, transparent 66%),
+    radial-gradient(50vw 46vw at 88% 6%, var(--aurora-2) 0%, transparent 64%),
+    radial-gradient(52vw 42vw at 34% 96%, var(--aurora-3) 0%, transparent 68%),
+    radial-gradient(40vw 38vw at 84% 88%, var(--aurora-4) 0%, transparent 66%);
 }
 
 .font-mono-code {

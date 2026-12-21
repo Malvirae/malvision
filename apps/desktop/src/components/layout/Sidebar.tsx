@@ -1,4 +1,4 @@
-import { useRef, type RefObject } from "react";
+import { useMemo, useRef, type RefObject } from "react";
 import {
   Activity,
   ChevronsDownUp,
@@ -102,17 +102,24 @@ export function Sidebar({
   onOpenSettings,
 }: SidebarProps) {
   const resizing = useRef(false);
-  const { roots, rootPriorityConnections, rootConnections } = buildWorkspaceTree(
-    folders,
-    connections,
-    filter,
+  const { roots, rootPriorityConnections, rootConnections } = useMemo(
+    () => buildWorkspaceTree(folders, connections, filter),
+    [connections, filter, folders],
   );
-  const favoriteFolders = folders
-    .filter((f) => f.is_favorite && folderMatchesFilter(f, filter, roots))
-    .sort(compareFolders);
-  const favoriteConnections = connections
-    .filter((c) => c.is_favorite && connectionMatchesFilter(c, filter))
-    .sort(compareConnections);
+  const favoriteFolders = useMemo(
+    () =>
+      folders
+        .filter((f) => f.is_favorite && folderMatchesFilter(f, filter, roots))
+        .sort(compareFolders),
+    [filter, folders, roots],
+  );
+  const favoriteConnections = useMemo(
+    () =>
+      connections
+        .filter((c) => c.is_favorite && connectionMatchesFilter(c, filter))
+        .sort(compareConnections),
+    [connections, filter],
+  );
 
   const startResize = () => {
     resizing.current = true;

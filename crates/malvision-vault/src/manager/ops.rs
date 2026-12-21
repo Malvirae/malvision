@@ -193,6 +193,17 @@ impl VaultManager {
         build_merged_workspace(&unlocked)
     }
 
+    /// Reads only connection rows from unlocked vaults (lightweight path for background probes).
+    pub fn list_unlocked_connections(&self) -> VaultResult<Vec<Connection>> {
+        let mut connections = Vec::new();
+        for store in self.stores.values() {
+            if store.is_unlocked() {
+                connections.extend(store.list_connections()?);
+            }
+        }
+        Ok(connections)
+    }
+
     /// Executes an in-memory multi-criteria search across the merged workspace.
     pub fn search(&self, filter: &SearchFilter) -> VaultResult<Vec<MergedConnection>> {
         let ws = self.merged_workspace()?;

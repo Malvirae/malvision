@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -44,6 +44,11 @@ impl NetMonitorState {
             }
         }
         changed
+    }
+
+    /// Removes probe statuses for connections that no longer exist in unlocked vaults.
+    pub fn prune_stale(&mut self, active_ids: &HashSet<ConnectionId>) {
+        self.statuses.retain(|id, _| active_ids.contains(id));
     }
 
     pub fn register_diag(&mut self, diag_id: String, token: CancelToken) {
@@ -132,19 +137,19 @@ pub(crate) fn collect_probe_targets(
         return Ok((false, Vec::new(), Vec::new()));
     }
 
-    let merged = mgr.merged_workspace().map_err(|e| e.to_string())?;
+    let connections = mgr.list_unlocked_connections().map_err(|e| e.to_string())?;
     let mut targets = Vec::new();
     let mut not_applicable = Vec::new();
 
-    for mc in merged.connections {
-        if let Some((host, port)) = extract_probe_target(&mc.connection) {
+    for conn in connections {
+        if let Some((host, port)) = extract_probe_target(&conn) {
             targets.push(ProbeTarget {
-                connection_id: mc.connection.id,
+                connection_id: conn.id,
                 host,
                 port,
             });
         } else {
-            not_applicable.push(mc.connection.id);
+            not_applicable.push(conn.id);
         }
     }
 
@@ -185,7 +190,9 @@ pub async fn run_probe_all(app: &AppHandle) -> Result<Vec<HostProbeResult>, Stri
         });
     }
 
+    let active_ids: HashSet<ConnectionId> = results.iter().map(|r| r.connection_id).collect();
     let changed = if let Ok(mut net) = state.lock_net() {
+        net.prune_stale(&active_ids);
         net.upsert_results_changed(&results)
     } else {
         Vec::new()
@@ -197,21 +204,50 @@ pub async fn run_probe_all(app: &AppHandle) -> Result<Vec<HostProbeResult>, Stri
     Ok(results)
 }
 
+/// Pauses automatic network probing when the window is hidden/minimized or an RDP session is fullscreen.
+#[must_use]
+pub const fn should_pause_probing(
+    window_minimized: bool,
+    window_hidden: bool,
+    any_rdp_fullscreen: bool,
+) -> bool {
+    window_minimized || window_hidden || any_rdp_fullscreen
+}
+
 pub fn spawn_net_monitor_loop(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(Duration::from_millis(1500)).await;
 
         loop {
-            let (enabled, interval_secs, notify) = {
+            let (enabled, interval_secs, notify, any_rdp_fs) = {
                 let state = app.state::<AppState>();
                 let (en, secs) = state
                     .lock_settings()
                     .map(|s| (s.enable_status_probes, s.status_probe_interval_secs))
                     .unwrap_or((true, 60));
-                (en, secs.clamp(15, 600), Arc::clone(&state.net_notify))
+                let rdp_fs = state
+                    .lock_rdp()
+                    .map(|r| r.has_any_fullscreen())
+                    .unwrap_or(false);
+                (
+                    en,
+                    secs.clamp(30, 600),
+                    Arc::clone(&state.net_notify),
+                    rdp_fs,
+                )
             };
 
-            if enabled {
+            let (minimized, hidden) = app
+                .get_window("main")
+                .map(|w| {
+                    (
+                        w.is_minimized().unwrap_or(false),
+                        !w.is_visible().unwrap_or(true),
+                    )
+                })
+                .unwrap_or((false, false));
+
+            if enabled && !should_pause_probing(minimized, hidden, any_rdp_fs) {
                 let _ = run_probe_all(&app).await;
             }
 
@@ -267,5 +303,26 @@ mod tests {
         assert_eq!(diff.len(), 1);
         assert_eq!(diff[0].connection_id, id_a);
         assert_eq!(diff[0].latency_ms, Some(18));
+    }
+
+    #[test]
+    fn should_pause_probing_and_prune_stale_entries() {
+        assert!(!should_pause_probing(false, false, false));
+        assert!(should_pause_probing(true, false, false));
+        assert!(should_pause_probing(false, true, false));
+        assert!(should_pause_probing(false, false, true));
+
+        let mut monitor = NetMonitorState::default();
+        let id_keep = ConnectionId::new();
+        let id_drop = ConnectionId::new();
+        monitor.upsert_results(&[
+            probe(id_keep, ProbeState::Online, Some(5)),
+            probe(id_drop, ProbeState::Offline, None),
+        ]);
+        let active: HashSet<ConnectionId> = [id_keep].into_iter().collect();
+        monitor.prune_stale(&active);
+        let snap = monitor.snapshot();
+        assert_eq!(snap.len(), 1);
+        assert_eq!(snap[0].connection_id, id_keep);
     }
 }
