@@ -19,6 +19,7 @@ pub fn update_ui_settings(
     *guard = clamped.clone();
     drop(guard);
     state.net_notify.notify_one();
+    state.settings_notify.notify_one();
     let _ = app.emit("settings:changed", &clamped);
     Ok(clamped)
 }

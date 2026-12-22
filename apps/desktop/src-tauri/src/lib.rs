@@ -25,7 +25,7 @@ use tauri::{Emitter, Manager, WindowEvent};
 
 use crate::rdp_manager::{destroy_all_rdp_sessions, destroy_rdp_session};
 use crate::state::AppState;
-use crate::tray::{lock_protected_vaults, setup_tray, show_main_window};
+use crate::tray::{setup_tray, show_main_window};
 use crate::web_manager::{close_all_web_sessions, close_web_session};
 
 pub fn run() {
@@ -132,7 +132,10 @@ pub fn run() {
                     api.prevent_close();
                     let _ = window.hide();
                     if lock_on_min {
-                        lock_protected_vaults(app);
+                        session_lock::trigger_vault_lock(
+                            app,
+                            session_lock::LockTrigger::TrayMinimize,
+                        );
                     }
                     return;
                 }

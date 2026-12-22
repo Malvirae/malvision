@@ -3,7 +3,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Manager};
 
 use crate::rdp_manager::destroy_all_rdp_sessions;
-use crate::session_lock::{lock_application, shutdown_session_lock_watcher};
+use crate::session_lock::{LockTrigger, shutdown_session_lock_watcher, trigger_vault_lock};
 use crate::state::AppState;
 use crate::web_manager::close_all_web_sessions;
 
@@ -70,6 +70,7 @@ pub fn show_main_window(app: &AppHandle) {
     }
 }
 
+#[allow(dead_code)]
 pub(crate) fn lock_protected_vaults(app: &AppHandle) {
-    lock_application(app, "tray");
+    trigger_vault_lock(app, LockTrigger::Manual);
 }

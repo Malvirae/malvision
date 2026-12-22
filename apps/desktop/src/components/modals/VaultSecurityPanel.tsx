@@ -38,11 +38,11 @@ export function VaultSecurityPanel({
       await api.setVaultLockOnPcLock(vault.id, enabled);
       await onUpdated();
       onToast(
-        enabled ? "Verrouillage Win+L activé" : "Verrouillage Win+L désactivé",
+        enabled ? "Verrouillage PC / veille activé" : "Verrouillage PC / veille désactivé",
         "success",
         enabled
-          ? `${vault.name} se verrouillera lorsque Windows sera verrouillé.`
-          : `${vault.name} restera déverrouillé lors d'un verrouillage Windows.`,
+          ? `${vault.name} se verrouillera sur Win+L, veille ou inactivité.`
+          : `${vault.name} restera ouvert sur Win+L, veille et inactivité.`,
       );
     } catch (err) {
       onToast("Erreur réglage Win+L", "error", String(err));
@@ -56,16 +56,16 @@ export function VaultSecurityPanel({
       <div className="flex items-center justify-between gap-3">
         <div>
           <div className="text-xs font-medium text-[var(--text-primary)]">
-            Verrouiller au verrouillage du PC (Win+L)
+            Verrouiller au verrouillage / mise en veille du PC
           </div>
           <p className="text-[10.5px] text-[var(--text-muted)]">
-            Désactivez pour garder ce coffre déverrouillé lorsque vous verrouillez Windows.
+            Désactivez pour garder ce coffre ouvert sur Win+L, veille ou inactivité.
           </p>
         </div>
         <ToggleSwitch
           checked={vault.lock_on_pc_lock}
           disabled={busy}
-          ariaLabel="Verrouiller au verrouillage du PC (Win+L)"
+          ariaLabel="Verrouiller au verrouillage / mise en veille du PC"
           onChange={(checked) => void handleToggleLockOnPcLock(checked)}
         />
       </div>

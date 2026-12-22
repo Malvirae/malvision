@@ -263,7 +263,11 @@ pub fn lock_vault(
 ) -> Result<WorkspaceSnapshotDto, String> {
     let mut mgr = state.lock_manager()?;
     mgr.lock_vault(vault_id).map_err(|e| e.to_string())?;
-    let now_locked = !mgr.registry().vaults().is_empty() && mgr.unlocked_vault_count() == 0;
+    let remaining_unlocked = mgr.unlocked_vault_count();
+    let now_locked = !mgr.registry().vaults().is_empty() && remaining_unlocked == 0;
+    tracing::info!(
+        "Vault lock triggered: reason=manual_single, locked_count=1, remaining_unlocked={remaining_unlocked}"
+    );
     state.purge_clipboard_if_owned();
     let snapshot = build_workspace_snapshot(&mgr)?;
     drop(mgr);

@@ -38,8 +38,8 @@ export function SettingsSecurityTab({ draft, onChange }: SettingsSecurityTabProp
       </SettingsRow>
 
       <SettingsRow
-        title="Verrouiller sur session Windows (Win+L)"
-        description="Verrouille les coffres et purge le presse-papiers dès que Windows est verrouillé."
+        title="Verrouiller sur session Windows (Win+L / veille)"
+        description="Applique le verrouillage sélectif sur Win+L, veille ou déconnexion de session (les coffres réglés pour rester ouverts le restent)."
       >
         <ToggleSwitch
           checked={draft.lock_on_windows_lock}
@@ -52,13 +52,13 @@ export function SettingsSecurityTab({ draft, onChange }: SettingsSecurityTabProp
 
       <SettingsRow
         title="Verrouillage automatique après inactivité"
-        description="Verrouille les coffres si aucune entrée clavier/souris n'est détectée."
+        description="Mesuré via GetLastInputInfo (compatible RDP). « Jamais » désactive tout verrouillage temporel ; les coffres réglés pour rester ouverts le restent."
       >
         <GlassSelect
           size="sm"
           value={String(draft.idle_lock_minutes)}
           options={[
-            { value: "0", label: "Désactivé" },
+            { value: "0", label: "Jamais (désactivé)" },
             { value: "5", label: "5 minutes" },
             { value: "15", label: "15 minutes" },
             { value: "30", label: "30 minutes" },

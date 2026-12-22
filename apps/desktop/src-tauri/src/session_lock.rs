@@ -1,3 +1,4 @@
+use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
@@ -7,61 +8,49 @@ use crate::rdp_manager::hide_all_rdp_sessions;
 use crate::state::AppState;
 use crate::web_manager::hide_all_web_sessions;
 
-pub fn lock_application(app: &AppHandle, reason: &str) -> usize {
+#[path = "session_lock_policy.rs"]
+mod policy;
+
+pub use policy::{
+    LockOutcome, LockTrigger, WM_POWERBROADCAST_MSG, apply_vault_lock_policy,
+    classify_system_lock_event, evaluate_idle_tick,
+};
+#[cfg(test)]
+pub use policy::{
+    PBT_APMSUSPEND_EVT, WM_WTSSESSION_CHANGE_MSG, WTS_CONSOLE_DISCONNECT_EVT,
+    WTS_REMOTE_DISCONNECT_EVT, WTS_SESSION_LOCK_EVT,
+};
+
+pub fn trigger_vault_lock(app: &AppHandle, trigger: LockTrigger) -> LockOutcome {
     let state = app.state::<AppState>();
-    let (has_vaults, locked_count) = if let Ok(mut mgr) = state.lock_manager() {
-        if mgr.registry().vaults().is_empty() {
-            (false, 0)
-        } else {
-            let locked = mgr.lock_all_vaults();
-            (true, locked)
-        }
+    let settings = state.lock_settings().map(|s| s.clone()).unwrap_or_default();
+    let outcome = if let Ok(mut mgr) = state.lock_manager() {
+        apply_vault_lock_policy(&mut mgr, &settings, trigger)
     } else {
-        (false, 0)
+        LockOutcome {
+            locked_count: 0,
+            remaining_unlocked: 0,
+            should_show_lock_screen: false,
+        }
     };
 
-    if !has_vaults {
-        return 0;
-    }
+    tracing::info!(
+        "Vault lock triggered: reason={}, locked_count={}, remaining_unlocked={}",
+        trigger.reason_str(),
+        outcome.locked_count,
+        outcome.remaining_unlocked
+    );
 
-    state.app_locked.store(true, Ordering::SeqCst);
-    state.purge_clipboard_if_owned();
-    hide_all_rdp_sessions(app);
-    hide_all_web_sessions(app);
-
-    let _ = app.emit("vaults:locked", ());
-    let _ = app.emit("vaults:changed", ());
-    let _ = app.emit("app:locked", reason);
-
-    locked_count
-}
-
-/// Selective lock invoked on Windows `WTS_SESSION_LOCK` (`Win+L`).
-/// Vaults with `lock_on_pc_lock == false` remain unlocked; `AppLockScreen` is only
-/// triggered if zero vaults remain unlocked.
-pub fn lock_application_on_windows_lock(app: &AppHandle) -> usize {
-    let state = app.state::<AppState>();
-    let (has_vaults, locked_count, remaining_unlocked) = if let Ok(mut mgr) = state.lock_manager() {
-        if mgr.registry().vaults().is_empty() {
-            (false, 0, 0)
-        } else {
-            let (locked, remaining) = mgr.lock_vaults_on_pc_lock();
-            (true, locked, remaining)
-        }
-    } else {
-        (false, 0, 0)
-    };
-
-    if !has_vaults || locked_count == 0 {
-        return 0;
+    if outcome.locked_count == 0 && !outcome.should_show_lock_screen {
+        return outcome;
     }
 
     state.purge_clipboard_if_owned();
 
-    if remaining_unlocked > 0 {
+    if !outcome.should_show_lock_screen {
         let _ = app.emit("vaults:changed", ());
         let _ = app.emit("workspace:changed", ());
-        return locked_count;
+        return outcome;
     }
 
     state.app_locked.store(true, Ordering::SeqCst);
@@ -70,9 +59,22 @@ pub fn lock_application_on_windows_lock(app: &AppHandle) -> usize {
 
     let _ = app.emit("vaults:locked", ());
     let _ = app.emit("vaults:changed", ());
-    let _ = app.emit("app:locked", "windows_lock");
+    let _ = app.emit("app:locked", trigger.reason_str());
 
-    locked_count
+    outcome
+}
+
+pub fn lock_application(app: &AppHandle, reason: &str) -> usize {
+    let trigger = match reason {
+        "tray" => LockTrigger::TrayMinimize,
+        "idle" | "idle_timeout" => LockTrigger::IdleTimeout,
+        "windows_lock" => LockTrigger::WindowsSessionLock,
+        "console_disconnect" => LockTrigger::WindowsConsoleDisconnect,
+        "remote_disconnect" => LockTrigger::WindowsRemoteDisconnect,
+        "system_suspend" => LockTrigger::SystemSuspend,
+        _ => LockTrigger::Manual,
+    };
+    trigger_vault_lock(app, trigger).locked_count
 }
 
 fn has_active_unlocked_session(state: &AppState) -> bool {
@@ -92,13 +94,20 @@ pub fn spawn_session_security_watchers(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         let mut interval = tokio::time::interval(Duration::from_secs(15));
         let mut locked_for_idle = false;
+        let settings_notify = {
+            let state = app.state::<AppState>();
+            Arc::clone(&state.settings_notify)
+        };
         loop {
-            interval.tick().await;
+            tokio::select! {
+                _ = interval.tick() => {}
+                () = settings_notify.notified() => {}
+            }
             let state = app.state::<AppState>();
             let idle_mins = state
                 .lock_settings()
                 .map(|s| s.idle_lock_minutes)
-                .unwrap_or(15);
+                .unwrap_or(0);
             if idle_mins == 0 {
                 locked_for_idle = false;
                 continue;
@@ -107,14 +116,11 @@ pub fn spawn_session_security_watchers(app: AppHandle) {
             let Some(idle_secs) = get_system_idle_secs() else {
                 continue;
             };
-            let threshold_secs = u64::from(idle_mins) * 60;
-            if idle_secs >= threshold_secs {
-                if !locked_for_idle && has_active_unlocked_session(&state) {
-                    lock_application(&app, "idle");
-                    locked_for_idle = true;
-                }
-            } else {
-                locked_for_idle = false;
+            let (should_lock, next_flag) =
+                evaluate_idle_tick(idle_mins, idle_secs, locked_for_idle);
+            locked_for_idle = next_flag;
+            if should_lock && has_active_unlocked_session(&state) {
+                trigger_vault_lock(&app, LockTrigger::IdleTimeout);
             }
         }
     });
@@ -171,13 +177,13 @@ mod win32_wts {
         NOTIFY_FOR_THIS_SESSION, WTSRegisterSessionNotification, WTSUnRegisterSessionNotification,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW,
-        HWND_MESSAGE, MSG, PostQuitMessage, RegisterClassW, TranslateMessage, WINDOW_EX_STYLE,
-        WINDOW_STYLE, WM_CLOSE, WM_DESTROY, WM_WTSSESSION_CHANGE, WNDCLASSW, WTS_SESSION_LOCK,
+        CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW, MSG,
+        PostQuitMessage, RegisterClassW, TranslateMessage, WINDOW_STYLE, WM_CLOSE, WM_DESTROY,
+        WNDCLASSW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
     };
     use windows::core::{PCWSTR, w};
 
-    use super::lock_application_on_windows_lock;
+    use super::{WM_POWERBROADCAST_MSG, classify_system_lock_event, trigger_vault_lock};
     use crate::state::AppState;
 
     static WTS_APP: OnceLock<AppHandle> = OnceLock::new();
@@ -188,20 +194,17 @@ mod win32_wts {
         wparam: WPARAM,
         lparam: LPARAM,
     ) -> LRESULT {
-        match msg {
-            WM_WTSSESSION_CHANGE if (wparam.0 as u32) == WTS_SESSION_LOCK => {
-                if let Some(app) = WTS_APP.get() {
-                    let should_lock = app
-                        .state::<AppState>()
-                        .lock_settings()
-                        .map(|s| s.lock_on_windows_lock)
-                        .unwrap_or(true);
-                    if should_lock {
-                        lock_application_on_windows_lock(app);
-                    }
-                }
-                LRESULT(0)
+        if let Some(trigger) = classify_system_lock_event(msg, wparam.0) {
+            if let Some(app) = WTS_APP.get() {
+                trigger_vault_lock(app, trigger);
             }
+            return if msg == WM_POWERBROADCAST_MSG {
+                LRESULT(1)
+            } else {
+                LRESULT(0)
+            };
+        }
+        match msg {
             WM_CLOSE => {
                 unsafe {
                     let _ = WTSUnRegisterSessionNotification(hwnd);
@@ -238,8 +241,10 @@ mod win32_wts {
                 };
                 let _ = RegisterClassW(&wc);
 
+                // Fenêtre top-level cachée (non HWND_MESSAGE) afin de recevoir à la fois
+                // `WM_WTSSESSION_CHANGE` et les broadcasts `WM_POWERBROADCAST` (`PBT_APMSUSPEND`).
                 let Ok(hwnd) = CreateWindowExW(
-                    WINDOW_EX_STYLE(0),
+                    WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
                     class_name,
                     w!("MalvisionSessionWatcher"),
                     WINDOW_STYLE(0),
@@ -247,7 +252,7 @@ mod win32_wts {
                     0,
                     0,
                     0,
-                    Some(HWND_MESSAGE),
+                    None,
                     None,
                     Some(hinstance),
                     None,
@@ -276,3 +281,7 @@ mod win32_wts {
             });
     }
 }
+
+#[cfg(test)]
+#[path = "session_lock_tests.rs"]
+mod tests;

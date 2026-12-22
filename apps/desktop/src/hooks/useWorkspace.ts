@@ -73,7 +73,19 @@ export function useWorkspace(
             "warning",
             "Session Windows verrouillée — presse-papiers purgé.",
           );
-        } else if (reason === "idle") {
+        } else if (reason === "system_suspend") {
+          pushToast(
+            "Malvision verrouillé (mise en veille)",
+            "warning",
+            "Système mis en veille — presse-papiers purgé.",
+          );
+        } else if (reason === "console_disconnect" || reason === "remote_disconnect") {
+          pushToast(
+            "Malvision verrouillé (session déconnectée)",
+            "warning",
+            "Session console/distante déconnectée — presse-papiers purgé.",
+          );
+        } else if (reason === "idle" || reason === "idle_timeout") {
           pushToast(
             "Malvision verrouillé après inactivité",
             "warning",
