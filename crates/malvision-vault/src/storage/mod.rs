@@ -1,6 +1,7 @@
 pub mod connections;
 mod connections_codec;
 pub mod credentials;
+pub mod folder_sort;
 pub mod folders;
 mod lifecycle;
 pub mod overrides;
@@ -18,7 +19,9 @@ use rusqlite::{Connection as SqlConnection, OpenFlags, Transaction, params};
 use uuid::Uuid;
 
 use crate::error::{VaultError, VaultResult};
-use crate::schema::{MAX_ENTITY_NAME_LEN, configure_pragmas, initialize_and_migrate};
+use crate::schema::{
+    MAX_ENTITY_NAME_LEN, configure_pragmas, initialize_and_migrate, table_has_column,
+};
 
 pub(crate) const META_VAULT_ID: &str = "vault_id";
 pub(crate) const META_VAULT_NAME: &str = "vault_name";
@@ -45,6 +48,7 @@ pub struct VaultStore {
     pub(crate) unlocked: Option<UnlockedSession>,
     pub(crate) last_seen_data_version: i64,
     pub(crate) last_seen_revision: u64,
+    pub(crate) has_folder_sort_mode_col: bool,
 }
 
 impl VaultStore {
@@ -133,6 +137,7 @@ impl VaultStore {
         tx.commit()?;
 
         let data_version = query_data_version(&conn)?;
+        let has_folder_sort_mode_col = table_has_column(&conn, "folders", "sort_mode")?;
         Ok(Self {
             path: path.to_path_buf(),
             conn,
@@ -144,6 +149,7 @@ impl VaultStore {
             unlocked: Some(session),
             last_seen_data_version: data_version,
             last_seen_revision: 1,
+            has_folder_sort_mode_col,
         })
     }
 
@@ -177,6 +183,7 @@ impl VaultStore {
 
         configure_pragmas(&conn, kind, path, read_only)?;
         let data_version = query_data_version(&conn)?;
+        let has_folder_sort_mode_col = table_has_column(&conn, "folders", "sort_mode")?;
 
         Ok(Self {
             path: path.to_path_buf(),
@@ -189,6 +196,7 @@ impl VaultStore {
             unlocked: None,
             last_seen_data_version: data_version,
             last_seen_revision: revision,
+            has_folder_sort_mode_col,
         })
     }
 

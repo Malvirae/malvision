@@ -9,6 +9,63 @@ use crate::validation::{
 };
 use crate::wol::WolConfig;
 
+/// Mode de tri persistant appliqué récursivement à un dossier et à ses sous-dossiers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FolderSortMode {
+    NameAsc,
+    NameDesc,
+    ProtocolAsc,
+    LastConnectedDesc,
+}
+
+impl FolderSortMode {
+    /// Mode de tri appliqué par défaut lorsqu'aucun tri explicite n'est défini.
+    #[must_use]
+    pub const fn default_mode() -> Self {
+        Self::NameAsc
+    }
+
+    /// Représentation SQL / JSON canonique (`snake_case`).
+    #[must_use]
+    pub const fn as_str(&self) -> &'static str {
+        match self {
+            Self::NameAsc => "name_asc",
+            Self::NameDesc => "name_desc",
+            Self::ProtocolAsc => "protocol_asc",
+            Self::LastConnectedDesc => "last_connected_desc",
+        }
+    }
+
+    /// Parse une chaîne `snake_case` en `FolderSortMode`.
+    pub fn parse_str(raw: &str) -> CoreResult<Self> {
+        match raw.trim() {
+            "name_asc" => Ok(Self::NameAsc),
+            "name_desc" => Ok(Self::NameDesc),
+            "protocol_asc" => Ok(Self::ProtocolAsc),
+            "last_connected_desc" => Ok(Self::LastConnectedDesc),
+            other => Err(CoreError::validation(
+                "folder.sort_mode",
+                format!("mode de tri inconnu : '{other}'"),
+            )),
+        }
+    }
+}
+
+impl std::fmt::Display for FolderSortMode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl std::str::FromStr for FolderSortMode {
+    type Err = CoreError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Self::parse_str(s)
+    }
+}
+
 /// Dossier hiérarchique appartenant à un coffre.
 ///
 /// Un dossier d'un coffre personnel peut définir un `parent_id` pointant vers un dossier
@@ -23,6 +80,8 @@ pub struct Folder {
     pub color: Option<String>,
     pub notes_markdown: String,
     pub sort_order: i32,
+    #[serde(default)]
+    pub sort_mode: Option<FolderSortMode>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }

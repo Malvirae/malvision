@@ -9,6 +9,7 @@ import type {
   FileEntry,
   FileLogEntry,
   FileSessionSnapshot,
+  FolderSortMode,
   JsonExportReport,
   JsonImportReport,
   NativeMstscLaunchResult,
@@ -17,6 +18,7 @@ import type {
   RdpSessionSnapshot,
   RemoteDownloadEntry,
   SessionTab,
+  SortFolderResult,
   SshSessionSnapshot,
   TunnelStatusInfo,
   UiSettings,
@@ -96,6 +98,18 @@ export const api = {
   moveFolder: (req: MoveFolderRequest) => invoke<WorkspaceSnapshot>("move_folder", { req }),
   deleteFolder: (req: DeleteFolderRequest) =>
     invoke<WorkspaceSnapshot>("delete_folder", { req }),
+  sortFolderRecursive: (
+    vaultId: string,
+    folderId: string,
+    mode: FolderSortMode,
+    adminPassword: string | null = null,
+  ) =>
+    invoke<SortFolderResult>("sort_folder_recursive", {
+      vaultId,
+      folderId,
+      mode,
+      adminPassword,
+    }),
 
   createConnection: (req: CreateConnectionRequest) =>
     invoke<WorkspaceSnapshot>("create_connection", { req }),

@@ -24,5 +24,6 @@ pub use merger::{
 };
 pub use registry::AppVaultRegistry;
 pub use storage::VaultStore;
+pub use storage::folder_sort::FolderSortSummary;
 pub use storage::folders::FolderDeleteMode;
 pub use v1_importer::{V1ImportReport, import_v1_database};

@@ -80,6 +80,12 @@ export interface WolConfig {
   port: number;
 }
 
+export type FolderSortMode =
+  | "name_asc"
+  | "name_desc"
+  | "protocol_asc"
+  | "last_connected_desc";
+
 export interface Folder {
   id: string;
   vault_id: string;
@@ -89,8 +95,16 @@ export interface Folder {
   color: string | null;
   notes_markdown: string;
   sort_order: number;
+  sort_mode?: FolderSortMode | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface SortFolderResult {
+  folders_updated: number;
+  connections_affected: number;
+  mode: FolderSortMode;
+  snapshot: WorkspaceSnapshot;
 }
 
 export interface Connection {

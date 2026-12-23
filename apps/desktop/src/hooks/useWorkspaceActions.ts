@@ -1,8 +1,15 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { api, pickV1DbFile } from "../lib/api";
+import type { PendingAdminSort } from "../components/modals/AdminSortModal";
 import type { DragPayload } from "../components/tree/TreeNode";
 import type { ToastTone } from "./useToasts";
-import type { MergedConnection, MergedFolder, WorkspaceSnapshot } from "../types/models";
+import { FOLDER_SORT_MODE_LABELS } from "../utils/sortNames";
+import type {
+  FolderSortMode,
+  MergedConnection,
+  MergedFolder,
+  WorkspaceSnapshot,
+} from "../types/models";
 
 interface UseWorkspaceActionsArgs {
   workspace: WorkspaceSnapshot;
@@ -27,6 +34,8 @@ export function useWorkspaceActions({
   reloadAll,
   pushToast,
 }: UseWorkspaceActionsArgs) {
+  const [pendingAdminSort, setPendingAdminSort] = useState<PendingAdminSort | null>(null);
+
   const handleLaunchConnection = useCallback(
     async (item: MergedConnection) => {
       setSelectedConnectionId(item.connection.id);
@@ -142,6 +151,59 @@ export function useWorkspaceActions({
     },
     [applyWorkspace, pushToast, selectedConnectionId, setSelectedConnectionId],
   );
+
+  const handleSortFolder = useCallback(
+    async (
+      item: MergedFolder,
+      mode: FolderSortMode,
+      adminPassword: string | null = null,
+    ): Promise<boolean> => {
+      const vault = workspace.vaults.find((v) => v.id === item.source_vault_id);
+      if (vault?.kind === "shared" && vault.has_admin_guard && !adminPassword) {
+        setPendingAdminSort({ folder: item, mode });
+        return false;
+      }
+      try {
+        const res = await api.sortFolderRecursive(
+          item.source_vault_id,
+          item.folder.id,
+          mode,
+          adminPassword,
+        );
+        applyWorkspace(res.snapshot);
+        const subCount = Math.max(0, res.folders_updated - 1);
+        const detail =
+          subCount > 0
+            ? `${subCount} sous-dossier${subCount > 1 ? "s" : ""}`
+            : "Dossier sans sous-dossier";
+        pushToast(
+          `Dossier « ${item.folder.name} » trié par ${FOLDER_SORT_MODE_LABELS[mode]}`,
+          "success",
+          detail,
+        );
+        return true;
+      } catch (err) {
+        pushToast("Tri impossible", "error", String(err));
+        return false;
+      }
+    },
+    [applyWorkspace, pushToast, workspace.vaults],
+  );
+
+  const confirmAdminSort = useCallback(
+    async (adminPassword: string) => {
+      if (!pendingAdminSort) return;
+      const ok = await handleSortFolder(
+        pendingAdminSort.folder,
+        pendingAdminSort.mode,
+        adminPassword,
+      );
+      if (ok) setPendingAdminSort(null);
+    },
+    [handleSortFolder, pendingAdminSort],
+  );
+
+  const cancelAdminSort = useCallback(() => setPendingAdminSort(null), []);
 
   const handleDeleteFolder = useCallback(
     async (item: MergedFolder) => {
@@ -278,6 +340,10 @@ export function useWorkspaceActions({
     handleCopyPassword,
     handleMoveItem,
     handleDeleteConnection,
+    handleSortFolder,
+    pendingAdminSort,
+    confirmAdminSort,
+    cancelAdminSort,
     handleDeleteFolder,
     handleImportV1Action,
     handleSavePersonalNotes,

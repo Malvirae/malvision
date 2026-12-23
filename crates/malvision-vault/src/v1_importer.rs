@@ -105,6 +105,7 @@ fn import_folders_pass(
                     color: None,
                     notes_markdown: String::new(),
                     sort_order: row.sort_order,
+                    sort_mode: None,
                     created_at: row.created_at,
                     updated_at: row.updated_at,
                 };
@@ -141,6 +142,7 @@ fn import_folders_pass(
                     color: None,
                     notes_markdown: String::new(),
                     sort_order: row.sort_order,
+                    sort_mode: None,
                     created_at: row.created_at,
                     updated_at: row.updated_at,
                 })?;

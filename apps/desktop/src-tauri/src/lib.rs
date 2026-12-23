@@ -186,6 +186,7 @@ pub fn run() {
             commands::workspace::update_folder,
             commands::workspace::move_folder,
             commands::workspace::delete_folder,
+            commands::folder_sort::sort_folder_recursive,
             commands::workspace::create_connection,
             commands::workspace::update_connection,
             commands::workspace::move_connection,

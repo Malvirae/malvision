@@ -84,6 +84,7 @@ fn import_catalog_from_path(
                 color: f.color.clone(),
                 notes_markdown: f.notes_markdown.clone(),
                 sort_order: f.sort_order,
+                sort_mode: f.sort_mode,
                 created_at: now,
                 updated_at: now,
             };
@@ -106,6 +107,7 @@ fn import_catalog_from_path(
                     color: f.color.clone(),
                     notes_markdown: f.notes_markdown.clone(),
                     sort_order: f.sort_order,
+                    sort_mode: f.sort_mode,
                     created_at: now,
                     updated_at: now,
                 };
@@ -257,6 +259,7 @@ mod tests {
             color: None,
             notes_markdown: String::new(),
             sort_order: 0,
+            sort_mode: None,
             created_at: now,
             updated_at: now,
         };

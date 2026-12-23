@@ -37,6 +37,7 @@ pub fn create_folder(
         color: req.color,
         notes_markdown: req.notes_markdown,
         sort_order: req.sort_order,
+        sort_mode: None,
         created_at: now,
         updated_at: now,
     };

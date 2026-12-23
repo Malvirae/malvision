@@ -6,6 +6,7 @@ pub mod external;
 pub mod files;
 pub mod files_edit;
 pub mod files_transfer;
+pub mod folder_sort;
 pub mod net;
 pub mod rdp;
 pub mod rdp_events;

@@ -16,9 +16,9 @@ pub use error::{CoreError, CoreResult};
 pub use ids::{ConnectionId, CredentialId, FolderId, SnippetId, TagId, VaultId};
 pub use models::{
     Connection, Credential, CredentialKind, ExternalAppConfig, FileTransferConfig, Folder,
-    KeyboardHookMode, OverrideTarget, PersonalOverride, PortForward, PortForwardKind, Protocol,
-    ProtocolConfig, RdpConfig, Snippet, SshConfig, Tag, VaultDescriptor, VaultKind,
-    VaultProtection, WebConfig,
+    FolderSortMode, KeyboardHookMode, OverrideTarget, PersonalOverride, PortForward,
+    PortForwardKind, Protocol, ProtocolConfig, RdpConfig, Snippet, SshConfig, Tag, VaultDescriptor,
+    VaultKind, VaultProtection, WebConfig,
 };
 pub use sort::compare_display_names;
 pub use validation::{

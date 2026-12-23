@@ -181,6 +181,7 @@ fn smb_two_handle_external_change_detection_and_polling() {
             color: None,
             notes_markdown: String::new(),
             sort_order: 0,
+            sort_mode: None,
             created_at: now,
             updated_at: now,
         })

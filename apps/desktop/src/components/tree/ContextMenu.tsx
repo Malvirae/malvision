@@ -17,7 +17,13 @@ import {
 } from "lucide-react";
 import { useViewportMenuPosition } from "../../hooks/useViewportMenuPosition";
 import { getExternalRemoteId, isExternalAppProtocol } from "../../utils/externalLaunchGuard";
-import type { MergedConnection, MergedFolder, VaultSummary } from "../../types/models";
+import { FolderSortSubmenu } from "./FolderSortSubmenu";
+import type {
+  FolderSortMode,
+  MergedConnection,
+  MergedFolder,
+  VaultSummary,
+} from "../../types/models";
 
 export type ContextMenuState =
   | { kind: "connection"; item: MergedConnection; x: number; y: number }
@@ -44,6 +50,7 @@ interface ContextMenuProps {
   onNewConnectionInFolder: (folderId: string, vaultId: string) => void;
   onNewSubfolder: (parentId: string, vaultId: string) => void;
   onEditFolder: (item: MergedFolder) => void;
+  onSortFolder: (item: MergedFolder, mode: FolderSortMode) => void;
   onDeleteFolder: (item: MergedFolder) => void;
 }
 
@@ -67,6 +74,7 @@ export function ContextMenu({
   onNewConnectionInFolder,
   onNewSubfolder,
   onEditFolder,
+  onSortFolder,
   onDeleteFolder,
 }: ContextMenuProps) {
   const ref = useRef<HTMLDivElement>(null);
@@ -257,6 +265,14 @@ export function ContextMenu({
             label={menu.item.is_favorite ? "Retirer des favoris" : "Favori"}
             onClick={() => {
               onToggleFavorite("folder", menu.item.folder.id, menu.item.is_favorite);
+              onClose();
+            }}
+          />
+          <MenuSep />
+          <FolderSortSubmenu
+            currentMode={menu.item.folder.sort_mode}
+            onSelect={(mode) => {
+              onSortFolder(menu.item, mode);
               onClose();
             }}
           />

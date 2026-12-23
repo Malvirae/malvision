@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS folders (
     color TEXT NULL,
     notes_markdown TEXT NOT NULL,
     sort_order INTEGER NOT NULL,
+    sort_mode TEXT NULL,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -144,6 +145,18 @@ pub fn configure_pragmas(
     Ok(())
 }
 
+/// Returns `true` if `column` exists on `table` (via `PRAGMA table_info`).
+pub fn table_has_column(conn: &Connection, table: &str, column: &str) -> VaultResult<bool> {
+    let mut stmt = conn.prepare(&format!("PRAGMA table_info(\"{table}\")"))?;
+    let rows = stmt.query_map([], |row| row.get::<_, String>(1))?;
+    for row in rows {
+        if row?.eq_ignore_ascii_case(column) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// Validates schema version and creates/migrates tables up to `CURRENT_SCHEMA_VERSION`.
 pub fn initialize_and_migrate(conn: &mut Connection, read_only: bool) -> VaultResult<()> {
     let user_version: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
@@ -156,6 +169,9 @@ pub fn initialize_and_migrate(conn: &mut Connection, read_only: bool) -> VaultRe
     }
 
     if user_version == CURRENT_SCHEMA_VERSION {
+        if !read_only && !table_has_column(conn, "folders", "sort_mode")? {
+            conn.execute("ALTER TABLE folders ADD COLUMN sort_mode TEXT NULL", [])?;
+        }
         return Ok(());
     }
 

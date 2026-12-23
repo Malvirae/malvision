@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use chrono::Utc;
-use malvision_core::{Protocol, ProtocolConfig, VaultId, WolConfig};
+use malvision_core::{FolderSortMode, Protocol, ProtocolConfig, VaultId, WolConfig};
 use malvision_vault::VaultManager;
 use malvision_vault::fs_util::atomic_write_file;
 use serde::{Deserialize, Serialize};
@@ -17,6 +17,8 @@ pub struct ExportedFolderDto {
     pub color: Option<String>,
     pub notes_markdown: String,
     pub sort_order: i32,
+    #[serde(default)]
+    pub sort_mode: Option<FolderSortMode>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -71,6 +73,7 @@ pub fn export_catalog_to_path(
             color: f.folder.color,
             notes_markdown: f.folder.notes_markdown,
             sort_order: f.folder.sort_order,
+            sort_mode: f.folder.sort_mode,
         })
         .collect();
 

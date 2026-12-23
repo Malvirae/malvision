@@ -15,6 +15,7 @@ import type {
 } from "../../types/models";
 import { UnlockVaultModal } from "../onboarding/UnlockVaultModal";
 import { CommandPalette } from "../palette/CommandPalette";
+import { AdminSortModal, type PendingAdminSort } from "./AdminSortModal";
 import { ConnectionModal } from "./ConnectionModal";
 import { CredentialsModal } from "./CredentialsModal";
 import { FolderModal } from "./FolderModal";
@@ -55,6 +56,9 @@ interface AppModalsProps {
   settingsOpen: boolean;
   unlockTarget: VaultSummary | null;
   diagTarget: NetworkDiagTarget | null;
+  pendingAdminSort: PendingAdminSort | null;
+  onCancelAdminSort: () => void;
+  onConfirmAdminSort: (adminPassword: string) => Promise<void>;
   connModalState: {
     open: boolean;
     editing: MergedConnection | null;
@@ -110,6 +114,9 @@ export function AppModals({
   settingsOpen,
   unlockTarget,
   diagTarget,
+  pendingAdminSort,
+  onCancelAdminSort,
+  onConfirmAdminSort,
   connModalState,
   folderModalState,
   onClosePalette,
@@ -295,6 +302,12 @@ export function AppModals({
         target={diagTarget}
         onClose={onCloseDiag}
         onCopyAddress={onCopyAddress}
+      />
+
+      <AdminSortModal
+        pending={pendingAdminSort}
+        onCancel={onCancelAdminSort}
+        onConfirm={onConfirmAdminSort}
       />
 
       <UnlockVaultModal

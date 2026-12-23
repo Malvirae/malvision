@@ -1,10 +1,16 @@
 import type {
+  FolderSortMode,
   MergedConnection,
   MergedFolder,
   Protocol,
   VaultKind,
 } from "../types/models";
-import { compareConnections, compareFolders } from "../utils/sortNames.ts";
+import {
+  compareConnections,
+  compareConnectionsByMode,
+  compareFolders,
+  compareFoldersByMode,
+} from "../utils/sortNames.ts";
 
 export type QuickScopeFilter = "all" | "favorites" | `vault:${string}`;
 
@@ -176,16 +182,24 @@ export function buildWorkspaceTree(
     childrenByParent.set(parentId, list);
   }
 
-  const sortFolders = (arr: MergedFolder[]) => arr.slice().sort(compareFolders);
+  function assemble(
+    parentId: string | null,
+    parentSortMode: FolderSortMode | null,
+  ): FolderTreeNode[] {
+    const children = (childrenByParent.get(parentId) ?? []).slice();
+    if (parentId === null) {
+      children.sort(compareFolders);
+    } else {
+      children.sort((a, b) => compareFoldersByMode(a, b, parentSortMode));
+    }
 
-  function assemble(parentId: string | null): FolderTreeNode[] {
-    const raw = sortFolders(childrenByParent.get(parentId) ?? []);
     const nodes: FolderTreeNode[] = [];
-    for (const folder of raw) {
-      const childNodes = assemble(folder.folder.id);
+    for (const folder of children) {
+      const ownMode: FolderSortMode | null = folder.folder.sort_mode ?? null;
+      const childNodes = assemble(folder.folder.id, ownMode);
       const directConns = (connsByFolder.get(folder.folder.id) ?? [])
         .slice()
-        .sort(compareConnections);
+        .sort((a, b) => compareConnectionsByMode(a, b, ownMode));
       const total =
         directConns.length + childNodes.reduce((acc, n) => acc + n.totalConnections, 0);
       const nameMatches =
@@ -221,7 +235,7 @@ export function buildWorkspaceTree(
     .sort(compareConnections);
 
   return {
-    roots: assemble(null),
+    roots: assemble(null, null),
     rootPriorityConnections,
     rootConnections,
   };

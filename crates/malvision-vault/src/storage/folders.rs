@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use chrono::Utc;
-use malvision_core::{Folder, FolderId, validate_non_empty_name};
+use malvision_core::{Folder, FolderId, FolderSortMode, validate_non_empty_name};
 use rusqlite::{OptionalExtension, Row, params};
 
 use crate::error::{VaultError, VaultResult};
@@ -33,13 +33,14 @@ impl VaultStore {
         }
 
         let parent_str = folder.parent_id.map(|id| id.to_string());
+        let sort_mode_str = folder.sort_mode.map(|m| m.as_str());
         let created_str = folder.created_at.to_rfc3339();
         let updated_str = folder.updated_at.to_rfc3339();
 
         let tx = self.conn.transaction()?;
         tx.execute(
-            "INSERT INTO folders (id, parent_id, name, icon, color, notes_markdown, sort_order, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            "INSERT INTO folders (id, parent_id, name, icon, color, notes_markdown, sort_order, sort_mode, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             params![
                 folder.id.to_string(),
                 parent_str,
@@ -48,6 +49,7 @@ impl VaultStore {
                 folder.color,
                 folder.notes_markdown,
                 folder.sort_order,
+                sort_mode_str,
                 created_str,
                 updated_str,
             ],
@@ -62,13 +64,19 @@ impl VaultStore {
     pub fn get_folder(&self, id: FolderId) -> VaultResult<Option<Folder>> {
         self.require_unlocked()?;
         let vault_id = self.vault_id;
+        let sort_col = if self.has_folder_sort_mode_col {
+            "sort_mode"
+        } else {
+            "NULL AS sort_mode"
+        };
+        let sql = format!(
+            "SELECT id, parent_id, name, icon, color, notes_markdown, sort_order, {sort_col}, created_at, updated_at
+             FROM folders WHERE id = ?1"
+        );
         self.conn
-            .query_row(
-                "SELECT id, parent_id, name, icon, color, notes_markdown, sort_order, created_at, updated_at
-                 FROM folders WHERE id = ?1",
-                params![id.to_string()],
-                |row| Ok(map_folder_row(row, vault_id)),
-            )
+            .query_row(&sql, params![id.to_string()], |row| {
+                Ok(map_folder_row(row, vault_id))
+            })
             .optional()?
             .transpose()
     }
@@ -77,10 +85,16 @@ impl VaultStore {
     pub fn list_folders(&self) -> VaultResult<Vec<Folder>> {
         self.require_unlocked()?;
         let vault_id = self.vault_id;
-        let mut stmt = self.conn.prepare(
-            "SELECT id, parent_id, name, icon, color, notes_markdown, sort_order, created_at, updated_at
-             FROM folders ORDER BY sort_order ASC, name COLLATE NOCASE ASC",
-        )?;
+        let sort_col = if self.has_folder_sort_mode_col {
+            "sort_mode"
+        } else {
+            "NULL AS sort_mode"
+        };
+        let sql = format!(
+            "SELECT id, parent_id, name, icon, color, notes_markdown, sort_order, {sort_col}, created_at, updated_at
+             FROM folders ORDER BY sort_order ASC, name COLLATE NOCASE ASC"
+        );
+        let mut stmt = self.conn.prepare(&sql)?;
         let rows = stmt.query_map([], |row| Ok(map_folder_row(row, vault_id)))?;
         let mut out = Vec::new();
         for item in rows {
@@ -105,12 +119,13 @@ impl VaultStore {
         folder.updated_at = Utc::now();
 
         let parent_str = folder.parent_id.map(|id| id.to_string());
+        let sort_mode_str = folder.sort_mode.map(|m| m.as_str());
         let updated_str = folder.updated_at.to_rfc3339();
 
         let tx = self.conn.transaction()?;
         let changed = tx.execute(
             "UPDATE folders SET parent_id = ?2, name = ?3, icon = ?4, color = ?5,
-             notes_markdown = ?6, sort_order = ?7, updated_at = ?8 WHERE id = ?1",
+             notes_markdown = ?6, sort_order = ?7, sort_mode = ?8, updated_at = ?9 WHERE id = ?1",
             params![
                 folder.id.to_string(),
                 parent_str,
@@ -119,6 +134,7 @@ impl VaultStore {
                 folder.color,
                 folder.notes_markdown,
                 folder.sort_order,
+                sort_mode_str,
                 updated_str,
             ],
         )?;
@@ -236,7 +252,7 @@ impl VaultStore {
         Ok(())
     }
 
-    fn collect_subtree_folder_ids(&self, root: FolderId) -> VaultResult<Vec<FolderId>> {
+    pub(crate) fn collect_subtree_folder_ids(&self, root: FolderId) -> VaultResult<Vec<FolderId>> {
         let mut queue = vec![root];
         let mut collected = Vec::new();
         let mut seen = HashSet::new();
@@ -261,8 +277,9 @@ impl VaultStore {
 fn map_folder_row(row: &Row<'_>, vault_id: malvision_core::VaultId) -> VaultResult<Folder> {
     let id_str: String = row.get(0)?;
     let parent_raw: Option<String> = row.get(1)?;
-    let created_raw: String = row.get(7)?;
-    let updated_raw: String = row.get(8)?;
+    let sort_mode_raw: Option<String> = row.get(7)?;
+    let created_raw: String = row.get(8)?;
+    let updated_raw: String = row.get(9)?;
 
     Ok(Folder {
         id: FolderId::from_uuid(parse_uuid(&id_str)?),
@@ -276,6 +293,7 @@ fn map_folder_row(row: &Row<'_>, vault_id: malvision_core::VaultId) -> VaultResu
         color: row.get(4)?,
         notes_markdown: row.get(5)?,
         sort_order: row.get(6)?,
+        sort_mode: sort_mode_raw.and_then(|s| FolderSortMode::parse_str(&s).ok()),
         created_at: parse_dt(&created_raw)?,
         updated_at: parse_dt(&updated_raw)?,
     })

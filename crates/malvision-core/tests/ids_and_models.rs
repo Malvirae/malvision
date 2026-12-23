@@ -166,6 +166,7 @@ fn vault_entities_and_personal_override_roundtrip_and_validation() {
         color: Some("#FFB900".to_string()),
         notes_markdown: "# Notes".to_string(),
         sort_order: 1,
+        sort_mode: None,
         created_at: now,
         updated_at: now,
     };

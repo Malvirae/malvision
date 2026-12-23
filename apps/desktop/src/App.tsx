@@ -321,6 +321,7 @@ export function App() {
             onNewConnectionInFolder={overlays.openNewConnection}
             onNewSubfolder={overlays.openNewFolder}
             onEditFolder={overlays.openEditFolder}
+            onSortFolder={(item, mode) => void actions.handleSortFolder(item, mode)}
             onDeleteFolder={(item) => void actions.handleDeleteFolder(item)}
           />
 
@@ -337,6 +338,9 @@ export function App() {
             settingsOpen={overlays.settingsOpen}
             unlockTarget={overlays.unlockTarget}
             diagTarget={overlays.diagTarget}
+            pendingAdminSort={actions.pendingAdminSort}
+            onCancelAdminSort={actions.cancelAdminSort}
+            onConfirmAdminSort={actions.confirmAdminSort}
             connModalState={overlays.connModalState}
             folderModalState={overlays.folderModalState}
             onClosePalette={() => overlays.setPaletteOpen(false)}

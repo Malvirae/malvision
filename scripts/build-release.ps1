@@ -10,7 +10,7 @@ $TargetUiExe = Join-Path $TargetReleaseDir "malvision-installer-ui.exe"
 $TargetBootExe = Join-Path $TargetReleaseDir "malvision-installer-bootstrap.exe"
 $TargetWebView2Dll = Join-Path $TargetReleaseDir "WebView2Loader.dll"
 $SetupStageDir = Join-Path $Root "target\setup-stage"
-$Version = "2.0.11"
+$Version = "2.0.12"
 
 $SystemDllAllowlist = @(
     "kernel32.dll", "user32.dll", "gdi32.dll", "advapi32.dll", "shell32.dll",

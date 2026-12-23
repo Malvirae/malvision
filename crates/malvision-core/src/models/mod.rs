@@ -3,7 +3,8 @@ pub mod protocol;
 pub mod vault;
 
 pub use entities::{
-    Connection, Credential, CredentialKind, Folder, OverrideTarget, PersonalOverride, Snippet, Tag,
+    Connection, Credential, CredentialKind, Folder, FolderSortMode, OverrideTarget,
+    PersonalOverride, Snippet, Tag,
 };
 pub use protocol::{
     ExternalAppConfig, FileTransferConfig, KeyboardHookMode, PortForward, PortForwardKind,

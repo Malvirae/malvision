@@ -43,6 +43,7 @@ fn move_and_duplicate_connection_across_vaults_preserves_secrets_tags_and_overla
             color: None,
             notes_markdown: String::new(),
             sort_order: 0,
+            sort_mode: None,
             created_at: now,
             updated_at: now,
         },

@@ -1,7 +1,7 @@
 use chrono::{DateTime, Utc};
 use malvision_core::{
-    Connection, ConnectionId, Credential, CredentialId, Folder, FolderId, OverrideTarget,
-    PersonalOverride, SnippetId, TagId, VaultId, VaultKind,
+    Connection, ConnectionId, Credential, CredentialId, Folder, FolderId, FolderSortMode,
+    OverrideTarget, PersonalOverride, SnippetId, TagId, VaultId, VaultKind,
 };
 use malvision_crypto::SecretString;
 
@@ -11,6 +11,7 @@ use crate::merger::{
     MergedConnection, MergedWorkspace, SearchFilter, build_merged_workspace,
     filter_merged_workspace,
 };
+use crate::storage::folder_sort::FolderSortSummary;
 
 impl VaultManager {
     pub fn set_onboarding_completed(&mut self, completed: bool) -> VaultResult<()> {
@@ -23,6 +24,44 @@ impl VaultManager {
         folder: Folder,
     ) -> VaultResult<Folder> {
         self.store_mut(target_vault_id)?.create_folder(folder)
+    }
+
+    /// Recursively applies `mode` to a folder and all its descendants inside `target_vault_id`.
+    /// Enforces the Admin Guard when active on a shared vault.
+    pub fn sort_folder_recursive(
+        &mut self,
+        target_vault_id: VaultId,
+        folder_id: FolderId,
+        mode: FolderSortMode,
+        admin_password: Option<&SecretString>,
+    ) -> VaultResult<FolderSortSummary> {
+        let (kind, has_admin_guard) = {
+            let store = self.store(target_vault_id)?;
+            if !store.is_unlocked() {
+                return Err(VaultError::VaultLocked(target_vault_id));
+            }
+            if store.is_read_only() {
+                return Err(VaultError::VaultReadOnly(target_vault_id));
+            }
+            (store.kind(), store.has_admin_guard())
+        };
+
+        if kind == VaultKind::Shared && has_admin_guard {
+            let store = self.store(target_vault_id)?;
+            let valid = admin_password
+                .map(|ap| store.key_header().verify_admin_password(ap))
+                .transpose()?
+                .unwrap_or(false);
+            if !valid {
+                return Err(VaultError::InvalidState(
+                    "Mot de passe Administrateur requis ou incorrect pour trier ce coffre partagé."
+                        .into(),
+                ));
+            }
+        }
+
+        self.store_mut(target_vault_id)?
+            .sort_folder_recursive(folder_id, mode)
     }
 
     pub fn create_connection(
