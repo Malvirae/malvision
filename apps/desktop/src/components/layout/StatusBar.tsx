@@ -39,8 +39,8 @@ export function StatusBar({
             className={`w-3 h-3 ${isScanningProbes ? "animate-spin text-amber-400" : "text-emerald-400"}`}
           />
           <span>
-            <span className="text-emerald-400 font-mono-code font-medium">{onlineCount} UP</span> ·{" "}
-            <span className="text-rose-400 font-mono-code font-medium">{offlineCount} DOWN</span>
+            <span className="text-emerald-500 font-mono-code font-medium">{onlineCount} UP</span> ·{" "}
+            <span className="text-rose-500 font-mono-code font-medium">{offlineCount} DOWN</span>
           </span>
         </button>
         <span className="opacity-35">·</span>

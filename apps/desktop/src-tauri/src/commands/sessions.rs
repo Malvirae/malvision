@@ -3,7 +3,6 @@ use std::sync::atomic::Ordering;
 use chrono::Utc;
 use malvision_core::{ConnectionId, Protocol};
 use serde::Serialize;
-use tauri::window::Color;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
 use uuid::Uuid;
 
@@ -210,9 +209,10 @@ pub async fn detach_session_to_window(
         .lock_settings()
         .map(|s| s.theme_mode)
         .unwrap_or(UiThemeMode::Dark);
-    let (bg_color, initial_theme) = match theme_mode {
-        UiThemeMode::Light => (Color(243, 245, 250, 255), "light"),
-        UiThemeMode::Dark => (Color(7, 8, 12, 255), "dark"),
+    let bg_color = crate::commands::settings::theme_window_bg_color(theme_mode);
+    let initial_theme = match theme_mode {
+        UiThemeMode::Light => "light",
+        UiThemeMode::Dark => "dark",
     };
 
     let label = format!("detached-{session_id}");

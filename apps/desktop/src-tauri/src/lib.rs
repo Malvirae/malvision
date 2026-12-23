@@ -37,11 +37,11 @@ pub fn run() {
         }
     };
 
-    let start_minimized = app_state
+    let (start_minimized, initial_theme_mode) = app_state
         .settings
         .lock()
-        .map(|s| s.start_minimized)
-        .unwrap_or(false);
+        .map(|s| (s.start_minimized, s.theme_mode))
+        .unwrap_or((false, crate::state::UiThemeMode::Dark));
 
     let builder = tauri::Builder::default()
         // Désactive `RegisterRawInputDevices` de `tao` qui déclenche `WM_INPUT` +
@@ -55,6 +55,7 @@ pub fn run() {
         }))
         .setup(move |app| {
             setup_tray(app.handle())?;
+            commands::settings::sync_all_windows_background(app.handle(), initial_theme_mode);
 
             #[cfg(windows)]
             if let Some(win) = app.get_window("main")

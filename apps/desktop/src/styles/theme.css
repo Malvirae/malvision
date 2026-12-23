@@ -1,7 +1,7 @@
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg-app: #05070D;
+  --bg-app: #0A0F1D;
   --bg-sidebar: rgba(16, 20, 34, 0.52);
   --bg-surface: rgba(22, 27, 44, 0.48);
   --bg-surface-hover: rgba(34, 42, 66, 0.62);
@@ -9,10 +9,14 @@
   --bg-input: rgba(8, 11, 20, 0.54);
   --bg-tabbar: transparent;
 
-  --aurora-1: rgba(79, 70, 229, 0.34);
-  --aurora-2: rgba(6, 182, 212, 0.28);
-  --aurora-3: rgba(124, 58, 237, 0.28);
-  --aurora-4: rgba(37, 99, 235, 0.22);
+  --aurora-1: rgba(79, 70, 229, 0.36);
+  --aurora-2: rgba(6, 182, 212, 0.24);
+  --aurora-3: rgba(139, 92, 246, 0.24);
+  --app-backdrop:
+    radial-gradient(58vw 54vw at 10% 8%, var(--aurora-1) 0%, transparent 66%),
+    radial-gradient(54vw 48vw at 88% 88%, var(--aurora-2) 0%, transparent 64%),
+    radial-gradient(46vw 42vw at 86% 10%, var(--aurora-3) 0%, transparent 64%),
+    linear-gradient(145deg, #0D1426 0%, #090E1B 52%, #0A1120 100%);
 
   --lg-island-bg: linear-gradient(180deg, rgba(16, 21, 36, 0.86) 0%, rgba(11, 15, 27, 0.90) 100%);
   --lg-card-bg: rgba(21, 27, 45, 0.72);
@@ -83,7 +87,7 @@
 
 [data-theme="light"] {
   color-scheme: light;
-  --bg-app: #E9EEF8;
+  --bg-app: #E6ECF7;
   --bg-sidebar: rgba(255, 255, 255, 0.56);
   --bg-surface: rgba(255, 255, 255, 0.60);
   --bg-surface-hover: rgba(255, 255, 255, 0.84);
@@ -91,10 +95,14 @@
   --bg-input: rgba(255, 255, 255, 0.52);
   --bg-tabbar: transparent;
 
-  --aurora-1: rgba(96, 165, 250, 0.44);
-  --aurora-2: rgba(34, 211, 238, 0.36);
-  --aurora-3: rgba(167, 139, 250, 0.38);
-  --aurora-4: rgba(244, 114, 182, 0.22);
+  --aurora-1: rgba(96, 165, 250, 0.38);
+  --aurora-2: rgba(56, 189, 248, 0.28);
+  --aurora-3: rgba(167, 139, 250, 0.30);
+  --app-backdrop:
+    radial-gradient(58vw 54vw at 10% 8%, var(--aurora-1) 0%, transparent 66%),
+    radial-gradient(54vw 48vw at 88% 88%, var(--aurora-2) 0%, transparent 64%),
+    radial-gradient(46vw 42vw at 86% 10%, var(--aurora-3) 0%, transparent 64%),
+    linear-gradient(145deg, #EDF2FB 0%, #E6ECF7 52%, #E2E9F6 100%);
 
   --lg-island-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, rgba(246, 249, 255, 0.86) 100%);
   --lg-card-bg: rgba(255, 255, 255, 0.78);
@@ -181,13 +189,14 @@ body,
   cursor: default;
 }
 
+html {
+  background-color: var(--bg-app);
+}
+
 body {
   background-color: var(--bg-app);
-  background-image:
-    radial-gradient(56vw 52vw at 12% 8%, var(--aurora-1) 0%, transparent 66%),
-    radial-gradient(50vw 46vw at 88% 6%, var(--aurora-2) 0%, transparent 64%),
-    radial-gradient(52vw 42vw at 34% 96%, var(--aurora-3) 0%, transparent 68%),
-    radial-gradient(40vw 38vw at 84% 88%, var(--aurora-4) 0%, transparent 66%);
+  background-image: var(--app-backdrop);
+  background-repeat: no-repeat;
 }
 
 .font-mono-code {

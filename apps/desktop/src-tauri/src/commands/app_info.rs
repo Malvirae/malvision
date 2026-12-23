@@ -13,7 +13,7 @@ use crate::updater_install::download_and_install_update;
 
 const CURRENT_RELEASE_NOTES: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../../../RELEASE_NOTES_v2.0.12.md"
+    "/../../../RELEASE_NOTES_v2.0.13.md"
 ));
 
 #[derive(Debug, Clone, Serialize)]

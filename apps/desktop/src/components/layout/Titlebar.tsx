@@ -165,7 +165,11 @@ export function Titlebar({
             type="button"
             onClick={onOpenUpdateModal}
             title={`Nouvelle version ${availableUpdateVersion} disponible`}
-            className="motion-fast h-8 px-3 rounded-full inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap shrink-0 bg-gradient-to-r from-emerald-500/24 via-indigo-500/26 to-cyan-500/24 border border-emerald-400/45 text-emerald-300 hover:brightness-115 hover:-translate-y-[1px] active:scale-[0.96] shadow-[0_0_16px_rgba(52,211,153,0.22)] cursor-pointer"
+            className={`motion-fast h-8 px-3 rounded-full inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap shrink-0 bg-gradient-to-r from-emerald-500/24 via-indigo-500/26 to-cyan-500/24 border hover:brightness-110 hover:-translate-y-[1px] active:scale-[0.96] shadow-[0_0_16px_rgba(52,211,153,0.22)] cursor-pointer ${
+              isLight
+                ? "border-emerald-500/45 text-emerald-700"
+                : "border-emerald-400/45 text-emerald-300"
+            }`}
           >
             <Download className="w-3.5 h-3.5 shrink-0" />
             <span>Mise à jour v{availableUpdateVersion}</span>
